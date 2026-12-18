@@ -9,7 +9,7 @@ Setup (once):
     set the keys you have:  ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY
 Run:
     python run_test.py                          # all models
-    python run_test.py gemini-2.5-flash-lite    # only the models you name
+    python run_test.py gemini-3.5-flash-lite    # only the models you name
 Cost: about 3 coins x ~1.5K tokens in, well under $0.01 per model.
 """
 import json
@@ -24,7 +24,7 @@ OUT = HERE / "results"
 # Prices per 1M tokens (input, output), checked 17 Dec 2026.
 MODELS = {
     "claude-haiku-5-5": ("ANTHROPIC_API_KEY", 0.10, 0.50),
-    "gemini-2.5-flash-lite": ("GEMINI_API_KEY", 0.10, 0.40),
+    "gemini-3.5-flash-lite": ("GEMINI_API_KEY", 0.30, 2.50),
     "gpt-6-luna": ("OPENAI_API_KEY", 0.10, 0.50),
 }
 
