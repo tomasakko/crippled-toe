@@ -2,7 +2,7 @@
 
 This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
 
-> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 17 Dec 2026.
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 18 Dec 2026.
 
 ---
 
@@ -54,18 +54,26 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ---
 
-## Current status (17 Dec 2026)
+## Current status (18 Dec 2026)
 
-**Phase 1 (Design) is in progress.**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is built (18 Dec 2026) and waiting to be merged; branch protection is not possible yet (see below).**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
   - Figma file "Crippled Toe – Portfolio overview": https://www.figma.com/design/voWHYxMg9blkSAqeLnqSYS (updated 17 Dec: all cyberpunk screens, first non-cyberpunk version removed from Figma and the canvas). Row 1: Portfolio overview 6:2, Coin news sheet 6:162. Row 2: Coin detail 8:23, Picks 8:121, Alerts 9:2, Settings 9:97. Row 3: setup flow 9:233, 9:264, 9:303, 9:354, 9:410, 9:472.
   - Contents: P&L headline, donut chart, coin list with 1D/1W/1Y and change. No news or signals strip. A per-coin news button opens recent news, an LLM take and a suggested € amount.
 - **Other core screens: approved by Toma 17 Dec, in Figma** (same canvas, row "Core screens"): coin detail (price chart 1D/1W/1M/1Y, your position, AI take), Picks (recommendations with budget, confidence, counterpoint, sources; "Start with" for coins you don't hold), price alerts (active/triggered, on/off switches, new-alert form), settings (exchanges with Kraken/Coinbase marked Soon, money rules, notifications). Bottom nav now has 4 tabs: Portfolio, Picks, Alerts, Settings. In Figma since 17 Dec, together with the setup flow.
+- **Desktop designs: approved by Toma 18 Dec, in Figma** (rows at y=3200 to 6300 under the mobile screens) (same canvas, rows "Desktop" and "Desktop setup", 1440x900): side nav instead of bottom nav, coin news as a side panel next to the coin table, wider coin detail chart, picks side by side, alerts list with the new-alert form beside it, settings in two columns, setup as a two-pane screen.
 - **Setup flow (money rules): drafted 17 Dec** on the same canvas, row "Setup: money rules" (welcome, profile, budget, spread, safety brakes, summary).
-- **Design tokens: drafted 18 Dec 2026**, waiting for Toma's review. Branch `design-tokens-cyber` in the repo (no PR yet): new `cyber` theme for Crippled Toe (dark-blue gradient, light rays, neon cyan/magenta, gain/loss/warning, coin colours, validated chart series, Silkscreen + Chakra Petch, cut corners, glows), the same 27 semantic colours in all 4 themes, and typed Flutter output (`Tokens`, `CyberColors`). See `design-system/README.md`. After Toma's OK, phase 1 is done.
-- Phases 2 to 9 have not started. **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). First commit on `main`: README, this file, `design-system/`, `tools/llm-test/`, empty `app/` (Flutter) and `backend/` (ASP.NET Core) folders, .gitignore that keeps keys out. Keep this file in sync with the repo's copy.
+- **Design tokens: done 18 Dec 2026**, merged into `main` via PR #1 (cyber theme, validated chart series, same 27 semantic colours in all 4 themes, typed Flutter output). See `design-system/README.md`. **Phase 1 (Design) is done.** Next: phase 2 (foundation).
+- **Phase 2 (Foundation): built 18 Dec 2026** on branch `claude/project-thread-xee08w` (pull request and merge still to do).
+  - `app/`: Flutter 3.50 (stable; Material now comes from the `material_ui` package), platforms Android, Windows, Linux, macOS and web. Riverpod 3 (plain providers, no codegen), go_router with one branch per tab, feature-first `data / domain / presentation`. Cyber theme from the design tokens: `AppColors` ThemeExtension (27 semantic colours), `AppTheme.cyber()`, bundled Silkscreen + Chakra Petch, light-rays background, cut-corner panels, coin colours. Adaptive shell: bottom nav on phones, side nav from 840 px. Portfolio skeleton on sample data behind a `PortfolioRepository` interface (Bitvavo comes in phase 3); Picks, Alerts and Settings are placeholders. Token copy in `app/lib/core/theme/tokens/` via `app/tool/sync_tokens.sh`. 12 tests. See `app/README.md`.
+  - `backend/`: `CrippledToe.Api` (ASP.NET Core minimal APIs, .NET 10) next to the news reader: `/health`, `/api/info`, OpenAPI in Development, problem details, news reader registered. API tests with `WebApplicationFactory`. See `backend/README.md`.
+  - CI: `.github/workflows/ci.yml` runs on every push to `main` and every PR. Jobs `app` (token sync check, `dart format`, `flutter analyze`, `flutter test`), `backend` (`dotnet format`, Release build with warnings as errors, `dotnet test`) and `design-system` (Style Dictionary build matches `build-sample/`).
+  - **Branch protection on main: not possible yet.** GitHub only offers branch protection and rulesets on private repos with GitHub Pro (checked 18 Dec: "Upgrade to GitHub Pro or make this repository public"). Options: upgrade to Pro, make the repo public, or skip it. When enabled: require the `app`, `backend` and `design-system` checks, block force pushes and deletion, no required reviews.
+  - Not in phase 2 on purpose: Widgetbook (phase 3, with the first real components), Postgres (when the first data needs storing), SignalR (phase 4).
+- Next: **phase 3 (Portfolio)**: Bitvavo connection and holdings overview, Widgetbook alongside.
+- **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan
 
