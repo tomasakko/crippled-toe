@@ -1,0 +1,84 @@
+# Format, analyze and test every part of the repo on each push and pull request.
+# The job names ("app", "backend", "design-system") are the required checks on main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Design tokens are in sync with design-system/
+        run: |
+          tool/sync_tokens.sh
+          git diff --exit-code -- lib/core/theme/tokens || {
+            echo "::error::app/lib/core/theme/tokens is out of date. Run app/tool/sync_tokens.sh and commit."; exit 1; }
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore
+      - name: Format
+        run: dotnet format --verify-no-changes --no-restore
+      - name: Build (warnings are errors)
+        run: dotnet build --no-restore --configuration Release
+      - name: Test
+        run: dotnet test --no-build --configuration Release
+
+  design-system:
+    name: design-system
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: design-system
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save style-dictionary@5
+      - name: Build tokens
+        run: node build.mjs
+      - name: build-sample/ matches the token sources
+        run: |
+          diff -r build build-sample || {
+            echo "::error::design-system/build-sample is out of date. Run 'node build.mjs', copy build/ to build-sample/ and commit."; exit 1; }
