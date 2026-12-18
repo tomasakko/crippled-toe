@@ -36,6 +36,51 @@
     },
     "scrim": {
       "$value": "#00000080"
+    },
+    "text-secondary": {
+      "$value": "{color.grey.200}"
+    },
+    "text-muted": {
+      "$value": "{color.navy.300}"
+    },
+    "accent": {
+      "$value": "{color.navy.400}"
+    },
+    "accent-alt": {
+      "$value": "{color.navy.400}"
+    },
+    "on-accent": {
+      "$value": "{color.grey.0}"
+    },
+    "surface-solid": {
+      "$value": "{color.navy.600}"
+    },
+    "nav": {
+      "$value": "{color.navy.900}"
+    },
+    "track": {
+      "$value": "{color.navy.600}"
+    },
+    "gain": {
+      "$value": "#5fd49a"
+    },
+    "gain-bg": {
+      "$value": "#5fd49a1f"
+    },
+    "loss": {
+      "$value": "#ff8a7a"
+    },
+    "loss-bg": {
+      "$value": "#ff8a7a1f"
+    },
+    "warning": {
+      "$value": "#ffd166"
+    },
+    "warning-bg": {
+      "$value": "#ffd1661f"
+    },
+    "focus": {
+      "$value": "{color.grey.0}"
     }
   }
 }

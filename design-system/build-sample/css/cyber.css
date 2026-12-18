@@ -1,0 +1,33 @@
+/**
+ * Do not edit directly, this file was auto-generated.
+ */
+
+html[data-theme='cyber'] {
+  --color-bg: #020615;
+  --color-surface: rgba(6, 12, 32, 0.8); /** Translucent panels over the rays */
+  --color-surface-solid: #151b2b;
+  --color-highlight: rgba(0, 229, 255, 0.1); /** Selected row / segment background */
+  --color-field: #0a1128;
+  --color-field-text: #e8f1ff;
+  --color-field-hover: #151b2b;
+  --color-field-border: rgba(0, 229, 255, 0.18);
+  --color-text: #e8f1ff;
+  --color-text-secondary: #c9d6ee;
+  --color-text-muted: #8a98b8;
+  --color-placeholder: rgba(138, 152, 184, 0.5);
+  --color-accent: #00e5ff;
+  --color-accent-alt: #ff2bd6;
+  --color-on-accent: #020615;
+  --color-nav: rgba(1, 4, 15, 0.92); /** Bottom nav bar */
+  --color-track: #1d2740;
+  --color-gain: #3dffa8; /** Always with ▲ / + sign, never colour alone */
+  --color-gain-bg: rgba(61, 255, 168, 0.12);
+  --color-loss: #ff5c8a; /** Always with ▼ / − sign, never colour alone */
+  --color-loss-bg: rgba(255, 92, 138, 0.18);
+  --color-warning: #ffd400;
+  --color-warning-bg: rgba(255, 212, 0, 0.12);
+  --color-error: #ff5c8a;
+  --color-danger: #ff5c8a;
+  --color-scrim: rgba(0, 0, 0, 0.5);
+  --color-focus: #00e5ff;
+}
