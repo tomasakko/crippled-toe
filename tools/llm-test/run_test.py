@@ -8,11 +8,13 @@ Setup (once):
     pip install anthropic google-genai openai
     set the keys you have:  ANTHROPIC_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY
 Run:
-    python run_test.py
+    python run_test.py                          # all models
+    python run_test.py gemini-3.5-flash-lite    # only the models you name
 Cost: about 3 coins x ~1.5K tokens in, well under $0.01 per model.
 """
 import json
 import os
+import sys
 import pathlib
 import time
 
@@ -22,7 +24,7 @@ OUT = HERE / "results"
 # Prices per 1M tokens (input, output), checked 17 Dec 2026.
 MODELS = {
     "claude-haiku-5-5": ("ANTHROPIC_API_KEY", 0.10, 0.50),
-    "gemini-2.5-flash-lite": ("GEMINI_API_KEY", 0.10, 0.40),
+    "gemini-3.5-flash-lite": ("GEMINI_API_KEY", 0.30, 2.50),
     "gpt-6-luna": ("OPENAI_API_KEY", 0.10, 0.50),
 }
 
@@ -70,7 +72,11 @@ def call(model, prompt):
     if model.startswith("gemini"):
         from google import genai
 
-        r = genai.Client().models.generate_content(model=model, contents=prompt)
+        # Keep the client open for the call: a temporary Client() is closed
+        # as soon as it's garbage-collected (google-genai 3.x), which fails
+        # with "Cannot send a request, as the client has been closed".
+        with genai.Client() as client:
+            r = client.models.generate_content(model=model, contents=prompt)
         u = r.usage_metadata
         return r.text, u.prompt_token_count, u.candidates_token_count
     from openai import OpenAI
@@ -82,8 +88,17 @@ def call(model, prompt):
 def main():
     batch = json.loads((HERE / "articles.json").read_text(encoding="utf-8"))
     OUT.mkdir(exist_ok=True)
-    summary = []
+    only = sys.argv[1:]
+    unknown = [m for m in only if m not in MODELS]
+    if unknown:
+        sys.exit(f"unknown model(s): {', '.join(unknown)}; choose from {', '.join(MODELS)}")
+    summary_file = OUT / "summary.json"
+    # Keep earlier rows for models not run this time, so a partial re-run adds to them.
+    old_rows = json.loads(summary_file.read_text(encoding="utf-8")) if summary_file.exists() else []
+    summary = [r for r in old_rows if only and r["model"] not in only]
     for model, (key, p_in, p_out) in MODELS.items():
+        if only and model not in only:
+            continue
         if not os.environ.get(key):
             print(f"skip {model}: {key} not set")
             continue
@@ -102,7 +117,7 @@ def main():
                        input_tokens=tin, output_tokens=tout, cost_usd=round(cost, 5))
             summary.append(row)
             print(row)
-    (OUT / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    summary_file.write_text(json.dumps(summary, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
