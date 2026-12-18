@@ -1,0 +1,91 @@
+{
+  "color": {
+    "$type": "color",
+    "bg": {
+      "$value": "{color.ink.925}"
+    },
+    "surface": {
+      "$value": "#060c20cc",
+      "$description": "Translucent panels over the rays"
+    },
+    "surface-solid": {
+      "$value": "{color.ink.750}"
+    },
+    "highlight": {
+      "$value": "#00e5ff1a",
+      "$description": "Selected row / segment background"
+    },
+    "field": {
+      "$value": "{color.ink.800}"
+    },
+    "field-text": {
+      "$value": "{color.ink.50}"
+    },
+    "field-hover": {
+      "$value": "{color.ink.750}"
+    },
+    "field-border": {
+      "$value": "#00e5ff2e"
+    },
+    "text": {
+      "$value": "{color.ink.50}"
+    },
+    "text-secondary": {
+      "$value": "{color.ink.200}"
+    },
+    "text-muted": {
+      "$value": "{color.ink.400}"
+    },
+    "placeholder": {
+      "$value": "#8a98b880"
+    },
+    "accent": {
+      "$value": "{color.neon.cyan}"
+    },
+    "accent-alt": {
+      "$value": "{color.neon.magenta}"
+    },
+    "on-accent": {
+      "$value": "{color.ink.925}"
+    },
+    "nav": {
+      "$value": "#01040feb",
+      "$description": "Bottom nav bar"
+    },
+    "track": {
+      "$value": "{color.ink.700}"
+    },
+    "gain": {
+      "$value": "{color.neon.mint}",
+      "$description": "Always with \u25b2 / + sign, never colour alone"
+    },
+    "gain-bg": {
+      "$value": "#3dffa81f"
+    },
+    "loss": {
+      "$value": "{color.neon.pink}",
+      "$description": "Always with \u25bc / \u2212 sign, never colour alone"
+    },
+    "loss-bg": {
+      "$value": "#ff5c8a2e"
+    },
+    "warning": {
+      "$value": "{color.neon.yellow}"
+    },
+    "warning-bg": {
+      "$value": "#ffd4001f"
+    },
+    "error": {
+      "$value": "{color.neon.pink}"
+    },
+    "danger": {
+      "$value": "{color.neon.pink}"
+    },
+    "scrim": {
+      "$value": "#00000080"
+    },
+    "focus": {
+      "$value": "{color.neon.cyan}"
+    }
+  }
+}

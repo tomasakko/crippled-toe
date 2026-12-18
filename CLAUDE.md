@@ -64,8 +64,8 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - Contents: P&L headline, donut chart, coin list with 1D/1W/1Y and change. No news or signals strip. A per-coin news button opens recent news, an LLM take and a suggested € amount.
 - **Other core screens: approved by Toma 17 Dec, in Figma** (same canvas, row "Core screens"): coin detail (price chart 1D/1W/1M/1Y, your position, AI take), Picks (recommendations with budget, confidence, counterpoint, sources; "Start with" for coins you don't hold), price alerts (active/triggered, on/off switches, new-alert form), settings (exchanges with Kraken/Coinbase marked Soon, money rules, notifications). Bottom nav now has 4 tabs: Portfolio, Picks, Alerts, Settings. In Figma since 17 Dec, together with the setup flow.
 - **Setup flow (money rules): drafted 17 Dec** on the same canvas, row "Setup: money rules" (welcome, profile, budget, spread, safety brakes, summary).
-- **Next in phase 1:** finalize the design tokens (screens are approved and in Figma).
-- Phases 2 to 9 have not started. No code repository is linked yet.
+- **Design tokens: drafted 18 Dec 2026**, waiting for Toma's review. Branch `design-tokens-cyber` in the repo (no PR yet): new `cyber` theme for Crippled Toe (dark-blue gradient, light rays, neon cyan/magenta, gain/loss/warning, coin colours, validated chart series, Silkscreen + Chakra Petch, cut corners, glows), the same 27 semantic colours in all 4 themes, and typed Flutter output (`Tokens`, `CyberColors`). See `design-system/README.md`. After Toma's OK, phase 1 is done.
+- Phases 2 to 9 have not started. **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). First commit on `main`: README, this file, `design-system/`, `tools/llm-test/`, empty `app/` (Flutter) and `backend/` (ASP.NET Core) folders, .gitignore that keeps keys out. Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan
 
@@ -96,6 +96,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - Gain `#3dffa8`, loss `#ff5c8a`.
   - Coin rows tinted in the coin's brand colour, same colours in the donut: BTC `#f7931a`, ETH `#627eea`, SOL `#9945ff`, ADA `#2a71d0`, XRP `#c9d6ee`.
 - **Fonts:** Silkscreen for headings only. Chakra Petch for all other text, numbers included (Silkscreen numbers were hard to read).
+- **Chart colours (18 Dec 2026):** coins use their brand colours; other coins and multi-line charts use `color.chart.series-1..6` in fixed order (validated for colour-blind readers on the cyber background), then "Other". Gain/loss never double as series. ETH and SOL brand colours are close, so the donut keeps slice gaps and labels.
 - **Design system:** share design tokens and component specs with Toma's other project, Dragon These Dungeons (Angular, GitHub `tomasakko/dndBattlemap`). No direct component sharing. Draft tokens (DTCG, Style Dictionary, CSS/SCSS/Dart output) live in `design-system/` in the project files.
 
 ## Working rules

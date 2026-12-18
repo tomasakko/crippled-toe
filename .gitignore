@@ -40,3 +40,7 @@ obj/
 *.suo
 .vs/
 TestResults/
+
+# Design tokens build output (build-sample/ is the checked-in copy)
+design-system/build/
+design-system/node_modules/

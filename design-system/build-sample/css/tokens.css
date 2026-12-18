@@ -1,0 +1,136 @@
+/**
+ * Do not edit directly, this file was auto-generated.
+ */
+
+:root {
+  --color-grey-0: #ffffff;
+  --color-grey-100: #ececec; /** Field button hover */
+  --color-grey-200: #d9d9d9; /** Light field / raised button */
+  --color-grey-300: #b7b7b7; /** Placeholder on dark */
+  --color-grey-400: #929292; /** Highlight: active item in lists */
+  --color-grey-600: #626262; /** Surface: panels, search pill, active nav item */
+  --color-grey-900: #2d2d2d; /** App background (default theme) */
+  --color-bordeaux-200: #ecdcde;
+  --color-bordeaux-300: #c8a6ab;
+  --color-bordeaux-400: #8e4350;
+  --color-bordeaux-600: #5e2a33;
+  --color-bordeaux-900: #2a1418;
+  --color-navy-200: #dbe2ee;
+  --color-navy-300: #a5b3cb;
+  --color-navy-400: #45608f;
+  --color-navy-600: #28395a;
+  --color-navy-900: #121b2c;
+  --color-red-100: #ffd0d0; /** Error text on dark surfaces */
+  --color-red-800: #8a1c1c; /** Danger text on light fields */
+  --color-black: #000000;
+  --color-ink-50: #e8f1ff; /** Primary text on cyber */
+  --color-ink-200: #c9d6ee; /** Secondary text */
+  --color-ink-400: #8a98b8; /** Muted text, inactive nav */
+  --color-ink-700: #1d2740; /** Progress / slider track */
+  --color-ink-750: #151b2b; /** Chips, icon buttons, unselected segments */
+  --color-ink-800: #0a1128; /** Input fields */
+  --color-ink-850: #061033; /** Top of the bg gradient */
+  --color-ink-900: #030a22; /** Middle of the bg gradient */
+  --color-ink-925: #020615; /** Cyber app background; text on accent buttons */
+  --color-ink-950: #01040f; /** Deepest background, bottom of the bg gradient */
+  --color-neon-cyan: #00e5ff; /** Primary accent */
+  --color-neon-magenta: #ff2bd6; /** Secondary accent: badges, highlights */
+  --color-neon-magenta-text: #ff5fe0; /** Magenta for text (more readable) */
+  --color-neon-mint: #3dffa8; /** Gain */
+  --color-neon-pink: #ff5c8a; /** Loss */
+  --color-neon-yellow: #ffd400; /** Warning, 'Soon' / caution badges */
+  --color-coin-btc: #f7931a;
+  --color-coin-eth: #627eea;
+  --color-coin-sol: #9945ff;
+  --color-coin-sol-text: #b27aff; /** Lighter SOL for text on dark */
+  --color-coin-ada: #2a71d0;
+  --color-coin-xrp: #c9d6ee;
+  --color-chart-series-1: #00a9c2;
+  --color-chart-series-2: #e07a24;
+  --color-chart-series-3: #f22fcf;
+  --color-chart-series-4: #4f86ff;
+  --color-chart-series-5: #b39500;
+  --color-chart-series-6: #a070ff;
+  --color-chart-other: #8a98b8; /** 'Other' slice / context lines */
+  --color-chart-grid: rgba(0, 229, 255, 0.12); /** Recessive grid lines */
+  --font-family-ui: 'Kiwi Maru', Georgia, serif;
+  --font-family-icon: 'Material Symbols Outlined';
+  --font-family-display: Silkscreen, system-ui, sans-serif; /** Crippled Toe headings ONLY (not numbers) */
+  --font-family-body: 'Chakra Petch', system-ui, sans-serif; /** Crippled Toe: all other text, numbers included */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --font-weight-semibold: 600;
+  --font-size-2xs: 10px; /** Compact panel controls */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px; /** Labels, page-form buttons */
+  --font-size-base: 14px; /** Page-form fields */
+  --font-size-body: 16px; /** Body / dialog titles */
+  --font-size-lg: 18px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-display: 40px;
+  --font-size-md-plus: 15px; /** Cyber list rows, buttons */
+  --font-size-xl-plus: 22px;
+  --font-size-hero: 34px; /** P&L headline */
+  --font-letter-spacing-tight: 0.04em;
+  --font-letter-spacing-normal: 0.06em;
+  --font-letter-spacing-wide: 0.08em;
+  --font-letter-spacing-wider: 0.12em; /** Uppercase labels */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+  --space-2-5: 10px;
+  --space-4-5: 14px;
+  --space-5-5: 20px;
+  --radius-xs: 2px; /** Compact fields */
+  --radius-sm: 3px; /** Page-form fields */
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-panel: 10px; /** Panels, tabs, dialogs */
+  --radius-pill: 40px; /** Nav items, pill buttons, search */
+  --shadow-inset-panel: inset 3px 4px 4px 0px #0000004d;
+  --shadow-inset-pill: inset 0px 4px 4px 0px #00000040;
+  --shadow-inset-field: inset 0px 1px 4px 0px #00000073;
+  --shadow-raised: 0px 1px 4px 0px #00000069;
+  --shadow-float: 4px 4px 4px 0px #00000040;
+  --shadow-popover: 0px 8px 24px 0px #00000066;
+  --shadow-glow-accent: 0px 0px 8px 0px #00e5ffcc; /** Active nav dot, live indicators */
+  --shadow-glow-gain: 0px 0px 6px 0px #3dffa8;
+  --motion-duration-fast: 0.15s;
+  --motion-duration-standard: 0.25s;
+  --motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1); /** Material standard curve; used for drawers, nav, tabs */
+  --size-control-compact: 17px;
+  --size-tab-height: 32px;
+  --size-search-height: 36px;
+  --size-nav-item-height: 42px;
+  --size-header-height: 65px;
+  --size-nav-width: 215px;
+  --size-nav-width-collapsed: 82px;
+  --size-screen-width: 390px; /** Design frame width (mobile) */
+  --size-touch-target: 44px;
+  --size-button-height: 48px;
+  --size-button-height-lg: 52px;
+  --opacity-coin-tint-fill: 0.16; /** Coin row background = coin colour at this opacity */
+  --opacity-coin-tint-edge: 0.55; /** Coin row 1px edge */
+  --opacity-disabled: 0.55;
+  --cut-sm: 6px;
+  --cut-md: 8px;
+  --cut-lg: 14px;
+  --border-hairline: 1px solid #00e5ff2e; /** Default cyber panel edge */
+  --border-strong: 1px solid #00e5ff59; /** Hover / emphasised panels */
+  --border-muted: 1px solid #8a98b880;
+  --border-accent: 1px solid #00e5ff; /** Selected / focused */
+  --border-magenta: 1px solid #ff2bd673;
+  --text-shadow-glow-accent: 0px 0px 12px #00e5ff73; /** Neon headings */
+  --text-shadow-glow-hero: 0px 0px 16px #00e5ff80; /** Big P&L number */
+  --gradient-background: linear-gradient(160deg, #061033 0%, #030a22 40%, #01040f 100%); /** Cyber app background */
+  --effect-rays-beams: conic-gradient(from 0deg at -180px -260px, transparent 0deg, transparent 122.8deg, rgba(150,210,255,0.2) 124deg, transparent 125.2deg, transparent 132.3deg, rgba(150,210,255,0.12) 133deg, transparent 133.7deg, transparent 139.4deg, rgba(150,210,255,0.18) 141deg, transparent 142.6deg, transparent 151.1deg, rgba(150,210,255,0.1) 152deg, transparent 152.9deg, transparent 158.7deg, rgba(150,210,255,0.14) 160deg, transparent 161.3deg, transparent 360deg); /** Thin beams: a conic gradient around origin; angle/spread in degrees, opacity of color */
+  --effect-rays-glow: radial-gradient(circle at -180px -260px, rgba(70,150,255,0.161), rgba(40,90,210,0.051) 420px, transparent 640px); /** Soft radial glow around origin */
+  --effect-rays-fade: radial-gradient(circle at -180px -260px, #000 300px, rgba(0,0,0,0.5) 750px, transparent 1100px); /** Mask for the beams: opaque to stops[0], half at stops[1], gone at stops[2] (px from origin) */
+}
