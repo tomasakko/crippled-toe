@@ -1,0 +1,41 @@
+{
+  "color": {
+    "$type": "color",
+    "bg": {
+      "$value": "{color.bordeaux.900}"
+    },
+    "surface": {
+      "$value": "{color.bordeaux.600}"
+    },
+    "highlight": {
+      "$value": "{color.bordeaux.400}"
+    },
+    "field": {
+      "$value": "{color.bordeaux.200}"
+    },
+    "field-text": {
+      "$value": "{color.bordeaux.900}"
+    },
+    "field-hover": {
+      "$value": "{color.grey.100}"
+    },
+    "field-border": {
+      "$value": "#2d2d2d7d"
+    },
+    "text": {
+      "$value": "{color.grey.0}"
+    },
+    "placeholder": {
+      "$value": "{color.bordeaux.300}"
+    },
+    "error": {
+      "$value": "{color.red.100}"
+    },
+    "danger": {
+      "$value": "{color.red.800}"
+    },
+    "scrim": {
+      "$value": "#00000080"
+    }
+  }
+}

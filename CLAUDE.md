@@ -1,0 +1,108 @@
+# CLAUDE.md: Crippled Toe (Crypto-Helper)
+
+This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
+
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 17 Dec 2026.
+
+---
+
+## Goal
+
+An app that tracks your crypto wallet and shows relevant news, analysis and alerts per coin. For personal use and as a portfolio project. ("Crippled Toe" is a pun on "crypto".)
+
+## Features
+
+- **Wallet connection:** Bitvavo via a read-only API key (view access). Later Kraken, Coinbase and public wallet addresses.
+- **News per coin:** standard news sources plus Reddit and YouTube, filtered and summarized by an LLM.
+- **Recommendations:** concrete down to euros ("articles X, Y and Z point to growth of coin A; put €N into A"). The amount follows from your own rules (budget, max % per coin, risk profile) and the strength of the signal. Every recommendation shows sources, confidence and counterarguments, and is logged so its accuracy can be measured afterwards. Even without holdings the app gives recommendations: which coins and amounts you could start with within your budget.
+- **Price alerts:** a notification when a coin reaches a set price.
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| App | Flutter, Android and desktop first, then iOS |
+| State management | Riverpod |
+| Architecture | Feature-first, data / domain / presentation per feature |
+| Component library | Widgetbook, based on Figma designs and design tokens |
+| Backend | ASP.NET Core |
+| Real-time | SignalR |
+| Database | Postgres |
+| Exchange | Bitvavo (view access only, IP whitelist) |
+| Push notifications | Firebase Cloud Messaging |
+| CI/CD | GitHub Actions |
+
+## Phases
+
+1. **Design:** style guide and core screens per platform in Figma; define design tokens.
+2. **Foundation:** set up Flutter and ASP.NET Core projects, CI with GitHub Actions (format, analyze, test), branch protection on main.
+3. **Portfolio:** Bitvavo connection and holdings overview. Widgetbook grows alongside.
+4. **Real-time:** live prices via SignalR.
+5. **News:** first news source + LLM summary per coin.
+6. **Alerts:** price alerts with push notifications via FCM.
+7. **CD:** automatically build and deploy APK, web version and Widgetbook.
+8. **Expand:** Reddit and YouTube as sources, recommendations.
+9. **iOS:** build via Codemagic or macOS runners.
+
+## Open items
+
+- [x] News sources: free-first plan decided 17 Dec 2026 (RSS feeds + Google News RSS, optional NewsData.io free; see Decisions). Still open: terms of the Reddit and YouTube APIs (phase 8).
+- [ ] Choose an LLM for summaries and recommendations. Shortlist and cost estimate ready 17 Dec 2026 (see "LLM shortlist" under Decisions); waiting for Toma's pick.
+- [x] Define the money rules behind the suggested € amount. Decided 17 Dec 2026, see "Money rules" under Decisions.
+
+**Note for a public release:** concrete recommendations ("put €N into coin A") count as licensed advice under MiCA. If the app ever goes public, it gets an information-only mode without recommendations.
+
+---
+
+## Current status (17 Dec 2026)
+
+**Phase 1 (Design) is in progress.**
+
+- **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
+  - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
+  - Figma file "Crippled Toe – Portfolio overview": https://www.figma.com/design/voWHYxMg9blkSAqeLnqSYS (updated 17 Dec: all cyberpunk screens, first non-cyberpunk version removed from Figma and the canvas). Row 1: Portfolio overview 6:2, Coin news sheet 6:162. Row 2: Coin detail 8:23, Picks 8:121, Alerts 9:2, Settings 9:97. Row 3: setup flow 9:233, 9:264, 9:303, 9:354, 9:410, 9:472.
+  - Contents: P&L headline, donut chart, coin list with 1D/1W/1Y and change. No news or signals strip. A per-coin news button opens recent news, an LLM take and a suggested € amount.
+- **Other core screens: approved by Toma 17 Dec, in Figma** (same canvas, row "Core screens"): coin detail (price chart 1D/1W/1M/1Y, your position, AI take), Picks (recommendations with budget, confidence, counterpoint, sources; "Start with" for coins you don't hold), price alerts (active/triggered, on/off switches, new-alert form), settings (exchanges with Kraken/Coinbase marked Soon, money rules, notifications). Bottom nav now has 4 tabs: Portfolio, Picks, Alerts, Settings. In Figma since 17 Dec, together with the setup flow.
+- **Setup flow (money rules): drafted 17 Dec** on the same canvas, row "Setup: money rules" (welcome, profile, budget, spread, safety brakes, summary).
+- **Next in phase 1:** finalize the design tokens (screens are approved and in Figma).
+- Phases 2 to 9 have not started. No code repository is linked yet.
+
+## Decisions since the plan
+
+- **Exchanges:** Bitvavo is the only exchange for the MVP (most Dutch users use it). After the MVP the app **must** expand to other exchanges and platforms (Kraken, Coinbase, public wallet addresses) so non-Bitvavo users can use it too. Design the exchange integration behind an interface from the start so adding exchanges is cheap.
+- **Money rules (17 Dec 2026):** the user sets every rule themselves. The app does not impose them.
+  - **Onboarding questionnaire** before first use asks for each rule, for example: "What's your budget?", "Do you have a fixed budget, or do you buy at random?", and "Do you budget per month, per week or something else?"
+  - **User-set rules:** budget and period, split between core coins and small bets, max per coin, steady buying (DCA), minimum buy, cool-down after big price jumps, and a safety cap.
+  - **Two preset profiles** fill in the rules as a starting point, and the user can adjust any of them:
+    - **Starter:** new to crypto, careful, a small steady budget. Toma is the first MVP user and fits this profile (about €100–200 a month).
+    - **Risk taker:** very experienced, or has money to spare and is happy to go all in and see what happens. Higher limits, looser caps.
+  - Recommendations (the suggested € amount) must always stay within the user's own rules.
+- **News sources (updated 17 Dec 2026): free first.** Toma's rule: start with free sources, and pay only later, at most **€5 a month**, priced in euros. The first pick (CryptoPanic + CoinGecko APIs) is **dropped for now**: CryptoPanic's API has no free plan (from $199/month, checked on its plans page) and CoinGecko's `/news` endpoint is only on paid plans (from $35/month). No crypto news API found so far fits under €5; the cheapest are around €30/month.
+  - **MVP plan (decided by Toma 17 Dec 2026, €0):** the backend reads (1) publisher RSS feeds (Cointelegraph, Decrypt, The Block, CryptoSlate, Cryptonews, U.Today; CoinDesk and Bitcoin Magazine also have feeds) and (2) a Google News RSS search per coin, which also covers mainstream outlets (Reuters, Bloomberg) and small coins. Then it merges, dedupes and tags articles per coin, and hands them to the LLM. Optional third source: NewsData.io free plan (200 credits/day, crypto endpoint, but 12-hour delay and meant for personal projects).
+  - Limits: RSS gives titles plus short summaries; Google News RSS gives headlines only and is not an official API (fine for a personal MVP, recheck before any public release).
+- **LLM side-by-side test (17 Dec 2026):** `llm-test/` holds 20 recent headlines each for Bitcoin, Ethereum and Kaspa (`articles.json`) and `run_test.py`, which sends the same prompt to each shortlisted model. It needs the model API keys; results go to `llm-test/results/`.
+- **LLM job:** per coin, the model reads the merged articles, summarizes them, judges sentiment (positive / mixed / negative) and flags where sources disagree. Put the LLM behind an interface in the backend so the model can be swapped cheaply.
+- **LLM shortlist (prices checked 17 Dec 2026, per 1M tokens input / output):**
+  | Model | Provider | Price | Est. MVP cost / month | Notes |
+  |---|---|---|---|---|
+  | Claude Haiku 5.5 (`claude-haiku-5-5`) | Anthropic | $0.10 / $0.50 | ~$2 | Newest generation of the three; structured JSON output. Run at low effort to keep thinking tokens down. **Recommended.** |
+  | Gemini 2.5 Flash-Lite | Google | $0.10 / $0.40 (free tier available) | ~$1.60, or $0 on the free tier | Free tier fits the MVP's volume, but free-tier prompts may be used by Google to improve products. Gemini 3.1 Flash-Lite ($0.25 / $1.50, ~$4.50) is the newer step up. |
+  | GPT-6 Luna (`gpt-6-luna`) | OpenAI | $0.10 / $0.50 | ~$2 | Batch/flex is 50% off if refreshes don't need to be instant. |
+  - Free fallback: Groq's free tier (open models such as GPT OSS 20B, ~1,000 requests/day, not used for training) also covers the MVP volume; paid it's ~$0.075 / $0.30.
+  - **Cost assumptions:** 1 user, 10 coins, 4 refreshes a day = ~1,200 calls/month, each ~15 articles (~11K tokens in) and ~600 tokens out = ~13M input + ~0.7M output tokens a month. Only re-summarizing coins with new articles cuts this further.
+- **Visual style:** fun and with its own character, not serious. Sleek cyberpunk:
+  - Deep dark-blue background with light rays from the top-left corner (no grid background).
+  - Neon cyan `#00e5ff` with magenta accents, clipped corners.
+  - Gain `#3dffa8`, loss `#ff5c8a`.
+  - Coin rows tinted in the coin's brand colour, same colours in the donut: BTC `#f7931a`, ETH `#627eea`, SOL `#9945ff`, ADA `#2a71d0`, XRP `#c9d6ee`.
+- **Fonts:** Silkscreen for headings only. Chakra Petch for all other text, numbers included (Silkscreen numbers were hard to read).
+- **Design system:** share design tokens and component specs with Toma's other project, Dragon These Dungeons (Angular, GitHub `tomasakko/dndBattlemap`). No direct component sharing. Draft tokens (DTCG, Style Dictionary, CSS/SCSS/Dart output) live in `design-system/` in the project files.
+
+## Working rules
+
+- Follow the phase order above. Don't start a later phase's work unless Toma asks for it.
+- Finish a screen's look and feel before moving to other screens.
+- Build designs on the design canvas first. Push to Figma only when Toma is fully happy, in as few calls as possible (Toma is on Figma's free Starter plan with limited MCP calls).
+- Never open a pull request without Toma's OK.
+- Communicate in English.
+- When a phase finishes, an open item is decided, or the plan changes, update this file.

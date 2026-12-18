@@ -1,0 +1,103 @@
+{
+  "$description": "Shared design tokens extracted from tomasakko/dndBattlemap (src/styles.css, shared/ui/ui.css, component CSS) on 2026-12-17. DTCG 2025.10 format for Style Dictionary v5.",
+  "color": {
+    "$type": "color",
+    "grey": {
+      "900": { "$value": "#2d2d2d", "$description": "App background (default theme)" },
+      "600": { "$value": "#626262", "$description": "Surface: panels, search pill, active nav item" },
+      "400": { "$value": "#929292", "$description": "Highlight: active item in lists" },
+      "300": { "$value": "#b7b7b7", "$description": "Placeholder on dark" },
+      "200": { "$value": "#d9d9d9", "$description": "Light field / raised button" },
+      "100": { "$value": "#ececec", "$description": "Field button hover" },
+      "0":   { "$value": "#ffffff" }
+    },
+    "bordeaux": {
+      "900": { "$value": "#2a1418" }, "600": { "$value": "#5e2a33" }, "400": { "$value": "#8e4350" },
+      "300": { "$value": "#c8a6ab" }, "200": { "$value": "#ecdcde" }
+    },
+    "navy": {
+      "900": { "$value": "#121b2c" }, "600": { "$value": "#28395a" }, "400": { "$value": "#45608f" },
+      "300": { "$value": "#a5b3cb" }, "200": { "$value": "#dbe2ee" }
+    },
+    "red": {
+      "100": { "$value": "#ffd0d0", "$description": "Error text on dark surfaces" },
+      "800": { "$value": "#8a1c1c", "$description": "Danger text on light fields" }
+    },
+    "black": { "$value": "#000000" }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "ui":   { "$value": ["Kiwi Maru", "Georgia", "serif"] },
+      "icon": { "$value": ["Material Symbols Outlined"] }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "regular": { "$value": 400 },
+      "medium":  { "$value": 500 },
+      "bold":    { "$value": 700 }
+    },
+    "size": {
+      "$type": "dimension",
+      "2xs": { "$value": { "value": 10, "unit": "px" }, "$description": "Compact panel controls" },
+      "xs":  { "$value": { "value": 11, "unit": "px" } },
+      "sm":  { "$value": { "value": 12, "unit": "px" } },
+      "md":  { "$value": { "value": 13, "unit": "px" }, "$description": "Labels, page-form buttons" },
+      "base":{ "$value": { "value": 14, "unit": "px" }, "$description": "Page-form fields" },
+      "body":{ "$value": { "value": 16, "unit": "px" }, "$description": "Body / dialog titles" },
+      "lg":  { "$value": { "value": 18, "unit": "px" } },
+      "xl":  { "$value": { "value": 20, "unit": "px" } },
+      "2xl": { "$value": { "value": 24, "unit": "px" } },
+      "display": { "$value": { "value": 40, "unit": "px" } }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "1": { "$value": { "value": 2,  "unit": "px" } },
+    "2": { "$value": { "value": 4,  "unit": "px" } },
+    "3": { "$value": { "value": 6,  "unit": "px" } },
+    "4": { "$value": { "value": 8,  "unit": "px" } },
+    "5": { "$value": { "value": 12, "unit": "px" } },
+    "6": { "$value": { "value": 16, "unit": "px" } },
+    "7": { "$value": { "value": 24, "unit": "px" } }
+  },
+  "radius": {
+    "$type": "dimension",
+    "xs":    { "$value": { "value": 2,  "unit": "px" }, "$description": "Compact fields" },
+    "sm":    { "$value": { "value": 3,  "unit": "px" }, "$description": "Page-form fields" },
+    "md":    { "$value": { "value": 4,  "unit": "px" } },
+    "lg":    { "$value": { "value": 8,  "unit": "px" } },
+    "panel": { "$value": { "value": 10, "unit": "px" }, "$description": "Panels, tabs, dialogs" },
+    "pill":  { "$value": { "value": 40, "unit": "px" }, "$description": "Nav items, pill buttons, search" }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "inset-panel": { "$value": { "color": "#0000004d", "offsetX": { "value": 3, "unit": "px" }, "offsetY": { "value": 4, "unit": "px" }, "blur": { "value": 4, "unit": "px" }, "spread": { "value": 0, "unit": "px" }, "inset": true } },
+    "inset-pill":  { "$value": { "color": "#00000040", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 4, "unit": "px" }, "blur": { "value": 4, "unit": "px" }, "spread": { "value": 0, "unit": "px" }, "inset": true } },
+    "inset-field": { "$value": { "color": "#00000073", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 4, "unit": "px" }, "spread": { "value": 0, "unit": "px" }, "inset": true } },
+    "raised":      { "$value": { "color": "#00000069", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 1, "unit": "px" }, "blur": { "value": 4, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } },
+    "float":       { "$value": { "color": "#00000040", "offsetX": { "value": 4, "unit": "px" }, "offsetY": { "value": 4, "unit": "px" }, "blur": { "value": 4, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } },
+    "popover":     { "$value": { "color": "#00000066", "offsetX": { "value": 0, "unit": "px" }, "offsetY": { "value": 8, "unit": "px" }, "blur": { "value": 24, "unit": "px" }, "spread": { "value": 0, "unit": "px" } } }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast":     { "$value": { "value": 150, "unit": "ms" } },
+      "standard": { "$value": { "value": 250, "unit": "ms" } }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": { "$value": [0.4, 0, 0.2, 1], "$description": "Material standard curve; used for drawers, nav, tabs" }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "control-compact": { "$value": { "value": 17, "unit": "px" } },
+    "tab-height":      { "$value": { "value": 32, "unit": "px" } },
+    "search-height":   { "$value": { "value": 36, "unit": "px" } },
+    "nav-item-height": { "$value": { "value": 42, "unit": "px" } },
+    "header-height":   { "$value": { "value": 65, "unit": "px" } },
+    "nav-width":       { "$value": { "value": 215, "unit": "px" } },
+    "nav-width-collapsed": { "$value": { "value": 82, "unit": "px" } }
+  }
+}

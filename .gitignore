@@ -1,0 +1,42 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Secrets (API keys stay local)
+.env
+.env.*
+!.env.example
+*.pem
+appsettings.*.local.json
+secrets.json
+
+# Node (design-system build)
+node_modules/
+
+# Python (tools)
+__pycache__/
+*.pyc
+.venv/
+tools/llm-test/results/*.json
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+*.g.dart.bak
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
