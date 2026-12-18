@@ -1,0 +1,95 @@
+namespace CrippledToe.News;
+
+/// <summary>Settings for the news reader, bound from the "News" config section.</summary>
+public sealed class NewsReaderOptions
+{
+    public const string SectionName = "News";
+
+    /// <summary>Publisher RSS/Atom feeds; defaults to <see cref="DefaultFeeds"/>. Every item is tagged with the coins it mentions.</summary>
+    public List<FeedOptions> Feeds { get; set; } = [];
+
+    public GoogleNewsOptions GoogleNews { get; set; } = new();
+
+    /// <summary>Articles older than this are dropped.</summary>
+    public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(3);
+
+    /// <summary>Newest articles kept per coin.</summary>
+    public int MaxArticlesPerCoin { get; set; } = 20;
+
+    /// <summary>Token overlap (0 to 1) above which two headlines count as the same story.</summary>
+    public double DuplicateTitleSimilarity { get; set; } = 0.8;
+
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>Requests at the same time, so we stay polite to the feeds.</summary>
+    public int MaxParallelRequests { get; set; } = 4;
+
+    /// <summary>Retries after HTTP 429 or 503, waiting for Retry-After (capped) or a short back-off.</summary>
+    public int MaxRetries { get; set; } = 2;
+
+    public string UserAgent { get; set; } = "CrippledToe/0.1 (personal news reader)";
+
+    /// <summary>Case-insensitive regexes; a headline matching any of them is dropped.</summary>
+    public List<string> BlockedTitlePatterns { get; set; } = [];
+
+    // Config binding appends to list defaults instead of replacing them, so the lists start
+    // empty and get their defaults here, only when config left them empty.
+    public void ApplyDefaults()
+    {
+        if (Feeds.Count == 0) Feeds = DefaultFeeds();
+        if (BlockedTitlePatterns.Count == 0) BlockedTitlePatterns = DefaultBlockedTitlePatterns();
+    }
+
+    public static List<string> DefaultBlockedTitlePatterns() =>
+    [
+        @"^Convert \d",              // exchange converter pages ("Convert 5 CRC to KAS")
+        @"\bprice (today|live|chart)\b",
+        @"\blive price\b",
+        @"\blive exchange rate\b",       // "1 SOL to RTM - ... Live Exchange Rate"
+        @"\bprice at \w+ \d{1,2}, \d{4}\b", // auto-generated "XRP price at Dec 18, 2026 ..." pages
+        @"^\[?(sponsored|press release)\]?\b",
+    ];
+
+    public static List<FeedOptions> DefaultFeeds() =>
+    [
+        new() { Name = "Cointelegraph", Url = "https://cointelegraph.com/rss" },
+        new() { Name = "Decrypt", Url = "https://decrypt.co/feed" },
+        new() { Name = "The Block", Url = "https://www.theblock.co/rss.xml" },
+        new() { Name = "CryptoSlate", Url = "https://cryptoslate.com/feed/" },
+        new() { Name = "Cryptonews", Url = "https://cryptonews.com/news/feed/" },
+        new() { Name = "U.Today", Url = "https://u.today/rss" },
+        new() { Name = "Bitcoin Magazine", Url = "https://bitcoinmagazine.com/feed" },
+        // CoinDesk answered 429 to plain requests from a server (18 Dec 2026); its stories still arrive via Google News.
+        new() { Name = "CoinDesk", Url = "https://www.coindesk.com/arc/outboundfeeds/rss/", Enabled = false },
+    ];
+}
+
+public sealed class FeedOptions
+{
+    public string Name { get; set; } = "";
+    public string Url { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+}
+
+public sealed class GoogleNewsOptions
+{
+    /// <summary>One Google News RSS search per coin. Not an official API: fine for personal use.</summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Search window in days (the "when:Nd" operator).</summary>
+    public int Days { get; set; } = 2;
+
+    public string Language { get; set; } = "en-US";
+    public string Country { get; set; } = "US";
+
+    /// <summary>
+    /// Google answers 429 to bursts, so searches run one at a time by default.
+    /// </summary>
+    public int MaxParallelRequests { get; set; } = 1;
+
+    /// <summary>
+    /// Count a search result for its coin only when the headline names the coin. Google matches page
+    /// text, so without this a "Cardano" search also returns pages that only mention it in a sidebar.
+    /// </summary>
+    public bool RequireCoinInHeadline { get; set; } = true;
+}
