@@ -3,21 +3,37 @@
 ASP.NET Core backend (.NET 10). Planned parts: Bitvavo read-only integration (behind an exchange interface),
 news ingestion, LLM summaries (behind a model interface), SignalR for live prices, Postgres, and FCM for price alerts.
 
-The web API project itself comes with phase 2. What is here now:
-
 | Project | What it is |
 |---|---|
+| `src/CrippledToe.Api` | The ASP.NET Core web API (minimal APIs). |
+| `tests/CrippledToe.Api.Tests` | xUnit tests that host the API in memory (`WebApplicationFactory`). |
 | `src/CrippledToe.News` | The free news reader (class library). |
 | `src/CrippledToe.News.Cli` | A small command-line tool to try the reader. |
 | `tests/CrippledToe.News.Tests` | xUnit tests with fixture feeds (no network). |
 
 ```sh
 dotnet test                                                      # from backend/
+dotnet run --project src/CrippledToe.Api                         # http://localhost:5080
+dotnet format                                                    # CI runs --verify-no-changes
 dotnet run --project src/CrippledToe.News.Cli -- BTC ETH KAS     # live headlines per coin
 dotnet run --project src/CrippledToe.News.Cli -- BTC ETH KAS --out ../tools/llm-test/articles.json
 ```
 
 The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refreshes the LLM test with today's news.
+
+## API
+
+Phase 2 foundation. Endpoints so far:
+
+| Route | What |
+|---|---|
+| `GET /health` | Health check (`Healthy`). |
+| `GET /api/info` | Name, version, environment and server time. |
+| `GET /openapi/v1.json` | OpenAPI document (Development only). |
+
+Errors come back as RFC 7807 problem details. The news reader is registered (`AddNewsReader`, "News" config section);
+its endpoints come with phase 5, SignalR with phase 4, Bitvavo (behind an exchange interface) with phase 3,
+Postgres when the first data needs storing. Keys go in user secrets (`dotnet user-secrets`), never in `appsettings.json`.
 
 ## News reader
 
@@ -34,7 +50,7 @@ Free, no API keys (the plan decided 17 Dec 2026). Per read it:
    headline). The publisher's copy wins, because it has a summary; Google gives headlines only.
 5. Returns the newest 20 per coin, plus an ok/failed status per feed. A failing feed never stops the rest.
 
-Use it from the API (phase 2):
+Use it from the API (registered in `Program.cs`):
 
 ```csharp
 builder.Services.AddNewsReader(builder.Configuration);   // binds the "News" section, all optional
