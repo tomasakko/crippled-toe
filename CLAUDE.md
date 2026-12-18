@@ -82,6 +82,14 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - Limits: RSS gives titles plus short summaries; Google News RSS gives headlines only and is not an official API (fine for a personal MVP, recheck before any public release).
   - **News reader built 18 Dec 2026** (branch `claude/project-thread-ongfnn`, no PR yet): `backend/src/CrippledToe.News` (.NET 10 class library, `AddNewsReader()` + `INewsReader`), a try-it CLI and 50 tests. 7 publisher feeds + Google News per coin, merged, deduped, coin-tagged, junk filtered. CoinDesk's feed blocks servers (off; its stories come via Google News). Storage and scheduled refresh come with the API in phase 2/5. Details: `backend/README.md`.
 - **LLM side-by-side test (17 Dec 2026):** `llm-test/` holds 20 recent headlines each for Bitcoin, Ethereum and Kaspa (`articles.json`) and `run_test.py`, which sends the same prompt to each shortlisted model. It needs the model API keys; results go to `llm-test/results/`.
+  - **Results (run 18 Dec 2026 on Toma's PC, 20 headlines each for BTC, ETH, KAS):**
+    | Model | Time per coin | Cost per coin | Disagreement flags | Filtering | Notes |
+    |---|---|---|---|---|---|
+    | Claude Haiku 5.5 | 8–19 s | ~$0.001 | Best: real ones on all 3 coins (e.g. CoinDesk "obituaries are good" vs Bloomberg "50% rout") | Good | Most accurate summaries; pads the list with "disagreements" it admits aren't real. Most output is thinking tokens. |
+    | Gemini 3.5 Flash-Lite | 1.5–4 s | ~$0.001 paid, $0 free tier | OK on BTC/ETH, invented one for Kaspa | Called a relevant BTC headline off-topic | Fastest and shortest; wrapped one answer in ```json fences (use JSON mode). |
+    | GPT-6 Luna | 7.5–11 s | ~$0.0008 | Missed all for BTC | Called two relevant ETH headlines off-topic | Weakest at the "judge and flag" part. |
+    - All three called "Dutch Senate passes tax on unrealized crypto gains" off-topic: tune the prompt so regulation and tax news for the user's country counts as relevant.
+    - Real monthly cost at this input size (headlines only, ~1K tokens per call): about €1–2 for any of them.
 - **LLM job:** per coin, the model reads the merged articles, summarizes them, judges sentiment (positive / mixed / negative) and flags where sources disagree. Put the LLM behind an interface in the backend so the model can be swapped cheaply.
 - **LLM shortlist (prices checked 17 Dec 2026, per 1M tokens input / output):**
   | Model | Provider | Price | Est. MVP cost / month | Notes |
