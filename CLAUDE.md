@@ -56,7 +56,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ## Current status (18 Dec 2026)
 
-**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is built (18 Dec 2026) and waiting to be merged; branch protection is not possible yet (see below).**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below).**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
@@ -66,7 +66,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - **Desktop designs: approved by Toma 18 Dec, in Figma** (rows at y=3200 to 6300 under the mobile screens) (same canvas, rows "Desktop" and "Desktop setup", 1440x900): side nav instead of bottom nav, coin news as a side panel next to the coin table, wider coin detail chart, picks side by side, alerts list with the new-alert form beside it, settings in two columns, setup as a two-pane screen.
 - **Setup flow (money rules): drafted 17 Dec** on the same canvas, row "Setup: money rules" (welcome, profile, budget, spread, safety brakes, summary).
 - **Design tokens: done 18 Dec 2026**, merged into `main` via PR #1 (cyber theme, validated chart series, same 27 semantic colours in all 4 themes, typed Flutter output). See `design-system/README.md`. **Phase 1 (Design) is done.** Next: phase 2 (foundation).
-- **Phase 2 (Foundation): built 18 Dec 2026** on branch `claude/project-thread-xee08w` (pull request and merge still to do).
+- **Phase 2 (Foundation): done 18 Dec 2026** via PR #4 (CI green on all three jobs).
   - `app/`: Flutter 3.50 (stable; Material now comes from the `material_ui` package), platforms Android, Windows, Linux, macOS and web. Riverpod 3 (plain providers, no codegen), go_router with one branch per tab, feature-first `data / domain / presentation`. Cyber theme from the design tokens: `AppColors` ThemeExtension (27 semantic colours), `AppTheme.cyber()`, bundled Silkscreen + Chakra Petch, light-rays background, cut-corner panels, coin colours. Adaptive shell: bottom nav on phones, side nav from 840 px. Portfolio skeleton on sample data behind a `PortfolioRepository` interface (Bitvavo comes in phase 3); Picks, Alerts and Settings are placeholders. Token copy in `app/lib/core/theme/tokens/` via `app/tool/sync_tokens.sh`. 12 tests. See `app/README.md`.
   - `backend/`: `CrippledToe.Api` (ASP.NET Core minimal APIs, .NET 10) next to the news reader: `/health`, `/api/info`, OpenAPI in Development, problem details, news reader registered. API tests with `WebApplicationFactory`. See `backend/README.md`.
   - CI: `.github/workflows/ci.yml` runs on every push to `main` and every PR. Jobs `app` (token sync check, `dart format`, `flutter analyze`, `flutter test`), `backend` (`dotnet format`, Release build with warnings as errors, `dotnet test`) and `design-system` (Style Dictionary build matches `build-sample/`).
