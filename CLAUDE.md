@@ -87,7 +87,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   | Model | Provider | Price | Est. MVP cost / month | Notes |
   |---|---|---|---|---|
   | Claude Haiku 5.5 (`claude-haiku-5-5`) | Anthropic | $0.10 / $0.50 | ~$2 | Newest generation of the three; structured JSON output. Run at low effort to keep thinking tokens down. **Recommended.** |
-  | Gemini 2.5 Flash-Lite | Google | $0.10 / $0.40 (free tier available) | ~$1.60, or $0 on the free tier | Free tier fits the MVP's volume, but free-tier prompts may be used by Google to improve products. Gemini 3.1 Flash-Lite ($0.25 / $1.50, ~$4.50) is the newer step up. |
+  | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) | Google | $0.30 / $2.50 (free tier available) | ~$6 paid, or $0 on the free tier | Gemini 2.5 Flash-Lite ($0.10 / $0.40) is no longer available to new API users (404, found 18 Dec 2026), so 3.5 Flash-Lite replaced it. Free-tier prompts may be used by Google to improve products. |
   | GPT-6 Luna (`gpt-6-luna`) | OpenAI | $0.10 / $0.50 | ~$2 | Batch/flex is 50% off if refreshes don't need to be instant. |
   - Free fallback: Groq's free tier (open models such as GPT OSS 20B, ~1,000 requests/day, not used for training) also covers the MVP volume; paid it's ~$0.075 / $0.30.
   - **Cost assumptions:** 1 user, 10 coins, 4 refreshes a day = ~1,200 calls/month, each ~15 articles (~11K tokens in) and ~600 tokens out = ~13M input + ~0.7M output tokens a month. Only re-summarizing coins with new articles cuts this further.
