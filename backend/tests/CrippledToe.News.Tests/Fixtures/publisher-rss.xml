@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example Crypto News</title>
+    <item>
+      <title>Bitcoin&amp;#039;s rally stalls near $45K</title>
+      <link>https://example.com/news/bitcoin-rally?utm_source=rss&amp;utm_medium=feed</link>
+      <pubDate>Fri, 18 Dec 2026 11:40:30 +0000</pubDate>
+      <description><![CDATA[<p>Traders took <b>profits</b> after a strong week.</p><p>The post Bitcoin rally stalls appeared first on Example.</p>]]></description>
+      <category>Markets</category>
+    </item>
+    <item>
+      <title>Solana sets date for post-quantum signatures</title>
+      <guid isPermaLink="true">https://example.com/news/solana-quantum</guid>
+      <pubDate>Thu, 17 Dec 2026 20:00:00 GMT</pubDate>
+      <description>Mainnet support is planned for February.</description>
+    </item>
+    <item>
+      <title>Canada passes new stablecoin rules</title>
+      <link>https://example.com/news/canada-stablecoins</link>
+      <pubDate>Fri, 18 Dec 2026 09:00:00 EST</pubDate>
+      <description>Tether and other issuers must register.</description>
+    </item>
+    <item>
+      <title>Ethereum upgrade from last month</title>
+      <link>https://example.com/news/old-ethereum</link>
+      <pubDate>Sun, 01 Nov 2026 10:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title></title>
+      <link>https://example.com/news/no-title</link>
+    </item>
+    <item>
+      <title>No link here</title>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom Example</title>
+  <entry>
+    <title type="html">Cardano &amp;amp; Kaspa both upgrade</title>
+    <link rel="replies" href="https://atom.example/post/1#comments"/>
+    <link rel="alternate" href="https://atom.example/post/1"/>
+    <published>2026-12-18T08:00:00Z</published>
+    <summary type="html">&lt;p&gt;Two chains, one week.&lt;/p&gt;</summary>
+    <category term="ADA"/>
+  </entry>
+</feed>
