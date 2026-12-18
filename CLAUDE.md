@@ -47,7 +47,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 ## Open items
 
 - [x] News sources: free-first plan decided 17 Dec 2026 (RSS feeds + Google News RSS, optional NewsData.io free; see Decisions). Still open: terms of the Reddit and YouTube APIs (phase 8).
-- [ ] Choose an LLM for summaries and recommendations. Shortlist and cost estimate ready 17 Dec 2026 (see "LLM shortlist" under Decisions); waiting for Toma's pick.
+- [x] Choose an LLM: **Claude Haiku 5.5** (`claude-haiku-5-5`, low effort), picked by Toma 18 Dec 2026 after the side-by-side test (see "LLM shortlist" under Decisions). About €1–2 a month for the MVP. Gemini 3.5 Flash-Lite (free tier) is the fallback.
 - [x] Define the money rules behind the suggested € amount. Decided 17 Dec 2026, see "Money rules" under Decisions.
 
 **Note for a public release:** concrete recommendations ("put €N into coin A") count as licensed advice under MiCA. If the app ever goes public, it gets an information-only mode without recommendations.
@@ -94,7 +94,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - **LLM shortlist (prices checked 17 Dec 2026, per 1M tokens input / output):**
   | Model | Provider | Price | Est. MVP cost / month | Notes |
   |---|---|---|---|---|
-  | Claude Haiku 5.5 (`claude-haiku-5-5`) | Anthropic | $0.10 / $0.50 | ~$2 | Newest generation of the three; structured JSON output. Run at low effort to keep thinking tokens down. **Recommended.** |
+  | Claude Haiku 5.5 (`claude-haiku-5-5`) | Anthropic | $0.10 / $0.50 | ~$2 | Newest generation of the three; structured JSON output. Run at low effort to keep thinking tokens down. **Chosen by Toma 18 Dec 2026.** |
   | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) | Google | $0.30 / $2.50 (free tier available) | ~$6 paid, or $0 on the free tier | Gemini 2.5 Flash-Lite ($0.10 / $0.40) is no longer available to new API users (404, found 18 Dec 2026), so 3.5 Flash-Lite replaced it. Free-tier prompts may be used by Google to improve products. |
   | GPT-6 Luna (`gpt-6-luna`) | OpenAI | $0.10 / $0.50 | ~$2 | Batch/flex is 50% off if refreshes don't need to be instant. |
   - Free fallback: Groq's free tier (open models such as GPT OSS 20B, ~1,000 requests/day, not used for training) also covers the MVP volume; paid it's ~$0.075 / $0.30.
