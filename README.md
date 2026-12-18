@@ -8,15 +8,17 @@ Personal use and portfolio project.
 
 ## Status
 
-Phase 1 (design) is in progress. The core screens are approved and in Figma; design tokens are being finalised.
+Phase 1 (design) is done. Phase 2 (foundation) is in place: the Flutter app skeleton, the ASP.NET Core API and CI
+(format, analyze and test for the app, backend and design tokens on every push and pull request).
 See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current status.
 
 ## Layout
 
 | Folder | What |
 |---|---|
-| `app/` | Flutter app (phase 2) |
-| `backend/` | ASP.NET Core API (phase 2) |
+| `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the design tokens |
+| `backend/` | ASP.NET Core API + the free RSS news reader |
+| `.github/workflows/` | CI: format, analyze, test |
 | `design-system/` | Design tokens (DTCG) + Style Dictionary build to CSS / SCSS / Dart, shared with Dragon These Dungeons |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
 
