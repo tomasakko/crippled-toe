@@ -1,3 +1,4 @@
+import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 
@@ -115,7 +116,7 @@ class SamplePortfolioRepository implements PortfolioRepository {
     : portfolio = portfolio ?? SamplePortfolios.full;
 
   Portfolio portfolio;
-  final PortfolioUnavailableException? error;
+  final BackendUnavailableException? error;
 
   @override
   Future<Portfolio> fetchPortfolio() async {

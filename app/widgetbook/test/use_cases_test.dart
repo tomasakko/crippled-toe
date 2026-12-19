@@ -1,5 +1,6 @@
 import 'package:crippled_toe_widgetbook/main.dart';
 import 'package:crippled_toe_widgetbook/use_cases/core_use_cases.dart';
+import 'package:crippled_toe_widgetbook/use_cases/news_use_cases.dart';
 import 'package:crippled_toe_widgetbook/use_cases/portfolio_use_cases.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
@@ -17,7 +18,7 @@ List<String> _paths(wb.WidgetbookNode node, [String prefix = '']) {
 }
 
 void main() {
-  final paths = [..._paths(coreFolder), ..._paths(portfolioFolder)];
+  final paths = [..._paths(coreFolder), ..._paths(portfolioFolder), ..._paths(newsFolder)];
 
   test('finds all use cases', () => expect(paths.length, greaterThanOrEqualTo(13)));
 

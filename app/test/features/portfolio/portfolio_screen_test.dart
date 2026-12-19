@@ -1,7 +1,7 @@
+import 'package:crippled_toe/core/api/backend_client.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/live_prices.dart';
-import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,7 +174,7 @@ void main() {
       tester,
       SamplePortfolioRepository(
         null,
-        const PortfolioUnavailableException("Can't reach the backend.", hint: 'Start it.'),
+        const BackendUnavailableException("Can't reach the backend.", hint: 'Start it.'),
       ),
     );
 
