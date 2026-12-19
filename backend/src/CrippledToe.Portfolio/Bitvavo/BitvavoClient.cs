@@ -118,7 +118,7 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
     }
 
     // Bitvavo sends numbers as strings, but don't fail a whole refresh if one arrives as a JSON number.
-    private static string? ReadText(JsonElement value) => value.ValueKind switch
+    internal static string? ReadText(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.String => value.GetString(),
         JsonValueKind.Number => value.GetRawText(),

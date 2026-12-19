@@ -1,5 +1,7 @@
 using CrippledToe.Portfolio.Bitvavo;
+using CrippledToe.Portfolio.Demo;
 using CrippledToe.Portfolio.Exchanges;
+using CrippledToe.Portfolio.Live;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +46,35 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, BitvavoConnector>());
         services.TryAddSingleton<IPriceSource, BitvavoPriceSource>();
         services.TryAddSingleton<IPortfolioService, PortfolioService>();
+        if (configuration?.GetValue<bool>(DemoWalletConnector.EnabledSetting) == true)
+        {
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, DemoWalletConnector>());
+        }
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <see cref="ILivePrices"/>: a hosted service that streams prices for watched coins from Bitvavo's
+    /// public WebSocket, or a simulation when <c>LivePrices:Source</c> is <c>Simulated</c>. Needs <see cref="AddPortfolio"/>.
+    /// </summary>
+    public static IServiceCollection AddLivePrices(
+        this IServiceCollection services,
+        IConfiguration? configuration = null,
+        Action<LivePriceOptions>? configure = null)
+    {
+        var live = services.AddOptions<LivePriceOptions>();
+        if (configuration is not null) live.Bind(configuration.GetSection(LivePriceOptions.SectionName));
+        if (configure is not null) live.Configure(configure);
+        live.Validate(o => o.MaxSymbolsPerWatcher is > 0 and <= 200, "LivePrices:MaxSymbolsPerWatcher must be between 1 and 200.");
+
+        services.TryAddSingleton<ITickerFeed>(sp => sp.GetRequiredService<IOptions<LivePriceOptions>>().Value.Source switch
+        {
+            LivePriceSource.Simulated => ActivatorUtilities.CreateInstance<SimulatedTickerFeed>(sp),
+            _ => ActivatorUtilities.CreateInstance<BitvavoTickerFeed>(sp),
+        });
+        services.TryAddSingleton<LivePriceService>();
+        services.TryAddSingleton<ILivePrices>(sp => sp.GetRequiredService<LivePriceService>());
+        services.AddHostedService(sp => sp.GetRequiredService<LivePriceService>());
         return services;
     }
 }

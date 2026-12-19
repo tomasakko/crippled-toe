@@ -5,13 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/fake_live_prices.dart';
+
 Future<void> pumpApp(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository())],
+      overrides: [
+        portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository()),
+        livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
+      ],
       child: const CrippledToeApp(),
     ),
   );

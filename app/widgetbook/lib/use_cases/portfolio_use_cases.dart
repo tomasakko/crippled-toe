@@ -1,6 +1,8 @@
 import 'package:crippled_toe/core/theme/coin_colors.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
+import 'package:crippled_toe/features/portfolio/data/simulated_live_price_source.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
+import 'package:crippled_toe/features/portfolio/domain/live_prices.dart';
 import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
@@ -60,6 +62,17 @@ ChangePeriod _periodKnob(BuildContext context) => context.knobs.object.segmented
   labelBuilder: (p) => p.label,
 );
 
+final _simulatedPrices = SimulatedLivePriceSource(
+  startPrices: {for (final holding in SamplePortfolios.holdings) holding.symbol: ?holding.priceEur},
+);
+
+class _NoLivePrices implements LivePriceSource {
+  const _NoLivePrices();
+
+  @override
+  Stream<PriceTick> watch(Set<String> symbols) => const Stream.empty();
+}
+
 final portfolioFolder = wb.WidgetbookFolder(
   name: 'Portfolio',
   children: [
@@ -74,9 +87,18 @@ final portfolioFolder = wb.WidgetbookFolder(
               options: _ScreenState.values,
               labelBuilder: (s) => s.label,
             );
+            final isLive = context.knobs.boolean(
+              label: 'Simulated live prices',
+              initialValue: true,
+            );
             return ProviderScope(
-              key: ValueKey(state),
-              overrides: [portfolioRepositoryProvider.overrideWithValue(state.repository)],
+              key: ValueKey((state, isLive)),
+              overrides: [
+                portfolioRepositoryProvider.overrideWithValue(state.repository),
+                livePriceSourceProvider.overrideWithValue(
+                  isLive ? _simulatedPrices : const _NoLivePrices(),
+                ),
+              ],
               child: const PortfolioScreen(),
             );
           },

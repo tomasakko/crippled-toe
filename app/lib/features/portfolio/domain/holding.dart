@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'live_prices.dart';
+
 /// The periods the portfolio can show change and profit & loss for.
 enum ChangePeriod {
   day('1D', 'today', '24h change'),
@@ -60,6 +62,28 @@ class Holding {
     ChangePeriod.week => change1wPercent,
     ChangePeriod.year => change1yPercent,
   };
+
+  /// This holding at a live price. Period changes are measured again from the
+  /// same starting price, so 1W and 1Y move with the live price too.
+  Holding withLivePrice(PriceTick tick) {
+    final oldPrice = priceEur;
+    double? measureAgain(double? percent) {
+      if (oldPrice == null || percent == null || percent <= -100) return null;
+      final startPrice = oldPrice / (1 + percent / 100);
+      return (tick.priceEur / startPrice - 1) * 100;
+    }
+
+    return Holding(
+      symbol: symbol,
+      name: name,
+      amount: amount,
+      staked: staked,
+      priceEur: tick.priceEur,
+      change1dPercent: tick.change1dPercent ?? measureAgain(change1dPercent),
+      change1wPercent: measureAgain(change1wPercent),
+      change1yPercent: measureAgain(change1yPercent),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -160,6 +184,22 @@ class Portfolio {
 
   List<ExchangeStatus> get failing =>
       exchanges.where((e) => e.state == ExchangeState.error).toList();
+
+  /// The same portfolio with live prices applied, in the same order (rows
+  /// shouldn't jump around while prices move).
+  Portfolio withLivePrices(Map<String, PriceTick> livePrices) {
+    if (livePrices.isEmpty) return this;
+    return Portfolio(
+      holdings: [
+        for (final holding in holdings)
+          if (livePrices[holding.symbol] case final tick?) holding.withLivePrice(tick) else holding,
+      ],
+      cashEur: cashEur,
+      exchanges: exchanges,
+      warnings: warnings,
+      updatedAt: updatedAt,
+    );
+  }
 
   /// Share of the total (coins plus cash) per holding, 0..1. Empty portfolio: 0.
   double shareOf(Holding holding) => totalEur == 0 ? 0 : (holding.valueEur ?? 0) / totalEur;

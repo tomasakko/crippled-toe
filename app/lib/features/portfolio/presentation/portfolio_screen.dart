@@ -30,7 +30,7 @@ class PortfolioScreen extends ConsumerWidget {
 
     final Widget body;
     if (portfolio.hasValue) {
-      body = _PortfolioBody(portfolio: portfolio.requireValue, onRefresh: refresh);
+      body = _LivePortfolioBody(fetched: portfolio.requireValue, onRefresh: refresh);
     } else if (portfolio.hasError) {
       final error = portfolio.error;
       body = _Centered(
@@ -75,10 +75,31 @@ class PortfolioScreen extends ConsumerWidget {
   }
 }
 
+/// Applies live prices to the fetched portfolio; only this subtree rebuilds when they move.
+class _LivePortfolioBody extends ConsumerWidget {
+  const _LivePortfolioBody({required this.fetched, required this.onRefresh});
+
+  final Portfolio fetched;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final livePrices = ref.watch(livePricesProvider).value ?? const {};
+    return _PortfolioBody(
+      portfolio: fetched.withLivePrices(livePrices),
+      isLive: livePrices.isNotEmpty,
+      onRefresh: onRefresh,
+    );
+  }
+}
+
 class _PortfolioBody extends ConsumerWidget {
-  const _PortfolioBody({required this.portfolio, required this.onRefresh});
+  const _PortfolioBody({required this.portfolio, required this.isLive, required this.onRefresh});
 
   final Portfolio portfolio;
+
+  /// Prices are streaming in, not only from the last refresh.
+  final bool isLive;
   final VoidCallback onRefresh;
 
   @override
@@ -87,7 +108,10 @@ class _PortfolioBody extends ConsumerWidget {
     final period = ref.watch(changePeriodProvider);
     final failing = portfolio.failing;
 
-    final status = [for (final exchange in portfolio.exchanges) SyncStatus(exchange: exchange)];
+    final status = [
+      for (final exchange in portfolio.exchanges) SyncStatus(exchange: exchange),
+      if (isLive) const LiveBadge(),
+    ];
 
     Future<void> connect(String apiKey, String apiSecret) async {
       await ref

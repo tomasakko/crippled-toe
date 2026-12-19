@@ -56,9 +56,17 @@ Fonts are bundled in `assets/fonts/` (SIL Open Font License), so nothing is down
 The portfolio comes from the backend's `GET /api/portfolio` (`ApiPortfolioRepository`); exchange keys stay in
 the backend: the connect form sends a key once to `PUT /api/exchanges/bitvavo/credentials` and keeps
 nothing. Start it first: `dotnet run --project backend/src/CrippledToe.Api` (http://localhost:5080).
-Other address: `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (Android emulator) or your PC's LAN IP (phone).
+Other address: `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (Android emulator). A phone on your network can't reach
+it yet: the backend only answers on this machine until it gets authentication (phase 7).
 The screen covers every state: holdings, empty account, cash only, no key yet (setup steps and a form to paste the key), key rejected (form for a new key)
 and backend not running. P&L for 1D / 1W / 1Y is the value change of what you hold now.
+
+**Live prices (phase 4):** `livePricesProvider` watches the coins on screen through the backend's SignalR hub
+(`SignalRLivePriceSource`, `/hubs/prices`, retries forever) and applies them to the fetched portfolio at most every
+500 ms, so a burst of ticks costs one rebuild. 1D comes from Bitvavo; 1W and 1Y are measured again from the same start
+price. A **LIVE** badge shows next to the sync status while prices stream in. Demo mode (`DEMO_DATA=true`) uses
+`SimulatedLivePriceSource`. To try it with real prices but sample coins, start the backend with
+`--Exchanges:Demo:Enabled=true` (see backend/README.md).
 
 ## Widgetbook
 

@@ -41,3 +41,23 @@ class SyncStatus extends StatelessWidget {
     );
   }
 }
+
+/// "● LIVE" next to the sync status while prices stream in.
+class LiveBadge extends StatelessWidget {
+  const LiveBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final gain = SuiteColors.of(context).gain;
+    return Semantics(
+      label: 'Prices are live',
+      excludeSemantics: true,
+      child: SuiteBadge(
+        key: const Key('live-badge'),
+        label: 'LIVE',
+        color: gain,
+        leading: SuiteStatusDot(color: gain),
+      ),
+    );
+  }
+}
