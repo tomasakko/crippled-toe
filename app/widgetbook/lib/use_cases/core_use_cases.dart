@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
 import 'package:suite_ui/suite_ui.dart';
 
-/// Shared building blocks from `lib/core/widgets`.
+/// Components from the app suite's `suite_ui` library, on the cyber theme.
 final coreFolder = wb.WidgetbookFolder(
   name: 'Core',
   children: [
@@ -50,6 +50,80 @@ final coreFolder = wb.WidgetbookFolder(
               child: const Text('Tinted in a coin colour'),
             ),
           ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SuiteMessagePanel',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Custom',
+          builder: (context) => _top(
+            SuiteMessagePanel(
+              title: context.knobs.string(label: 'Title', initialValue: 'HEADS UP'),
+              body: context.knobs.string(
+                label: 'Body',
+                initialValue: 'Something the user should know about.',
+              ),
+              icon: Icons.info_outline,
+              primaryLabel: 'Primary',
+              onPrimary: () {},
+              secondaryLabel: 'Secondary',
+              onSecondary: () {},
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SuiteBadge',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Tones',
+          builder: (context) {
+            final colors = SuiteColors.of(context);
+            return _top(
+              Wrap(
+                spacing: Tokens.space4,
+                runSpacing: Tokens.space4,
+                children: [
+                  SuiteBadge(label: 'POSITIVE', color: colors.gain),
+                  SuiteBadge(label: 'MIXED', color: colors.warning),
+                  SuiteBadge(label: 'NEGATIVE', color: colors.loss),
+                  SuiteBadge(
+                    label: 'LIVE',
+                    leading: SuiteStatusDot(color: colors.gain),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SuiteNotice',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Warning',
+          builder: (context) => _top(
+            SuiteNotice(
+              text: context.knobs.string(
+                label: 'Text',
+                initialValue: 'Prices are unavailable right now, so values are missing.',
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SuiteCodeBlock',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Commands',
+          builder: (context) =>
+              _top(const SuiteCodeBlock('cd backend/src/CrippledToe.Api\ndotnet run')),
         ),
       ],
     ),

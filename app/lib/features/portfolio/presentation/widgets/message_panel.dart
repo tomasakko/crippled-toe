@@ -3,81 +3,6 @@ import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
 
-/// A panel with a heading, some text and up to two buttons. The base for the
-/// portfolio's empty, not-connected and error states.
-class MessagePanel extends StatelessWidget {
-  const MessagePanel({
-    super.key,
-    required this.title,
-    required this.body,
-    this.icon,
-    this.iconColor,
-    this.children = const [],
-    this.primaryLabel,
-    this.onPrimary,
-    this.secondaryLabel,
-    this.onSecondary,
-  });
-
-  final String title;
-  final String body;
-  final IconData? icon;
-  final Color? iconColor;
-
-  /// Extra content between the text and the buttons.
-  final List<Widget> children;
-  final String? primaryLabel;
-  final VoidCallback? onPrimary;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SuiteColors.of(context);
-    final text = Theme.of(context).textTheme;
-    return SuitePanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, color: iconColor ?? colors.accent, size: 22),
-                const SizedBox(width: Tokens.space4),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  style: text.headlineSmall?.copyWith(
-                    fontSize: Tokens.fontSizeLg,
-                    color: colors.accent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Tokens.space4),
-          Text(body, style: text.bodyMedium?.copyWith(color: colors.textSecondary, height: 1.45)),
-          ...children,
-          if (primaryLabel != null || secondaryLabel != null) ...[
-            const SizedBox(height: Tokens.space6),
-            Wrap(
-              spacing: Tokens.space4,
-              runSpacing: Tokens.space4,
-              children: [
-                if (primaryLabel != null)
-                  FilledButton(onPressed: onPrimary, child: Text(primaryLabel!)),
-                if (secondaryLabel != null)
-                  OutlinedButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// Bitvavo is connected but holds nothing yet, or only euros.
 class EmptyWalletPanel extends StatelessWidget {
   const EmptyWalletPanel({super.key, this.cashEur = 0, this.onFindStart});
@@ -90,7 +15,7 @@ class EmptyWalletPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasCash = cashEur > 0;
-    return MessagePanel(
+    return SuiteMessagePanel(
       key: const Key('empty-wallet'),
       icon: Icons.account_balance_wallet_outlined,
       title: hasCash ? '${formatEur(cashEur)} READY TO INVEST' : 'YOUR WALLET IS EMPTY',
@@ -172,7 +97,7 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
   Widget build(BuildContext context) {
     final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
-    return MessagePanel(
+    return SuiteMessagePanel(
       key: const Key('connect-bitvavo'),
       icon: Icons.link,
       title: widget.title,
@@ -191,7 +116,7 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: Tokens.space55 + Tokens.space1,
+                    width: Tokens.sizeListMarker,
                     child: Text(
                       '${i + 1}.',
                       style: text.bodyMedium?.copyWith(
