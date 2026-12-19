@@ -33,10 +33,34 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `PUT /api/exchanges/{id}/credentials` | Body `{ "apiKey", "apiSecret" }`. Checks the key with the exchange, then stores it encrypted. `204`, or `400` (malformed), `404` (unknown exchange), `422` (refused, with the exchange's reason), `429`, `502`. |
 | `DELETE /api/exchanges/{id}/credentials` | Forgets a key entered in the app (`204`). |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
+| SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. |
 
-Errors come back as RFC 7807 problem details. CORS allows GET, PUT and DELETE from loopback origins only (the app's web build on
-this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come with
-phase 5, SignalR with phase 4, Postgres when the first data needs storing.
+Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins only (the
+app's web build on this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come
+with phase 5, Postgres when the first data needs storing.
+
+## Live prices (phase 4)
+
+`CrippledToe.Portfolio/Live`: while any app watches a coin, `LivePriceService` (a hosted service) keeps one connection to
+Bitvavo's public WebSocket (`wss://ws.bitvavo.com/v2/`, no key) and subscribes to `ticker24h` for exactly the watched
+markets. Unchanged prices are dropped; `PriceBroadcaster` pushes the rest to the SignalR group of that coin. The feed
+reconnects on its own (1 s, doubling to 60 s), and also when nothing arrives for `IdleTimeout` (60 s), which catches a
+connection that died without closing. Nobody watching means no connection.
+
+| Setting | Default | What |
+|---|---|---|
+| `LivePrices:Source` | `Bitvavo` | `Simulated`: a random walk (max 0.3% a step) from the latest REST price, for demos and offline checks. |
+| `LivePrices:IdleTimeout` | `00:01:00` | Reconnect when the WebSocket is silent this long. |
+| `LivePrices:MaxSymbolsPerWatcher` | `50` | Most coins one app connection may watch. |
+
+**Demo wallet** (`Exchanges:Demo:Enabled=true`): a made-up wallet (BTC, ETH with some staked, SOL, KAS, XRP and €42.50)
+valued at real Bitvavo prices, so the portfolio and live prices can be tried while the real account is empty:
+
+```bash
+cd backend/src/CrippledToe.Api
+dotnet run --Exchanges:Demo:Enabled=true                               # real live prices from Bitvavo
+dotnet run --Exchanges:Demo:Enabled=true --LivePrices:Source=Simulated  # no WebSocket needed
+```
 
 **Security (`ApiSecurity.cs`):** the API answers only to the host names in `AllowedHosts` (`localhost`, `127.0.0.1`,
 `[::1]`; Development adds `10.0.2.2` for the Android emulator), which blocks DNS-rebinding pages from reading balances.

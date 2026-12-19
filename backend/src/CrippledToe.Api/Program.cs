@@ -17,13 +17,19 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 // The app runs on the same machine for now (desktop, or the web build in a local browser).
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
-    .WithMethods("GET", "PUT", "DELETE")
+    .WithMethods("GET", "POST", "PUT", "DELETE")
     .AllowAnyHeader()));
 
 // Exchange keys: entered in the app (stored encrypted, see backend/README.md) or set with dotnet user-secrets.
 // A fixed application name keeps the Data Protection key ring, and so the stored keys, readable across runs.
 builder.Services.AddDataProtection().SetApplicationName("CrippledToe");
 builder.Services.AddPortfolio(builder.Configuration);
+
+// Live prices: Bitvavo's public WebSocket (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
+builder.Services.AddLivePrices(builder.Configuration);
+builder.Services.AddSignalR().AddJsonProtocol(o =>
+    o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+builder.Services.AddHostedService<PriceBroadcaster>();
 
 // Phase 5 adds the news endpoints; the reader is registered now so its settings load and validate.
 builder.Services.AddNewsReader(builder.Configuration);
@@ -44,6 +50,7 @@ app.MapHealthChecks("/health");
 app.MapInfoEndpoints();
 app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
+app.MapHub<PriceHub>(PriceHub.Path);
 
 await app.RunAsync();
 
