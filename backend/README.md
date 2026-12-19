@@ -1,7 +1,7 @@
 # backend/
 
-ASP.NET Core backend (.NET 10). Planned parts: Bitvavo read-only integration (behind an exchange interface),
-news ingestion, LLM summaries (behind a model interface), SignalR for live prices, Postgres, and FCM for price alerts.
+ASP.NET Core backend (.NET 10). Parts: Bitvavo read-only integration behind an exchange interface (phase 3),
+the news reader, and planned: LLM summaries (behind a model interface), SignalR for live prices, Postgres, and FCM for price alerts.
 
 | Project | What it is |
 |---|---|
@@ -10,6 +10,8 @@ news ingestion, LLM summaries (behind a model interface), SignalR for live price
 | `src/CrippledToe.News` | The free news reader (class library). |
 | `src/CrippledToe.News.Cli` | A small command-line tool to try the reader. |
 | `tests/CrippledToe.News.Tests` | xUnit tests with fixture feeds (no network). |
+| `src/CrippledToe.Portfolio` | Exchange interface, the Bitvavo view-only connector and the portfolio service (class library). |
+| `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo (no network). |
 
 ```sh
 dotnet test                                                      # from backend/
@@ -23,17 +25,60 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 
 ## API
 
-Phase 2 foundation. Endpoints so far:
-
 | Route | What |
 |---|---|
 | `GET /health` | Health check (`Healthy`). |
 | `GET /api/info` | Name, version, environment and server time. |
+| `GET /api/portfolio` | Holdings from every connected exchange, valued in euros, plus each exchange's state (phase 3). |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 
-Errors come back as RFC 7807 problem details. The news reader is registered (`AddNewsReader`, "News" config section);
-its endpoints come with phase 5, SignalR with phase 4, Bitvavo (behind an exchange interface) with phase 3,
-Postgres when the first data needs storing. Keys go in user secrets (`dotnet user-secrets`), never in `appsettings.json`.
+Errors come back as RFC 7807 problem details. CORS allows GET from loopback origins only (the app's web build on
+this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come with
+phase 5, SignalR with phase 4, Postgres when the first data needs storing.
+
+## Portfolio and Bitvavo
+
+`CrippledToe.Portfolio` (`AddPortfolio()`):
+
+- **`IExchangeConnector`**: one per place the user keeps coins. Returns balances per asset (available, in order,
+  staked), euro cash as `EUR`. `BitvavoConnector` reads `/balance` and `/stakingBalance` with a signed request
+  (HMAC-SHA256). Kraken, Coinbase and public wallet addresses become more connectors; nothing else changes.
+- **`IPriceSource`**: euro price plus 1D / 1W / 1Y change per coin. `BitvavoPriceSource` uses public market data,
+  no key: `/ticker/24h` (price and 24h change, cached 15 s), daily candles per coin (1W and 1Y, cached 30 min) and
+  `/assets` (names, cached 12 h). About 25 + 1 per coin weight points of Bitvavo's 1,000 a minute.
+- **`PortfolioService`**: merges balances per coin across connectors, values them, sorts by value (coins without a
+  euro market last, with a warning) and reports each exchange as `notConfigured`, `connected` or `error` with a
+  message the app can show. An empty account is `connected` with no holdings and a total of 0.
+
+`GET /api/portfolio` example (empty Bitvavo account):
+
+```json
+{ "currency": "EUR", "updatedAt": "2026-12-19T00:30:00+00:00", "totalEur": 0, "cashEur": 0, "holdings": [],
+  "exchanges": [{ "id": "bitvavo", "name": "Bitvavo", "state": "connected", "syncedAt": "2026-12-19T00:30:00+00:00", "message": null }],
+  "warnings": [] }
+```
+
+### Connecting Bitvavo (view-only key)
+
+1. On bitvavo.com (website, not the app), turn on two-factor login, then **Settings › API › Add new API key**.
+2. Name it "Crippled Toe" and tick **View access only**. Leave Trade and Withdraw off. The IP whitelist is optional
+   for now (the backend runs on your own PC); set it once the backend has a fixed server IP (phase 7).
+3. Confirm with your 2FA code and copy the key and the secret. The secret is shown only once.
+4. Store both with .NET user secrets. They live in your user profile
+   (`%APPDATA%\Microsoft\UserSecrets\crippled-toe-api\secrets.json` on Windows), never in the repo:
+
+   ```sh
+   cd backend/src/CrippledToe.Api
+   dotnet user-secrets set "Exchanges:Bitvavo:ApiKey" "<your key>"
+   dotnet user-secrets set "Exchanges:Bitvavo:ApiSecret" "<your secret>"
+   ```
+
+   On a server use environment variables instead: `Exchanges__Bitvavo__ApiKey`, `Exchanges__Bitvavo__ApiSecret`.
+5. `dotnet run --project src/CrippledToe.Api`, then open the app (or `curl http://localhost:5080/api/portfolio`).
+
+Without a key the API still runs and reports Bitvavo as `notConfigured`; the app then shows these steps.
+A rejected key shows as `error` with Bitvavo's own reason (wrong secret, missing View permission, IP not
+whitelisted). The secret never appears in logs or messages.
 
 ## News reader
 

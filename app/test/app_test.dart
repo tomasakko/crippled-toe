@@ -1,4 +1,6 @@
 import 'package:crippled_toe/app.dart';
+import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
+import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +9,12 @@ Future<void> pumpApp(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: CrippledToeApp()));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository())],
+      child: const CrippledToeApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
@@ -18,7 +25,7 @@ void main() {
     expect(find.byKey(const Key('bottom-nav')), findsOneWidget);
     expect(find.byKey(const Key('side-nav')), findsNothing);
     expect(find.text('PORTFOLIO'), findsOneWidget);
-    expect(find.text('BTC'), findsOneWidget);
+    expect(find.text('Bitcoin'), findsOneWidget);
   });
 
   testWidgets('phone: tabs switch screens', (tester) async {

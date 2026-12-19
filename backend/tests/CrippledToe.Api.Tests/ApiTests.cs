@@ -45,4 +45,23 @@ public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFix
     {
         Assert.NotNull(factory.Services.GetService(typeof(CrippledToe.News.INewsReader)));
     }
+
+    [Fact]
+    public async Task Portfolio_without_a_key_says_bitvavo_is_not_connected()
+    {
+        using var app = factory.WithWebHostBuilder(b => b
+            .UseSetting("Exchanges:Bitvavo:ApiKey", "")
+            .UseSetting("Exchanges:Bitvavo:ApiSecret", ""));
+        using var client = app.CreateClient();
+
+        var json = await client.GetStringAsync(new Uri("/api/portfolio", UriKind.Relative));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        Assert.Equal("EUR", root.GetProperty("currency").GetString());
+        Assert.Equal(0, root.GetProperty("holdings").GetArrayLength());
+        var bitvavo = root.GetProperty("exchanges")[0];
+        Assert.Equal("bitvavo", bitvavo.GetProperty("id").GetString());
+        Assert.Equal("notConfigured", bitvavo.GetProperty("state").GetString());
+    }
 }

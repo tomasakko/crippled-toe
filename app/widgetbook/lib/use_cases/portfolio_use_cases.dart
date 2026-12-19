@@ -1,0 +1,272 @@
+import 'package:crippled_toe/core/theme/coin_colors.dart';
+import 'package:crippled_toe/core/theme/tokens/tokens.dart';
+import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
+import 'package:crippled_toe/features/portfolio/domain/holding.dart';
+import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
+import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
+import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/allocation_panel.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/coin_row.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/message_panel.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/period_toggle.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/pnl_headline.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/sync_status.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:widgetbook/widgetbook.dart' as wb;
+
+/// The states the portfolio screen can be in, for the screen use case.
+enum _ScreenState {
+  holdings('Holdings'),
+  empty('Connected, empty account'),
+  cashOnly('Cash only'),
+  notConfigured('No API key yet'),
+  keyRejected('Key rejected'),
+  backendDown('Backend not running');
+
+  const _ScreenState(this.label);
+  final String label;
+
+  SamplePortfolioRepository get repository => switch (this) {
+    holdings => SamplePortfolioRepository(SamplePortfolios.full),
+    empty => SamplePortfolioRepository(SamplePortfolios.empty),
+    cashOnly => SamplePortfolioRepository(SamplePortfolios.cashOnly),
+    notConfigured => SamplePortfolioRepository(SamplePortfolios.notConfigured),
+    keyRejected => SamplePortfolioRepository(SamplePortfolios.keyRejected),
+    backendDown => SamplePortfolioRepository(
+      null,
+      const PortfolioUnavailableException(
+        "Can't reach the backend at http://localhost:5080.",
+        hint:
+            'Start it with `dotnet run --project backend/src/CrippledToe.Api`, '
+            'then pull down to refresh.',
+      ),
+    ),
+  };
+}
+
+/// Components sit at the top at phone width, like in the app, and scroll
+/// when they are taller than the preview.
+Widget _padded(Widget child) => SingleChildScrollView(
+  padding: const EdgeInsets.all(Tokens.space55),
+  child: Center(
+    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 430), child: child),
+  ),
+);
+
+ChangePeriod _periodKnob(BuildContext context) => context.knobs.object.segmented<ChangePeriod>(
+  label: 'Period',
+  options: ChangePeriod.values,
+  labelBuilder: (p) => p.label,
+);
+
+final portfolioFolder = wb.WidgetbookFolder(
+  name: 'Portfolio',
+  children: [
+    wb.WidgetbookComponent(
+      name: 'PortfolioScreen',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'All states',
+          builder: (context) {
+            final state = context.knobs.object.dropdown<_ScreenState>(
+              label: 'State',
+              options: _ScreenState.values,
+              labelBuilder: (s) => s.label,
+            );
+            return ProviderScope(
+              key: ValueKey(state),
+              overrides: [portfolioRepositoryProvider.overrideWithValue(state.repository)],
+              child: const PortfolioScreen(),
+            );
+          },
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'PnlHeadline',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Default',
+          builder: (context) {
+            final eur = context.knobs.double.input(label: 'P&L (€)', initialValue: 48.12);
+            final pct = context.knobs.double.input(label: 'P&L (%)', initialValue: 1.32);
+            final noHistory = context.knobs.boolean(label: 'No price history');
+            return _padded(
+              PnlHeadline(
+                period: _periodKnob(context),
+                change: noHistory ? null : PeriodChange(eur: eur, percent: pct),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'PeriodToggle',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Default',
+          builder: (context) => _padded(const _TogglePlayground()),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'AllocationPanel',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Sample portfolio',
+          builder: (context) {
+            final p = SamplePortfolios.full;
+            final colors = coinColorsFor(p.holdings.map((h) => h.symbol));
+            return _padded(
+              AllocationPanel(
+                totalEur: p.totalEur,
+                slices: [
+                  for (final (i, h) in p.holdings.indexed)
+                    AllocationSlice(label: h.symbol, share: p.shareOf(h), color: colors[i]),
+                  AllocationSlice(
+                    label: 'EUR',
+                    share: p.cashShare,
+                    color: Tokens.colorNeonCyan.withValues(alpha: 0.35),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        wb.WidgetbookUseCase(
+          name: 'One coin',
+          builder: (context) => _padded(
+            const AllocationPanel(
+              totalEur: 25,
+              slices: [AllocationSlice(label: 'BTC', share: 1, color: Tokens.colorCoinBtc)],
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'CoinRow',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Sample coins',
+          builder: (context) {
+            final period = _periodKnob(context);
+            final holdings = SamplePortfolios.holdings;
+            final colors = coinColorsFor(holdings.map((h) => h.symbol));
+            return _padded(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, h) in holdings.indexed) ...[
+                    CoinRow(holding: h, color: colors[i], period: period),
+                    const SizedBox(height: Tokens.space3),
+                  ],
+                  const CashRow(cashEur: 42.5),
+                ],
+              ),
+            );
+          },
+        ),
+        wb.WidgetbookUseCase(
+          name: 'No euro price',
+          builder: (context) => _padded(
+            const CoinRow(
+              holding: Holding(symbol: 'NOPE', name: 'NOPE', amount: 5, priceEur: null),
+              color: Tokens.colorChartSeries1,
+              period: ChangePeriod.day,
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SyncStatus',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'All states',
+          builder: (context) {
+            final now = DateTime.now();
+            return _padded(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final e in [
+                    ExchangeStatus(
+                      id: 'bitvavo',
+                      name: 'Bitvavo',
+                      state: ExchangeState.connected,
+                      syncedAt: now.subtract(const Duration(minutes: 2)),
+                    ),
+                    const ExchangeStatus(
+                      id: 'bitvavo',
+                      name: 'Bitvavo',
+                      state: ExchangeState.error,
+                    ),
+                    const ExchangeStatus(
+                      id: 'bitvavo',
+                      name: 'Bitvavo',
+                      state: ExchangeState.notConfigured,
+                    ),
+                  ]) ...[SyncStatus(exchange: e, now: now), const SizedBox(height: Tokens.space4)],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'Message panels',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Empty wallet',
+          builder: (context) => _padded(
+            EmptyWalletPanel(
+              cashEur: context.knobs.double.input(label: 'Cash (€)', initialValue: 0),
+              onFindStart: () {},
+            ),
+          ),
+        ),
+        wb.WidgetbookUseCase(
+          name: 'Connect Bitvavo',
+          builder: (context) => _padded(ConnectBitvavoPanel(onCheckAgain: () {})),
+        ),
+        wb.WidgetbookUseCase(
+          name: 'Custom',
+          builder: (context) => _padded(
+            MessagePanel(
+              title: context.knobs.string(label: 'Title', initialValue: 'HEADS UP'),
+              body: context.knobs.string(
+                label: 'Body',
+                initialValue: 'Something the user should know about.',
+              ),
+              icon: Icons.info_outline,
+              primaryLabel: 'Primary',
+              onPrimary: () {},
+              secondaryLabel: 'Secondary',
+              onSecondary: () {},
+            ),
+          ),
+        ),
+      ],
+    ),
+  ],
+);
+
+class _TogglePlayground extends StatefulWidget {
+  const _TogglePlayground();
+
+  @override
+  State<_TogglePlayground> createState() => _TogglePlaygroundState();
+}
+
+class _TogglePlaygroundState extends State<_TogglePlayground> {
+  ChangePeriod _period = ChangePeriod.day;
+
+  @override
+  Widget build(BuildContext context) =>
+      PeriodToggle(selected: _period, onChanged: (p) => setState(() => _period = p));
+}
