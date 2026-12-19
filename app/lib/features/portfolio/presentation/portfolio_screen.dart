@@ -3,11 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/coin_colors.dart';
+import '../../news/presentation/coin_news_sheet.dart';
 import '../domain/holding.dart';
-import '../domain/portfolio_repository.dart';
 import 'portfolio_providers.dart';
 import 'widgets/allocation_panel.dart';
 import 'widgets/coin_row.dart';
@@ -40,7 +41,7 @@ class PortfolioScreen extends ConsumerWidget {
           iconColor: SuiteColors.of(context).warning,
           title: "CAN'T LOAD YOUR PORTFOLIO",
           body: switch (error) {
-            PortfolioUnavailableException(:final message, :final hint) =>
+            BackendUnavailableException(:final message, :final hint) =>
               hint == null ? message : '$message\n$hint',
             _ => 'Something went wrong: $error',
           },
@@ -242,14 +243,28 @@ class _PortfolioBody extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: Tokens.space5),
+            // Lines up with the change column, left of each row's news button.
+            padding: const EdgeInsets.only(
+              right: Tokens.space5 + Tokens.sizeTouchTarget + Tokens.space5,
+            ),
             child: Text(period.columnLabel.toUpperCase(), style: text.labelSmall),
           ),
         ],
       ),
       const SizedBox(height: Tokens.space4),
       for (final (i, h) in holdings.indexed) ...[
-        CoinRow(holding: h, color: coinColors[i], period: period),
+        CoinRow(
+          holding: h,
+          color: coinColors[i],
+          period: period,
+          onOpenNews: () => showCoinNews(
+            context,
+            symbol: h.symbol,
+            name: h.name,
+            color: coinColors[i],
+            holdingText: h.valueEur == null ? null : 'You hold ${formatEur(h.valueEur!)}',
+          ),
+        ),
         const SizedBox(height: Tokens.space3),
       ],
       if (portfolio.cashEur > 0) CashRow(cashEur: portfolio.cashEur),

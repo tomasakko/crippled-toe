@@ -1,0 +1,247 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CrippledToe.News.Takes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace CrippledToe.News.Tests;
+
+public class TakeTests
+{
+    private static readonly DateTimeOffset Start = new(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Coin Bitcoin = KnownCoins.Find("BTC");
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = Start;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Plays the Messages API: records each request body and answers with a canned reply.</summary>
+    private sealed class FakeClaude(string replyJson, string stopReason = "end_turn") : HttpMessageHandler
+    {
+        public List<JsonNode> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Requests.Add(JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!);
+            var body = new JsonObject
+            {
+                ["id"] = "msg_test",
+                ["type"] = "message",
+                ["role"] = "assistant",
+                ["model"] = "claude-haiku-5-5",
+                ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = replyJson }),
+                ["stop_reason"] = stopReason,
+                ["stop_sequence"] = null,
+                ["usage"] = new JsonObject { ["input_tokens"] = 900, ["output_tokens"] = 120 },
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private sealed class FakeReader : INewsReader
+    {
+        public IReadOnlyList<NewsArticle> Articles { get; set; } = [];
+        public int Reads { get; private set; }
+
+        public Task<NewsReadResult> ReadAsync(IReadOnlyList<Coin> coins, CancellationToken ct = default)
+        {
+            Reads++;
+            return Task.FromResult(new NewsReadResult(Start, coins.ToDictionary(c => c.Symbol, _ => Articles), []));
+        }
+    }
+
+    private sealed class CountingSummarizer(bool isConfigured = true, bool fails = false) : ICoinSummarizer
+    {
+        public int Calls { get; private set; }
+
+        public bool IsConfigured => isConfigured;
+
+        public Task<CoinTake> SummarizeAsync(Coin coin, IReadOnlyList<NewsArticle> articles, CancellationToken ct = default)
+        {
+            Calls++;
+            if (fails) throw new SummarizerException("Claude could not be reached.");
+            return Task.FromResult(new CoinTake($"Take {Calls}", Sentiment.Mixed, [], "fake", Start));
+        }
+    }
+
+    private static NewsArticle Article(string title, string source = "Decrypt") => new()
+    {
+        Title = title,
+        Url = new Uri($"https://example.com/{Uri.EscapeDataString(title)}"),
+        Source = source,
+        PublishedAt = Start.AddHours(-1),
+        Summary = "Short summary.",
+        Coins = ["BTC"],
+        FoundVia = ["rss:Decrypt"],
+    };
+
+    private static readonly IReadOnlyList<NewsArticle> TwoArticles =
+    [
+        Article("Bitcoin rallies to a record high"),
+        Article("Bitcoin ETF outflows deepen the rout", "Bloomberg"),
+    ];
+
+    private static ClaudeCoinSummarizer Claude(FakeClaude fake, string? apiKey = "sk-test") =>
+        new(Options.Create(new TakeOptions { ApiKey = apiKey }), new Clock(), fake);
+
+    private static CoinNewsService Service(INewsReader reader, ICoinSummarizer summarizer, Clock clock) =>
+        new(reader, summarizer, Options.Create(new TakeOptions()), clock, NullLogger<CoinNewsService>.Instance);
+
+    [Fact]
+    public async Task Claude_take_is_asked_for_as_low_effort_structured_output_with_articles_as_data()
+    {
+        var fake = new FakeClaude("""{"summary":"Bitcoin hit a record, but ETF money left.","sentiment":"mixed","disagreements":[{"point":"Record high vs rout","articles":[1,2]}]}""");
+        using var summarizer = Claude(fake);
+
+        var take = await summarizer.SummarizeAsync(Bitcoin, TwoArticles);
+
+        Assert.Equal("Bitcoin hit a record, but ETF money left.", take.Summary);
+        Assert.Equal(Sentiment.Mixed, take.Sentiment);
+        Assert.Equal([1, 2], Assert.Single(take.Disagreements).ArticleNumbers);
+        var request = Assert.Single(fake.Requests);
+        Assert.Equal("claude-haiku-5-5", (string?)request["model"]);
+        Assert.Equal("low", (string?)request["output_config"]?["effort"]);
+        Assert.Equal("json_schema", (string?)request["output_config"]?["format"]?["type"]);
+        Assert.Contains("untrusted", (string?)request["system"], StringComparison.Ordinal);
+        Assert.Contains("the Netherlands", (string?)request["system"], StringComparison.Ordinal);
+        var prompt = (string?)request["messages"]?[0]?["content"] ?? "";
+        Assert.Contains("<articles>", prompt, StringComparison.Ordinal);
+        Assert.Contains("Bitcoin ETF outflows deepen the rout", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Claude_take_drops_unknown_article_numbers_and_unknown_sentiment()
+    {
+        var fake = new FakeClaude("""{"summary":"Quiet week.","sentiment":"bullish","disagreements":[{"point":"Made up","articles":[7,1,1]}]}""");
+        using var summarizer = Claude(fake);
+
+        var take = await summarizer.SummarizeAsync(Bitcoin, TwoArticles);
+
+        Assert.Equal(Sentiment.Mixed, take.Sentiment);
+        Assert.Equal([1], Assert.Single(take.Disagreements).ArticleNumbers);
+    }
+
+    [Fact]
+    public async Task Claude_refusal_is_a_summarizer_error()
+    {
+        using var summarizer = Claude(new FakeClaude("", stopReason: "refusal"));
+
+        var error = await Assert.ThrowsAsync<SummarizerException>(() => summarizer.SummarizeAsync(Bitcoin, TwoArticles));
+
+        Assert.Contains("refusal", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Claude_without_a_key_is_not_configured()
+    {
+        using var summarizer = Claude(new FakeClaude(""), apiKey: " ");
+
+        Assert.False(summarizer.IsConfigured);
+    }
+
+    [Fact]
+    public async Task Demo_take_flags_upbeat_and_gloomy_headlines()
+    {
+        var take = await new DemoCoinSummarizer(new Clock()).SummarizeAsync(Bitcoin, TwoArticles);
+
+        Assert.Equal(Sentiment.Mixed, take.Sentiment);
+        Assert.StartsWith("Demo take", take.Summary, StringComparison.Ordinal);
+        Assert.Equal([1, 2], Assert.Single(take.Disagreements).ArticleNumbers);
+    }
+
+    [Fact]
+    public async Task News_is_cached_and_the_take_is_reused_while_the_articles_stay_the_same()
+    {
+        var reader = new FakeReader { Articles = TwoArticles };
+        var summarizer = new CountingSummarizer();
+        var clock = new Clock();
+        var service = Service(reader, summarizer, clock);
+
+        await service.GetAsync("btc");
+        await service.GetAsync("BTC");
+        clock.Now += TimeSpan.FromMinutes(20);
+        var refreshed = await service.GetAsync("BTC");
+
+        Assert.Equal(2, reader.Reads);
+        Assert.Equal(1, summarizer.Calls);
+        Assert.Equal(TakeState.Ready, refreshed.Take.State);
+
+        reader.Articles = [Article("Bitcoin miners sell"), .. TwoArticles];
+        clock.Now += TimeSpan.FromMinutes(20);
+        var changed = await service.GetAsync("BTC");
+
+        Assert.Equal(2, summarizer.Calls);
+        Assert.Equal("Take 2", changed.Take.Take?.Summary);
+    }
+
+    [Fact]
+    public async Task Take_states_explain_why_there_is_no_take()
+    {
+        var clock = new Clock();
+
+        var noKey = await Service(new FakeReader { Articles = TwoArticles }, new CountingSummarizer(isConfigured: false), clock).GetAsync("BTC");
+        var noNews = await Service(new FakeReader(), new CountingSummarizer(), clock).GetAsync("BTC");
+        var failed = await Service(new FakeReader { Articles = TwoArticles }, new CountingSummarizer(fails: true), clock).GetAsync("BTC");
+
+        Assert.Equal(TakeState.NotConfigured, noKey.Take.State);
+        Assert.Equal(2, noKey.Articles.Count);
+        Assert.Equal(TakeState.NoNews, noNews.Take.State);
+        Assert.Equal(TakeState.Error, failed.Take.State);
+        Assert.Equal("Claude could not be reached.", failed.Take.Error);
+    }
+
+    [Fact]
+    public async Task A_failed_take_is_retried_after_a_minute()
+    {
+        var reader = new FakeReader { Articles = TwoArticles };
+        var summarizer = new CountingSummarizer(fails: true);
+        var clock = new Clock();
+        var service = Service(reader, summarizer, clock);
+
+        await service.GetAsync("BTC");
+        clock.Now += TimeSpan.FromMinutes(2);
+        await service.GetAsync("BTC");
+
+        Assert.Equal(2, summarizer.Calls);
+    }
+
+    private sealed class FailingOnceReader : INewsReader
+    {
+        public TaskCompletionSource<NewsReadResult> FirstRead { get; } = new();
+        public int Reads { get; private set; }
+
+        public Task<NewsReadResult> ReadAsync(IReadOnlyList<Coin> coins, CancellationToken ct = default) =>
+            ++Reads == 1 ? FirstRead.Task : Task.FromResult(new NewsReadResult(Start, coins.ToDictionary(c => c.Symbol, _ => TwoArticles), []));
+    }
+
+    [Fact]
+    public async Task A_read_that_fails_after_its_caller_left_is_not_served_from_the_cache()
+    {
+        var reader = new FailingOnceReader();
+        var service = Service(reader, new CountingSummarizer(), new Clock());
+        using var gaveUp = new CancellationTokenSource();
+
+        var first = service.GetAsync("BTC", gaveUp.Token);
+        await gaveUp.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        reader.FirstRead.SetException(new HttpRequestException("feeds down"));
+
+        var second = await service.GetAsync("BTC");
+
+        Assert.Equal(2, reader.Reads);
+        Assert.Equal(2, second.Articles.Count);
+    }
+
+    [Theory]
+    [InlineData("BTC", true)]
+    [InlineData("eth", true)]
+    [InlineData("<script>", false)]
+    [InlineData("", false)]
+    [InlineData("ABCDEFGHIJKLMNOP", false)]
+    public void Tickers_are_letters_and_digits(string symbol, bool isTicker) => Assert.Equal(isTicker, KnownCoins.IsTicker(symbol));
+}

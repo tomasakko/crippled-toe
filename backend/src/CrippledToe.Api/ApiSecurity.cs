@@ -9,8 +9,12 @@ internal static class ApiSecurity
     /// <summary>Rate-limit policy for endpoints that take an exchange key.</summary>
     public const string CredentialsPolicy = "credentials";
 
+    /// <summary>Each news read can cost an LLM call, so it gets its own, tighter limit.</summary>
+    public const string NewsPolicy = "news";
+
     private const int RequestsPerMinute = 300;
     private const int CredentialAttemptsPerMinute = 10;
+    private const int NewsReadsPerMinute = 30;
 
     public static IServiceCollection AddApiSecurity(this IServiceCollection services)
     {
@@ -21,6 +25,8 @@ internal static class ApiSecurity
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(RequestsPerMinute)));
             o.AddPolicy(CredentialsPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(CredentialAttemptsPerMinute)));
+            o.AddPolicy(NewsPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(NewsReadsPerMinute)));
         });
         services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
         return services;

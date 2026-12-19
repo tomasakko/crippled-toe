@@ -2,16 +2,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
+import '../../../../core/widgets/coin_badge.dart';
 import '../../domain/holding.dart';
 
 /// One coin in "Your coins": tinted in the coin's colour, amount on the left,
 /// euro value and change for the selected period on the right.
 class CoinRow extends StatelessWidget {
-  const CoinRow({super.key, required this.holding, required this.color, required this.period});
+  const CoinRow({
+    super.key,
+    required this.holding,
+    required this.color,
+    required this.period,
+    this.onOpenNews,
+  });
 
   final Holding holding;
   final Color color;
   final ChangePeriod period;
+
+  /// Opens the coin's news and AI take; no news button when null.
+  final VoidCallback? onOpenNews;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +39,14 @@ class CoinRow extends StatelessWidget {
       subtitle: '$amount$staked',
       value: value == null ? 'No € price' : formatEur(value),
       valueStyle: value == null ? text.bodySmall : null,
+      action: onOpenNews == null
+          ? null
+          : SuiteIconButton(
+              key: Key('news-${holding.symbol}'),
+              icon: Icons.article_outlined,
+              label: 'News and AI take for ${holding.name}',
+              onPressed: onOpenNews,
+            ),
       trailing: Text(
         pct == null ? '—' : formatChange(pct),
         style: text.labelMedium?.copyWith(
@@ -76,6 +94,7 @@ class _RowFrame extends StatelessWidget {
     required this.trailing,
     this.badgeColor,
     this.valueStyle,
+    this.action,
   });
 
   final Color? tint;
@@ -87,71 +106,55 @@ class _RowFrame extends StatelessWidget {
   final TextStyle? valueStyle;
   final Widget trailing;
 
+  /// A button at the far end, outside the row's merged semantics.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
     final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
-    return MergeSemantics(
-      child: SuitePanel(
-        tint: tint,
-        cut: Tokens.cutMd,
-        padding: const EdgeInsets.symmetric(horizontal: Tokens.space5, vertical: Tokens.space4),
-        child: Row(
-          children: [
-            SizedBox.square(
-              dimension: Tokens.sizeAvatar,
-              child: DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: colors.surfaceSolid,
-                  shape: CutCornerBorder(
-                    cut: Tokens.cutMd,
-                    side: BorderSide(color: badgeColor ?? tint ?? colors.accent, width: 2),
-                  ),
-                ),
-                child: Center(
-                  child: FittedBox(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Tokens.space2),
-                      child: Text(
-                        badge,
-                        style: text.labelMedium?.copyWith(
-                          fontSize: Tokens.fontSizeMd,
-                          fontWeight: Tokens.fontWeightBold,
-                          color: colors.text,
-                          letterSpacing: Tokens.fontSizeMd * Tokens.fontLetterSpacingTight,
+    final action = this.action;
+    return SuitePanel(
+      tint: tint,
+      cut: Tokens.cutMd,
+      padding: const EdgeInsets.symmetric(horizontal: Tokens.space5, vertical: Tokens.space4),
+      child: Row(
+        children: [
+          Expanded(
+            child: MergeSemantics(
+              child: Row(
+                children: [
+                  CoinBadge(label: badge, color: badgeColor ?? tint ?? colors.accent),
+                  const SizedBox(width: Tokens.space5),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium?.copyWith(fontSize: Tokens.fontSizeMdPlus),
                         ),
-                      ),
+                        const SizedBox(height: Tokens.space1),
+                        Text(subtitle, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+                      ],
                     ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(width: Tokens.space5),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium?.copyWith(fontSize: Tokens.fontSizeMdPlus),
+                  const SizedBox(width: Tokens.space4),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(value, style: valueStyle ?? text.titleMedium),
+                      const SizedBox(height: Tokens.space1),
+                      trailing,
+                    ],
                   ),
-                  const SizedBox(height: Tokens.space1),
-                  Text(subtitle, overflow: TextOverflow.ellipsis, style: text.bodySmall),
                 ],
               ),
             ),
-            const SizedBox(width: Tokens.space4),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(value, style: valueStyle ?? text.titleMedium),
-                const SizedBox(height: Tokens.space1),
-                trailing,
-              ],
-            ),
-          ],
-        ),
+          ),
+          if (action != null) ...[const SizedBox(width: Tokens.space5), action],
+        ],
       ),
     );
   }

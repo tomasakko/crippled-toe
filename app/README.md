@@ -21,12 +21,14 @@ lib/
   main.dart, app.dart           ProviderScope + MaterialApp.router
   core/
     theme/coin_colors.dart      coin brand colours, then chart series in fixed order
-    widgets/                    app-only widgets (PlaceholderScreen); shared ones come from suite_ui
+    api/backend_client.dart     one HTTP client for the backend; "backend not running" becomes BackendUnavailableException
+    widgets/                    app-only widgets (CoinBadge, PlaceholderScreen); shared ones come from suite_ui
     layout/app_shell.dart       bottom nav on phones, side nav from 840 px wide
     router/app_router.dart      go_router, one branch per tab: Portfolio, Picks, Alerts, Settings
     format/                     euro and % formatting (gain/loss always with ▲▼ and a sign)
   features/
     portfolio/                  domain (Holding, Portfolio, PortfolioRepository), data (backend API + sample states), presentation
+    news/                       per-coin news and AI take: domain (CoinNews), data (backend API + samples), the news sheet
     core/config/app_config.dart API_BASE_URL and DEMO_DATA (--dart-define)
     picks/ alerts/ settings/    placeholder screens until their phase
 ```
@@ -43,7 +45,9 @@ Tokens, the theme and the shared widgets come from the app suite
 - `SuiteTheme.cyber()`: the `ThemeData` (Silkscreen headings, Chakra Petch for the rest).
 - `SuiteColors.of(context)`: the 27 semantic colours. `SuiteStyle.of(context)`: shapes (cut corners), fonts, glow.
 - `Tokens` / `CyberTokens`: sizes, effects, coin and chart colours.
-- Widgets: `SuiteBackground` (gradient + light rays), `SuitePanel`, `CutCornerBorder`.
+- Widgets: `SuiteBackground` (gradient + light rays), `SuitePanel`, `CutCornerBorder`, `SuiteSegmentedControl`,
+  `SuiteMessagePanel`, `SuiteCodeBlock`, `SuiteStatusDot`, `SuiteBadge`, `SuiteNotice`, `SuiteIconButton`,
+  `showSuiteSheet` + `SuiteSheetHeader`.
 
 To change a token or a shared widget: change it in app-suite, release a new version there, then bump `ref:` here.
 To try an unreleased suite change, put a `pubspec_overrides.yaml` (git-ignored) next to `pubspec.yaml` that points
@@ -67,6 +71,13 @@ and backend not running. P&L for 1D / 1W / 1Y is the value change of what you ho
 price. A **LIVE** badge shows next to the sync status while prices stream in. Demo mode (`DEMO_DATA=true`) uses
 `SimulatedLivePriceSource`. To try it with real prices but sample coins, start the backend with
 `--Exchanges:Demo:Enabled=true` (see backend/README.md).
+
+**News per coin (phase 5):** every coin row has a news button. It opens the coin's news as a bottom sheet on phones
+and a side panel on desktop (`showCoinNews`, built on the suite's `showSuiteSheet`): the AI take (sentiment badge,
+summary, where sources disagree, "not financial advice") and the numbered articles, which open in the browser. Only
+http(s) links from the feeds are kept. Without an Anthropic key on the backend the sheet shows the command to add
+one; the articles still show. Demo mode uses `SampleNewsRepository` (headlines marked "[Sample]"); with the backend,
+`--Takes:Source=Demo` gives a fake take on real headlines.
 
 ## Widgetbook
 

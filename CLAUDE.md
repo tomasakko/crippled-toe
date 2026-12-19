@@ -2,7 +2,7 @@
 
 This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
 
-> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 19 Dec 2026.
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 19 Dec 2026 (phases 4 and 5).
 
 ---
 
@@ -56,7 +56,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ## Current status (19 Dec 2026)
 
-**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do.**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do.**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
@@ -79,9 +79,12 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - P&L per period = value change of the coins held now (no buys/sells in the period counted). Average buy price and total P&L from `/account/history` wait until Toma has real trades to check the fields against.
   - Widgetbook: `app/widgetbook/` (separate package, web), 8 components / 13 use cases on the real theme, fonts and background, phone and desktop viewports; a test opens every use case and CI runs it.
   - Not in phase 3: the per-coin news button (phase 5), live prices (phase 4).
-  - **Key entry in the app (19 Dec 2026, Toma asked; branch `claude/project-thread-h32x8e`):** the Connect Bitvavo panel is a form for the key and secret, so no terminal is needed. The backend checks the key with Bitvavo, then stores it encrypted with ASP.NET Core Data Protection (DPAPI on Windows) in `%LOCALAPPDATA%\CrippledToe`; the app never keeps it. A key entered in the app wins over user secrets. A rejected key gets a "new key" form. The key endpoints have no login, so add auth before the backend leaves localhost (phase 7).
+  - **Key entry in the app (19 Dec 2026, Toma asked; merged via PR #8):** the Connect Bitvavo panel is a form for the key and secret, so no terminal is needed. The backend checks the key with Bitvavo, then stores it encrypted with ASP.NET Core Data Protection (DPAPI on Windows) in `%LOCALAPPDATA%\CrippledToe`; the app never keeps it. A key entered in the app wins over user secrets. A rejected key gets a "new key" form. The key endpoints have no login, so add auth before the backend leaves localhost (phase 7).
 - **App suite (19 Dec 2026):** design tokens and shared components moved to `tomasakko/app-suite` (see Decisions); the app now uses its `suite_ui` package. Not a phase of this plan; asked by Toma.
-- Next: a live check with Toma's view-only Bitvavo key (Toma connected one 19 Dec); then **phase 4 (Real-time)**: live prices via SignalR.
+- **Code review (19 Dec 2026, Toma asked):** the `crippled-toe-code-review` skill ran over all code; fixes in PR #9 (rate limiting, security headers, AllowedHosts, feed size cap, tokens and suite components everywhere, shared formatting). It now runs before every push. Open: API and hub authentication (phase 7).
+- **Phase 4 (Real-time): done 19 Dec 2026** via PR #10. The backend keeps one connection to Bitvavo's public WebSocket (`ticker24h`) for exactly the coins any app watches, and pushes changes over SignalR (`/hubs/prices`). The app applies live prices at most every 500 ms and shows a LIVE badge. `LivePrices:Source=Simulated` gives a random walk; **demo wallet** (`Exchanges:Demo:Enabled=true`) shows sample coins at real prices, since Toma's Bitvavo account is empty.
+- **Phase 5 (News): built 19 Dec 2026** (PR #11). `GET /api/news/{symbol}` reads the free news reader, then Claude Haiku 5.5 (low effort, structured output) writes a take: summary, sentiment, where sources disagree; articles are untrusted input. Cached 15 min per coin, re-asked only when articles change. Key: `dotnet user-secrets set "Anthropic:ApiKey" "<key>"` in `backend/src/CrippledToe.Api`; without it the articles still show with setup steps. `Takes:Source=Demo` fakes the take. App: a news button per coin row opens a bottom sheet (phone) or side panel (desktop). Screenshots: `/mnt/project-files/screenshots/phase5/`. Not yet: the suggested € amount (phase 8, with the money rules), scheduled refresh and storage (with Postgres).
+- Next: Toma runs it with an Anthropic key and the real Bitvavo key; then **phase 6 (Alerts)**: price alerts with push notifications via FCM.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan
@@ -128,7 +131,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - `specs/components/`: framework-neutral component specs with a status table per framework.
   - One component library per framework: Flutter `suite_ui` (from Crippled Toe: `SuiteTheme`, `SuiteColors`, `SuiteStyle`, `SuitePanel`, `SuiteBackground`, `CutCornerBorder`), Angular `@tomasakko/suite-ui-angular` (from Dragon These Dungeons: dialogs, dropdown picker, file button, theme menu). React/Vue get their own library later, from the same specs and tokens.
   - Share tokens and specs across frameworks; share components only within one framework. App-specific widgets (coin rows, donut, maps) stay in the apps.
-  - Crippled Toe uses `suite_ui` as a git dependency pinned to a release tag (`v0.1.0`). Change shared things in app-suite, release, then bump `ref:`.
+  - Crippled Toe uses `suite_ui` as a git dependency pinned to a release tag (`v0.3.1` since 19 Dec: adds tokens for sizes and breakpoints, segmented control, message panel, code block, status dot, badge, notice, icon button, sheet). Change shared things in app-suite, release, then bump `ref:`.
   - Dragon These Dungeons = GitHub `tomasakko/dndBattlemap` (public), Angular, themes grey/bordeaux/dark-blue.
 
 ## Working rules
