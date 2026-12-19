@@ -1,8 +1,8 @@
 import 'package:crippled_toe/core/format/money.dart';
 import 'package:crippled_toe/core/format/time.dart';
 import 'package:crippled_toe/core/theme/coin_colors.dart';
-import 'package:crippled_toe/core/theme/tokens/tokens.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 void main() {
   test('formatSignedEur', () {

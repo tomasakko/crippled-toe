@@ -1,4 +1,3 @@
-import 'package:crippled_toe/core/theme/app_theme.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
@@ -7,6 +6,7 @@ import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.da
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 Future<void> pumpScreen(
   WidgetTester tester,
@@ -19,7 +19,7 @@ Future<void> pumpScreen(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [portfolioRepositoryProvider.overrideWithValue(repository)],
-      child: MaterialApp(theme: AppTheme.cyber(), home: const PortfolioScreen()),
+      child: MaterialApp(theme: SuiteTheme.cyber(), home: const PortfolioScreen()),
     ),
   );
   await tester.pumpAndSettle();

@@ -1,5 +1,4 @@
 import 'package:crippled_toe/core/theme/coin_colors.dart';
-import 'package:crippled_toe/core/theme/tokens/tokens.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
@@ -14,6 +13,7 @@ import 'package:crippled_toe/features/portfolio/presentation/widgets/sync_status
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
+import 'package:suite_ui/suite_ui.dart';
 
 /// The states the portfolio screen can be in, for the screen use case.
 enum _ScreenState {

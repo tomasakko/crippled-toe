@@ -337,6 +337,20 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  suite_tokens:
+    dependency: "direct overridden"
+    description:
+      path: "/home/user/app-suite/packages/flutter/suite_tokens"
+      relative: false
+    source: path
+    version: "0.1.0"
+  suite_ui:
+    dependency: "direct main"
+    description:
+      path: "/home/user/app-suite/packages/flutter/suite_ui"
+      relative: false
+    source: path
+    version: "0.1.0"
   term_glyph:
     dependency: transitive
     description:

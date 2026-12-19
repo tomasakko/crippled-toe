@@ -1,8 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/tokens/tokens.dart';
-import '../widgets/cyber_background.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 /// The four top-level tabs, in nav order.
 const appDestinations = [
@@ -31,7 +29,7 @@ class AppShell extends StatelessWidget {
     final index = navigationShell.currentIndex;
 
     if (wide) {
-      return CyberBackground(
+      return SuiteBackground(
         child: Row(
           children: [
             NavigationRail(
@@ -55,7 +53,7 @@ class AppShell extends StatelessWidget {
       );
     }
 
-    return CyberBackground(
+    return SuiteBackground(
       child: Scaffold(
         body: navigationShell,
         bottomNavigationBar: NavigationBar(

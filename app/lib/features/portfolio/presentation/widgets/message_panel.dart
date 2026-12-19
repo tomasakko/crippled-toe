@@ -1,10 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
-import '../../../../core/widgets/cyber_panel.dart';
 
 /// A panel with a heading, some text and up to two buttons. The base for the
 /// portfolio's empty, not-connected and error states.
@@ -36,9 +34,9 @@ class MessagePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
-    return CyberPanel(
+    return SuitePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -129,7 +127,7 @@ class ConnectBitvavoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     return MessagePanel(
       key: const Key('connect-bitvavo'),
@@ -176,7 +174,7 @@ class _CommandBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     return Padding(
       padding: const EdgeInsets.only(left: 22, bottom: Tokens.space5),
       child: DecoratedBox(

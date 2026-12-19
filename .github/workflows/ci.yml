@@ -1,5 +1,6 @@
 # Format, analyze and test every part of the repo on each push and pull request.
-# The job names ("app", "backend", "design-system") are the required checks on main.
+# The job names ("app", "backend") are the required checks on main.
+# Design tokens and shared components live in tomasakko/app-suite, which has its own CI.
 name: CI
 
 on:
@@ -30,11 +31,6 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
-      - name: Design tokens are in sync with design-system/
-        run: |
-          tool/sync_tokens.sh
-          git diff --exit-code -- lib/core/theme/tokens || {
-            echo "::error::app/lib/core/theme/tokens is out of date. Run app/tool/sync_tokens.sh and commit."; exit 1; }
       - name: Format
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
@@ -70,22 +66,3 @@ jobs:
         run: dotnet build --no-restore --configuration Release
       - name: Test
         run: dotnet test --no-build --configuration Release
-
-  design-system:
-    name: design-system
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: design-system
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm install --no-save style-dictionary@5
-      - name: Build tokens
-        run: node build.mjs
-      - name: build-sample/ matches the token sources
-        run: |
-          diff -r build build-sample || {
-            echo "::error::design-system/build-sample is out of date. Run 'node build.mjs', copy build/ to build-sample/ and commit."; exit 1; }

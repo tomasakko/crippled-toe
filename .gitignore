@@ -44,3 +44,6 @@ TestResults/
 # Design tokens build output (build-sample/ is the checked-in copy)
 design-system/build/
 design-system/node_modules/
+
+# Local app-suite checkout for development (never commit)
+pubspec_overrides.yaml

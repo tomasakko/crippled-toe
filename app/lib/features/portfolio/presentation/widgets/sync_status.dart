@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/time.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
 import '../../domain/holding.dart';
 
 /// "● Bitvavo · synced 2 min ago" under the screen title.
@@ -16,7 +15,7 @@ class SyncStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final synced = exchange.syncedAt;
     final (dot, label) = switch (exchange.state) {
       ExchangeState.connected => (
