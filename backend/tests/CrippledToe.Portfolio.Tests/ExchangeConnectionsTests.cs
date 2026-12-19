@@ -75,6 +75,19 @@ public sealed class ExchangeConnectionsTests
         Assert.Equal(EnteredKey, second.GetRequiredService<IExchangeCredentialStore>().Find("bitvavo"));
     }
 
+    [Fact]
+    public async Task A_damaged_key_file_reads_as_not_connected()
+    {
+        var directory = FakeBitvavo.TempDirectory();
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(Path.Combine(directory, "exchange-credentials.json"), "{ not json");
+        await using var sp = FakeBitvavo.Services(Account(), withKey: false, dataDirectory: directory);
+
+        var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
+
+        Assert.Equal(ExchangeState.NotConfigured, snapshot.Exchanges.Single().State);
+    }
+
     [Theory]
     [InlineData("", "secret")]
     [InlineData("key with spaces", "secret")]

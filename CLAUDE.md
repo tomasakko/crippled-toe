@@ -79,8 +79,9 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - P&L per period = value change of the coins held now (no buys/sells in the period counted). Average buy price and total P&L from `/account/history` wait until Toma has real trades to check the fields against.
   - Widgetbook: `app/widgetbook/` (separate package, web), 8 components / 13 use cases on the real theme, fonts and background, phone and desktop viewports; a test opens every use case and CI runs it.
   - Not in phase 3: the per-coin news button (phase 5), live prices (phase 4).
+  - **Key entry in the app (19 Dec 2026, Toma asked; branch `claude/project-thread-h32x8e`):** the Connect Bitvavo panel is a form for the key and secret, so no terminal is needed. The backend checks the key with Bitvavo, then stores it encrypted with ASP.NET Core Data Protection (DPAPI on Windows) in `%LOCALAPPDATA%\CrippledToe`; the app never keeps it. A key entered in the app wins over user secrets. A rejected key gets a "new key" form. The key endpoints have no login, so add auth before the backend leaves localhost (phase 7).
 - **App suite (19 Dec 2026):** design tokens and shared components moved to `tomasakko/app-suite` (see Decisions); the app now uses its `suite_ui` package. Not a phase of this plan; asked by Toma.
-- Next: Toma makes a view-only Bitvavo key for a live check; then **phase 4 (Real-time)**: live prices via SignalR.
+- Next: a live check with Toma's view-only Bitvavo key (Toma connected one 19 Dec); then **phase 4 (Real-time)**: live prices via SignalR.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan

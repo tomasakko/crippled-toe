@@ -108,17 +108,32 @@ abstract final class SamplePortfolios {
   );
 }
 
-/// Serves one fixed portfolio, or throws when given an error.
+/// Serves a fixed portfolio, or throws when given an error. Connecting
+/// accepts any key except `bad`, then shows the empty connected account.
 class SamplePortfolioRepository implements PortfolioRepository {
   SamplePortfolioRepository([Portfolio? portfolio, this.error])
     : portfolio = portfolio ?? SamplePortfolios.full;
 
-  final Portfolio portfolio;
+  Portfolio portfolio;
   final PortfolioUnavailableException? error;
 
   @override
   Future<Portfolio> fetchPortfolio() async {
     if (error != null) throw error!;
     return portfolio;
+  }
+
+  @override
+  Future<void> connectExchange(
+    String exchangeId, {
+    required String apiKey,
+    required String apiSecret,
+  }) async {
+    if (apiKey == 'bad') {
+      throw const ExchangeConnectException(
+        'Bitvavo refused the API key. Bitvavo says: "API Key must be of length 64." (code 301).',
+      );
+    }
+    portfolio = SamplePortfolios.empty;
   }
 }

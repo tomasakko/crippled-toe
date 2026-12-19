@@ -70,19 +70,80 @@ void main() {
     expect(find.text('€150.00 READY TO INVEST'), findsOneWidget);
   });
 
-  testWidgets('no key yet: connect steps', (tester) async {
+  Future<void> enterKey(WidgetTester tester, String apiKey) async {
+    await tester.enterText(find.byKey(const Key('bitvavo-api-key')), apiKey);
+    await tester.enterText(find.byKey(const Key('bitvavo-api-secret')), 'secret');
+    await tester.pump();
+  }
+
+  Finder connectButton() => find.widgetWithText(FilledButton, 'Connect');
+
+  testWidgets('no key yet: steps and a key form', (tester) async {
     await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.notConfigured));
 
     expect(find.byKey(const Key('connect-bitvavo')), findsOneWidget);
     expect(find.textContaining('View access only'), findsOneWidget);
     expect(find.textContaining('Bitvavo · not connected'), findsOneWidget);
+    expect(tester.widget<FilledButton>(connectButton()).onPressed, isNull);
   });
 
-  testWidgets('rejected key: error panel with Bitvavo\'s message', (tester) async {
+  testWidgets('entering a good key connects and shows the wallet', (tester) async {
+    // Tall enough that the form and its button fit without scrolling.
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.notConfigured),
+      size: const Size(390, 1400),
+    );
+
+    await enterKey(tester, 'good');
+    await tester.tap(connectButton());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('connect-bitvavo')), findsNothing);
+    expect(find.byKey(const Key('empty-wallet')), findsOneWidget);
+  });
+
+  testWidgets('a refused key shows why and stays on the form', (tester) async {
+    // Tall enough that the form and its button fit without scrolling.
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.notConfigured),
+      size: const Size(390, 1400),
+    );
+
+    await enterKey(tester, 'bad');
+    await tester.tap(connectButton());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('connect-bitvavo')), findsOneWidget);
+    expect(find.textContaining('API Key must be of length 64.'), findsOneWidget);
+  });
+
+  testWidgets('the secret is hidden until shown', (tester) async {
+    await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.notConfigured));
+
+    EditableText secret() => tester.widget<EditableText>(
+      find.descendant(
+        of: find.byKey(const Key('bitvavo-api-secret')),
+        matching: find.byType(EditableText),
+      ),
+    );
+    expect(secret().obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show secret'));
+    await tester.pump();
+    expect(secret().obscureText, isFalse);
+  });
+
+  testWidgets('rejected key: error panel with Bitvavo\'s message and a new-key form', (
+    tester,
+  ) async {
     await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.keyRejected));
 
     expect(find.byKey(const Key('exchange-error-bitvavo')), findsOneWidget);
     expect(find.textContaining('No active API key found.'), findsOneWidget);
+    expect(find.byKey(const Key('replace-bitvavo-key')), findsOneWidget);
+    expect(find.text('ENTER A NEW KEY'), findsOneWidget);
+    expect(find.textContaining('View access only'), findsNothing);
   });
 
   testWidgets('backend down: message with hint and retry', (tester) async {

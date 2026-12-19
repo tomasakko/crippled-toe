@@ -63,7 +63,17 @@ internal sealed class ProtectedFileCredentialStore(IDataProtectionProvider prote
         _cache = new Dictionary<string, ExchangeCredentials>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(path)) return _cache;
 
-        var stored = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [];
+        Dictionary<string, string> stored;
+        try
+        {
+            stored = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path)) ?? [];
+        }
+        catch (JsonException)
+        {
+            // A damaged file must not break the portfolio: show "not connected" so the user enters the key again.
+            return _cache;
+        }
+
         foreach (var (id, payload) in stored)
         {
             try
