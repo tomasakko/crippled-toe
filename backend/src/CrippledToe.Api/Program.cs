@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CrippledToe.News;
 using CrippledToe.Portfolio;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,10 +16,12 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 // The app runs on the same machine for now (desktop, or the web build in a local browser).
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
-    .WithMethods("GET")
+    .WithMethods("GET", "PUT", "DELETE")
     .AllowAnyHeader()));
 
-// Bitvavo key: dotnet user-secrets (see backend/README.md). Without one, /api/portfolio says "not connected".
+// Exchange keys: entered in the app (stored encrypted, see backend/README.md) or set with dotnet user-secrets.
+// A fixed application name keeps the Data Protection key ring, and so the stored keys, readable across runs.
+builder.Services.AddDataProtection().SetApplicationName("CrippledToe");
 builder.Services.AddPortfolio(builder.Configuration);
 
 // Phase 5 adds the news endpoints; the reader is registered now so its settings load and validate.
@@ -38,6 +41,7 @@ if (app.Environment.IsDevelopment())
 app.MapHealthChecks("/health");
 app.MapInfoEndpoints();
 app.MapPortfolioEndpoints();
+app.MapExchangeEndpoints();
 
 await app.RunAsync();
 
