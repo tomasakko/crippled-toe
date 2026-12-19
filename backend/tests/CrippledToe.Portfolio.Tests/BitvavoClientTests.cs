@@ -7,6 +7,8 @@ namespace CrippledToe.Portfolio.Tests;
 
 public sealed class BitvavoClientTests
 {
+    private static readonly ExchangeCredentials Key = new("test-key", "test-secret");
+
     [Fact]
     public void Signature_matches_hmac_sha256_hex_of_timestamp_method_and_path()
     {
@@ -23,7 +25,7 @@ public sealed class BitvavoClientTests
         await using var sp = FakeBitvavo.Services(handler);
         var client = sp.GetRequiredService<BitvavoClient>();
 
-        await client.GetBalanceAsync(CancellationToken.None);
+        await client.GetBalanceAsync(Key, CancellationToken.None);
         await client.GetAssetsAsync(CancellationToken.None);
 
         var signed = handler.Requests[0];
@@ -46,7 +48,7 @@ public sealed class BitvavoClientTests
         await using var sp = FakeBitvavo.Services(handler);
         var client = sp.GetRequiredService<BitvavoClient>();
 
-        var ex = await Assert.ThrowsAsync<ExchangeException>(() => client.GetBalanceAsync(CancellationToken.None));
+        var ex = await Assert.ThrowsAsync<ExchangeException>(() => client.GetBalanceAsync(Key, CancellationToken.None));
 
         Assert.Equal(kind, ex.Kind);
         Assert.DoesNotContain("test-secret", ex.Message, StringComparison.Ordinal);
