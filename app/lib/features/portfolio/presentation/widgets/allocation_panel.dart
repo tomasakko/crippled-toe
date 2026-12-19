@@ -27,13 +27,13 @@ class AllocationPanel extends StatelessWidget {
   final List<AllocationSlice> slices;
   final double totalEur;
 
-  static const double size = 132;
-
   @override
   Widget build(BuildContext context) {
     final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
-    final description = slices.map((s) => '${s.label} ${formatShare(s.share)}').join(', ');
+    final description = slices
+        .map((slice) => '${slice.label} ${formatShare(slice.share)}')
+        .join(', ');
 
     return SuitePanel(
       padding: const EdgeInsets.all(Tokens.space6),
@@ -43,7 +43,7 @@ class AllocationPanel extends StatelessWidget {
             label: 'Allocation: $description. Total ${formatEur(totalEur)}',
             excludeSemantics: true,
             child: SizedBox.square(
-              dimension: size,
+              dimension: Tokens.sizeDonut,
               child: CustomPaint(
                 painter: _DonutPainter(slices: slices, track: colors.surfaceSolid),
                 child: Center(
@@ -75,16 +75,19 @@ class AllocationPanel extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final s in slices)
+                for (final slice in slices)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3.5),
+                    padding: const EdgeInsets.symmetric(vertical: Tokens.space2),
                     child: Row(
                       children: [
-                        SizedBox.square(dimension: 10, child: ColoredBox(color: s.color)),
+                        SizedBox.square(
+                          dimension: Tokens.sizeSwatch,
+                          child: ColoredBox(color: slice.color),
+                        ),
                         const SizedBox(width: Tokens.space4),
                         Expanded(
                           child: Text(
-                            s.label,
+                            slice.label,
                             overflow: TextOverflow.ellipsis,
                             style: text.labelMedium?.copyWith(
                               fontSize: Tokens.fontSizeMd,
@@ -95,7 +98,7 @@ class AllocationPanel extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          formatShare(s.share),
+                          formatShare(slice.share),
                           style: text.labelMedium?.copyWith(
                             fontSize: Tokens.fontSizeMd,
                             fontWeight: Tokens.fontWeightSemibold,
@@ -120,25 +123,25 @@ class _DonutPainter extends CustomPainter {
   final List<AllocationSlice> slices;
   final Color track;
 
-  static const stroke = 12.0;
-  static const gapPx = 2.0;
+  /// Gap between slices, so close colours (ETH and SOL) stay apart.
+  static const gapPx = Tokens.space1;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final radius = size.shortestSide / 2 - stroke / 2 - 0.5;
+    final radius = (size.shortestSide - Tokens.sizeDonutStroke) / 2;
     final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: radius);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke;
+      ..strokeWidth = Tokens.sizeDonutStroke;
     canvas.drawCircle(rect.center, radius, paint..color = track);
 
-    final visible = slices.where((s) => s.share > 0).toList();
+    final visible = slices.where((slice) => slice.share > 0).toList();
     final gap = visible.length > 1 ? gapPx / radius : 0.0;
     var start = -math.pi / 2;
-    for (final s in visible) {
-      final sweep = s.share * 2 * math.pi;
+    for (final slice in visible) {
+      final sweep = slice.share * 2 * math.pi;
       final drawn = math.max(sweep - gap, 0.0);
-      if (drawn > 0) canvas.drawArc(rect, start, drawn, false, paint..color = s.color);
+      if (drawn > 0) canvas.drawArc(rect, start, drawn, false, paint..color = slice.color);
       start += sweep;
     }
   }

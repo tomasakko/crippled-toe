@@ -119,6 +119,25 @@ public class NewsReaderTests
     }
 
     [Fact]
+    public async Task An_oversized_feed_fails_alone()
+    {
+        var handler = new FakeHandler();
+        var huge = new string(' ', (int)FeedFetcher.MaxFeedBytes + 1);
+        handler.Add("https://example.com/rss", () => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<rss><channel>" + huge + "</channel></rss>"),
+        });
+        handler.Add("https://broken.example/rss", Xml("publisher-rss.xml"));
+
+        var result = await Build(handler).ReadAsync([new Coin("BTC", "Bitcoin")]);
+
+        var example = result.Sources.Single(s => s.Id == "rss:Example");
+        Assert.False(example.Ok);
+        Assert.Contains("larger than", example.Error, StringComparison.Ordinal);
+        Assert.True(result.Sources.Single(s => s.Id == "rss:Broken").Ok);
+    }
+
+    [Fact]
     public void Google_search_url_and_title_cleanup()
     {
         var url = GoogleNewsSource.SearchUrl(KnownCoins.Find("KAS"), new GoogleNewsOptions());

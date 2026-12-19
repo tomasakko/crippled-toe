@@ -23,9 +23,6 @@ import 'widgets/sync_status.dart';
 class PortfolioScreen extends ConsumerWidget {
   const PortfolioScreen({super.key});
 
-  /// Widest the content gets on desktop.
-  static const maxContentWidth = 1100.0;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final portfolio = ref.watch(portfolioProvider);
@@ -37,7 +34,7 @@ class PortfolioScreen extends ConsumerWidget {
     } else if (portfolio.hasError) {
       final error = portfolio.error;
       body = _Centered(
-        child: MessagePanel(
+        child: SuiteMessagePanel(
           key: const Key('backend-unreachable'),
           icon: Icons.cloud_off,
           iconColor: SuiteColors.of(context).warning,
@@ -68,8 +65,8 @@ class PortfolioScreen extends ConsumerWidget {
         ],
         bottom: portfolio.isLoading && portfolio.hasValue
             ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
+                preferredSize: Size.fromHeight(Tokens.sizeProgress),
+                child: LinearProgressIndicator(minHeight: Tokens.sizeProgress),
               )
             : null,
       ),
@@ -86,12 +83,11 @@ class _PortfolioBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final period = ref.watch(changePeriodProvider);
     final failing = portfolio.failing;
 
-    final status = [for (final e in portfolio.exchanges) SyncStatus(exchange: e)];
+    final status = [for (final exchange in portfolio.exchanges) SyncStatus(exchange: exchange)];
 
     Future<void> connect(String apiKey, String apiSecret) async {
       await ref
@@ -148,16 +144,16 @@ class _PortfolioBody extends ConsumerWidget {
         // Always scrollable, so pull-to-refresh works on short content too.
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.symmetric(
-          horizontal: constraints.maxWidth > PortfolioScreen.maxContentWidth + 2 * Tokens.space7
-              ? (constraints.maxWidth - PortfolioScreen.maxContentWidth) / 2
+          horizontal: constraints.maxWidth > Tokens.sizeContentMax + 2 * Tokens.space7
+              ? (constraints.maxWidth - Tokens.sizeContentMax) / 2
               : Tokens.space55,
           vertical: Tokens.space4,
         ),
         children: [
           Wrap(spacing: Tokens.space6, runSpacing: Tokens.space2, children: status),
           const SizedBox(height: Tokens.space6),
-          for (final w in portfolio.warnings) ...[
-            _WarningLine(text: w, color: colors.warning),
+          for (final warning in portfolio.warnings) ...[
+            SuiteNotice(text: warning),
             const SizedBox(height: Tokens.space4),
           ],
           if (!portfolio.isEmpty)
@@ -190,13 +186,13 @@ class _PortfolioBody extends ConsumerWidget {
 
     return [
       LayoutBuilder(
-        builder: (context, c) => c.maxWidth >= 760
+        builder: (context, constraints) => constraints.maxWidth >= Tokens.breakpointSplit
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(child: headline),
                   const SizedBox(width: Tokens.space7),
-                  SizedBox(width: 420, child: allocation),
+                  SizedBox(width: Tokens.sizeSidePanel, child: allocation),
                 ],
               )
             : Column(
@@ -215,7 +211,10 @@ class _PortfolioBody extends ConsumerWidget {
           Expanded(
             child: Text(
               'YOUR COINS',
-              style: text.headlineSmall?.copyWith(fontSize: 17, color: colors.accent),
+              style: text.headlineSmall?.copyWith(
+                fontSize: Tokens.fontSizeLg,
+                color: colors.accent,
+              ),
             ),
           ),
           Padding(
@@ -245,7 +244,9 @@ class _PortfolioBody extends ConsumerWidget {
         if (h.valueEur != null && h.valueEur! > 0) (h, coinColors[i]),
     ];
     final shown = priced.take(priced.length > maxCoins + 1 ? maxCoins : priced.length);
-    final rest = priced.skip(shown.length).fold(0.0, (s, e) => s + portfolio.shareOf(e.$1));
+    final rest = priced
+        .skip(shown.length)
+        .fold(0.0, (sum, entry) => sum + portfolio.shareOf(entry.$1));
     return [
       for (final (h, color) in shown)
         AllocationSlice(label: h.symbol, share: portfolio.shareOf(h), color: color),
@@ -254,7 +255,7 @@ class _PortfolioBody extends ConsumerWidget {
         AllocationSlice(
           label: 'EUR',
           share: portfolio.cashShare,
-          color: colors.accent.withValues(alpha: 0.35),
+          color: colors.accent.withValues(alpha: Tokens.opacityGlow),
         ),
     ];
   }
@@ -267,7 +268,7 @@ class _ExchangeErrorPanel extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => MessagePanel(
+  Widget build(BuildContext context) => SuiteMessagePanel(
     key: Key('exchange-error-${exchange.id}'),
     icon: Icons.error_outline,
     iconColor: SuiteColors.of(context).warning,
@@ -275,23 +276,6 @@ class _ExchangeErrorPanel extends StatelessWidget {
     body: exchange.message ?? 'Something went wrong reading your balance.',
     primaryLabel: 'Try again',
     onPrimary: onRetry,
-  );
-}
-
-class _WarningLine extends StatelessWidget {
-  const _WarningLine({required this.text, required this.color});
-
-  final String text;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(Icons.warning_amber, size: 16, color: color),
-      const SizedBox(width: Tokens.space3),
-      Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
-    ],
   );
 }
 
@@ -307,7 +291,10 @@ class _Centered extends StatelessWidget {
     padding: const EdgeInsets.all(Tokens.space55),
     children: [
       Center(
-        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
+          child: child,
+        ),
       ),
     ],
   );

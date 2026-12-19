@@ -20,7 +20,7 @@ class CoinRow extends StatelessWidget {
     final value = holding.valueEur;
     final pct = holding.changePercent(period);
     final amount = formatAmount(holding.amount, holding.symbol);
-    final staked = holding.staked > 0 ? ' · ${formatAmount(holding.staked, '')}staked' : '';
+    final staked = holding.staked > 0 ? ' · ${formatUnits(holding.staked)} staked' : '';
 
     return _RowFrame(
       tint: color,
@@ -99,7 +99,7 @@ class _RowFrame extends StatelessWidget {
         child: Row(
           children: [
             SizedBox.square(
-              dimension: 40,
+              dimension: Tokens.sizeAvatar,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
                   color: colors.surfaceSolid,

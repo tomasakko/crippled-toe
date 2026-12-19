@@ -8,6 +8,6 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const PlaceholderScreen(
     title: 'Settings',
-    comingIn: 'Phase 3: connect Bitvavo and set your money rules.',
+    comingIn: 'Your money rules and exchanges come with the setup flow.',
   );
 }

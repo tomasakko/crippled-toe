@@ -19,28 +19,9 @@ internal sealed partial class PortfolioService(
 
     public async Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct)
     {
-        var statuses = new List<ExchangeStatusDto>();
-        var balances = new List<(string Source, ExchangeBalance Balance)>();
-
-        foreach (var connector in connectors)
-        {
-            if (!connector.IsConfigured)
-            {
-                statuses.Add(new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.NotConfigured, null, null));
-                continue;
-            }
-            try
-            {
-                var result = await connector.GetBalancesAsync(ct).ConfigureAwait(false);
-                balances.AddRange(result.Select(b => (connector.Id, b)));
-                statuses.Add(new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.Connected, clock.GetUtcNow(), null));
-            }
-            catch (ExchangeException ex)
-            {
-                LogSourceFailed(logger, connector.Id, ex.Kind, ex.Message);
-                statuses.Add(new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.Error, null, ex.Message));
-            }
-        }
+        var reads = await Task.WhenAll(connectors.Select(c => ReadSourceAsync(c, ct))).ConfigureAwait(false);
+        var statuses = reads.Select(r => r.Status).ToList();
+        var balances = reads.SelectMany(r => r.Balances.Select(b => (Source: r.Status.Id, Balance: b))).ToList();
 
         var cash = balances.Where(b => IsCash(b.Balance.Symbol)).Sum(b => b.Balance.Total);
         var coins = balances
@@ -93,6 +74,26 @@ internal sealed partial class PortfolioService(
 
         var total = holdings.Sum(h => h.ValueEur ?? 0) + cash;
         return new PortfolioSnapshot("EUR", clock.GetUtcNow(), Math.Round(total, 2), Math.Round(cash, 2), holdings, statuses, warnings);
+    }
+
+    /// <summary>Balances of one source, read alongside the others so a slow exchange doesn't hold up the rest.</summary>
+    private async Task<(ExchangeStatusDto Status, IReadOnlyList<ExchangeBalance> Balances)> ReadSourceAsync(
+        IExchangeConnector connector, CancellationToken ct)
+    {
+        if (!connector.IsConfigured)
+        {
+            return (new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.NotConfigured, null, null), []);
+        }
+        try
+        {
+            var balances = await connector.GetBalancesAsync(ct).ConfigureAwait(false);
+            return (new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.Connected, clock.GetUtcNow(), null), balances);
+        }
+        catch (ExchangeException ex)
+        {
+            LogSourceFailed(logger, connector.Id, ex.Kind, ex.Message);
+            return (new ExchangeStatusDto(connector.Id, connector.DisplayName, ExchangeState.Error, null, ex.Message), []);
+        }
     }
 
     private static bool IsCash(string symbol) => string.Equals(symbol, CashSymbol, StringComparison.OrdinalIgnoreCase);
