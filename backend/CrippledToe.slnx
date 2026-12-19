@@ -3,9 +3,11 @@
     <Project Path="src/CrippledToe.Api/CrippledToe.Api.csproj" />
     <Project Path="src/CrippledToe.News.Cli/CrippledToe.News.Cli.csproj" />
     <Project Path="src/CrippledToe.News/CrippledToe.News.csproj" />
+    <Project Path="src/CrippledToe.Portfolio/CrippledToe.Portfolio.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CrippledToe.Api.Tests/CrippledToe.Api.Tests.csproj" />
     <Project Path="tests/CrippledToe.News.Tests/CrippledToe.News.Tests.csproj" />
+    <Project Path="tests/CrippledToe.Portfolio.Tests/CrippledToe.Portfolio.Tests.csproj" />
   </Folder>
 </Solution>
