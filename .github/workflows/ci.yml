@@ -41,6 +41,13 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      - name: Widgetbook (format, analyze, every use case builds)
+        working-directory: app/widgetbook
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test
+          flutter analyze
+          flutter test
 
   backend:
     name: backend

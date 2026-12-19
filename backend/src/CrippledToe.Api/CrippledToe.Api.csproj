@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CrippledToe.News\CrippledToe.News.csproj" />
+    <ProjectReference Include="..\CrippledToe.Portfolio\CrippledToe.Portfolio.csproj" />
   </ItemGroup>
 
   <ItemGroup>
