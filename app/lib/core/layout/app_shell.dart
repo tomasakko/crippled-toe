@@ -10,25 +10,21 @@ const appDestinations = [
   (label: 'Settings', icon: Icons.tune_outlined, selected: Icons.tune),
 ];
 
-/// Width from which the app uses the desktop layout (side nav instead of
-/// the bottom nav), matching the 1440×900 desktop designs.
-const desktopBreakpoint = 840.0;
-
 /// Wraps every tab: cyber background plus adaptive navigation.
 class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  void _go(int index) =>
+  void _openTab(int index) =>
       navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final isDesktop = MediaQuery.sizeOf(context).width >= Tokens.breakpointDesktop;
     final index = navigationShell.currentIndex;
 
-    if (wide) {
+    if (isDesktop) {
       return SuiteBackground(
         child: Row(
           children: [
@@ -37,13 +33,13 @@ class AppShell extends StatelessWidget {
               extended: true,
               minExtendedWidth: Tokens.sizeNavWidth,
               selectedIndex: index,
-              onDestinationSelected: _go,
+              onDestinationSelected: _openTab,
               destinations: [
-                for (final d in appDestinations)
+                for (final destination in appDestinations)
                   NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.selected),
-                    label: Text(d.label),
+                    icon: Icon(destination.icon),
+                    selectedIcon: Icon(destination.selected),
+                    label: Text(destination.label),
                   ),
               ],
             ),
@@ -59,13 +55,13 @@ class AppShell extends StatelessWidget {
         bottomNavigationBar: NavigationBar(
           key: const Key('bottom-nav'),
           selectedIndex: index,
-          onDestinationSelected: _go,
+          onDestinationSelected: _openTab,
           destinations: [
-            for (final d in appDestinations)
+            for (final destination in appDestinations)
               NavigationDestination(
-                icon: Icon(d.icon),
-                selectedIcon: Icon(d.selected),
-                label: d.label,
+                icon: Icon(destination.icon),
+                selectedIcon: Icon(destination.selected),
+                label: destination.label,
               ),
           ],
         ),

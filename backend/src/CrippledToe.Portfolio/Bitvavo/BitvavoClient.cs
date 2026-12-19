@@ -39,10 +39,8 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         var candles = new List<Candle>(rows.Count);
         foreach (var row in rows)
         {
-            if (row.Count < 5) continue;
-            candles.Add(new Candle(
-                DateTimeOffset.FromUnixTimeMilliseconds(row[0].GetInt64()),
-                ParseDecimal(row[4].GetString())));
+            if (row.Count < 5 || !TryReadInt64(row[0], out var startMs)) continue;
+            candles.Add(new Candle(DateTimeOffset.FromUnixTimeMilliseconds(startMs), ParseDecimal(ReadText(row[4]))));
         }
         return candles;
     }
@@ -117,6 +115,21 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
                 "Bitvavo refused the API key. Check the key and secret, that the key has View access, and the IP whitelist." + detail);
         }
         return new ExchangeException(ExchangeErrorKind.Unavailable, $"Bitvavo answered with an error (HTTP {status})." + detail);
+    }
+
+    // Bitvavo sends numbers as strings, but don't fail a whole refresh if one arrives as a JSON number.
+    private static string? ReadText(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number => value.GetRawText(),
+        _ => null,
+    };
+
+    private static bool TryReadInt64(JsonElement value, out long result)
+    {
+        result = 0;
+        return value.ValueKind == JsonValueKind.Number ? value.TryGetInt64(out result)
+            : long.TryParse(ReadText(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
     }
 
     internal static decimal ParseDecimal(string? value) =>
