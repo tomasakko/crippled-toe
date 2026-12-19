@@ -20,11 +20,8 @@ Feature-first, with `data / domain / presentation` per feature:
 lib/
   main.dart, app.dart           ProviderScope + MaterialApp.router
   core/
-    theme/tokens/               design tokens, GENERATED: copied from ../design-system by tool/sync_tokens.sh
-    theme/app_colors.dart       ThemeExtension with the 27 semantic colours (AppColors.of(context))
-    theme/app_theme.dart        ThemeData from the tokens (Silkscreen headings, Chakra Petch for the rest)
     theme/coin_colors.dart      coin brand colours, then chart series in fixed order
-    widgets/                    CyberBackground (gradient + light rays), CyberPanel, CutCornerBorder
+    widgets/                    app-only widgets (PlaceholderScreen); shared ones come from suite_ui
     layout/app_shell.dart       bottom nav on phones, side nav from 840 px wide
     router/app_router.dart      go_router, one branch per tab: Portfolio, Picks, Alerts, Settings
     format/                     euro and % formatting (gain/loss always with ▲▼ and a sign)
@@ -37,13 +34,22 @@ lib/
 State is Riverpod 3 (plain providers, no code generation). Repositories are interfaces in `domain/` and are
 swapped with provider overrides, which is also how the tests inject fakes.
 
-## Design tokens
+## Design tokens and shared components: the app suite
 
-`lib/core/theme/tokens/` is a formatted copy of `design-system/build-sample/dart/` (`tokens.dart`, `cyber_colors.dart`).
-After changing tokens: build them in `design-system/`, then run `tool/sync_tokens.sh`. CI fails when the copy is stale.
+Tokens, the theme and the shared widgets come from the app suite
+([`tomasakko/app-suite`](https://github.com/tomasakko/app-suite), package `suite_ui`, pinned to a release tag in
+`pubspec.yaml`). One import gives everything: `import 'package:suite_ui/suite_ui.dart';`
 
-Widgets read colours from `AppColors.of(context)`, sizes and effects from `Tokens`. Fonts are bundled in
-`assets/fonts/` (SIL Open Font License), so nothing is downloaded at runtime.
+- `SuiteTheme.cyber()`: the `ThemeData` (Silkscreen headings, Chakra Petch for the rest).
+- `SuiteColors.of(context)`: the 27 semantic colours. `SuiteStyle.of(context)`: shapes (cut corners), fonts, glow.
+- `Tokens` / `CyberTokens`: sizes, effects, coin and chart colours.
+- Widgets: `SuiteBackground` (gradient + light rays), `SuitePanel`, `CutCornerBorder`.
+
+To change a token or a shared widget: change it in app-suite, release a new version there, then bump `ref:` here.
+To try an unreleased suite change, put a `pubspec_overrides.yaml` (git-ignored) next to `pubspec.yaml` that points
+`suite_ui` and `suite_tokens` at a local app-suite checkout with `path:`.
+
+Fonts are bundled in `assets/fonts/` (SIL Open Font License), so nothing is downloaded at runtime.
 
 ## Backend connection
 

@@ -1,19 +1,18 @@
-import 'package:crippled_toe/core/theme/tokens/tokens.dart';
-import 'package:crippled_toe/core/widgets/cyber_panel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
+import 'package:suite_ui/suite_ui.dart';
 
 /// Shared building blocks from `lib/core/widgets`.
 final coreFolder = wb.WidgetbookFolder(
   name: 'Core',
   children: [
     wb.WidgetbookComponent(
-      name: 'CyberPanel',
+      name: 'SuitePanel',
       useCases: [
         wb.WidgetbookUseCase(
           name: 'Default',
           builder: (context) => _top(
-            CyberPanel(
+            SuitePanel(
               cut: context.knobs.double.slider(
                 label: 'Corner cut',
                 initialValue: Tokens.cutLg,
@@ -27,7 +26,7 @@ final coreFolder = wb.WidgetbookFolder(
         wb.WidgetbookUseCase(
           name: 'Coin tint',
           builder: (context) => _top(
-            CyberPanel(
+            SuitePanel(
               tint: context.knobs.object.dropdown<Color>(
                 label: 'Tint',
                 options: const [

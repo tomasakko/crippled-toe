@@ -1,11 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
-import '../../../../core/widgets/cyber_panel.dart';
 
 /// One slice of the allocation donut.
 @immutable
@@ -33,11 +31,11 @@ class AllocationPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final description = slices.map((s) => '${s.label} ${formatShare(s.share)}').join(', ');
 
-    return CyberPanel(
+    return SuitePanel(
       padding: const EdgeInsets.all(Tokens.space6),
       child: Row(
         children: [

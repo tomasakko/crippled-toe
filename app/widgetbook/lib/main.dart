@@ -1,7 +1,6 @@
-import 'package:crippled_toe/core/theme/app_theme.dart';
-import 'package:crippled_toe/core/widgets/cyber_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
+import 'package:suite_ui/suite_ui.dart';
 
 import 'use_cases/core_use_cases.dart';
 import 'use_cases/portfolio_use_cases.dart';
@@ -38,7 +37,7 @@ class CrippledToeWidgetbook extends StatelessWidget {
       initialRoute: initialRoute,
       appBuilder: (context, child) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.cyber(),
+        theme: SuiteTheme.cyber(),
         home: Material(type: MaterialType.transparency, child: child),
       ),
       addons: [
@@ -47,7 +46,7 @@ class CrippledToeWidgetbook extends StatelessWidget {
         // Inside the viewport, so every use case sits on the app's background.
         wb.BuilderAddon(
           name: 'Cyber background',
-          builder: (context, child) => CyberBackground(child: child),
+          builder: (context, child) => SuiteBackground(child: child),
         ),
       ],
       directories: [coreFolder, portfolioFolder],

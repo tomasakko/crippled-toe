@@ -16,11 +16,13 @@ See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current st
 
 | Folder | What |
 |---|---|
-| `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the design tokens |
+| `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the app suite |
 | `backend/` | ASP.NET Core API + the free RSS news reader |
 | `.github/workflows/` | CI: format, analyze, test |
-| `design-system/` | Design tokens (DTCG) + Style Dictionary build to CSS / SCSS / Dart, shared with Dragon These Dungeons |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
+
+Design tokens and shared components live in the app suite, [`tomasakko/app-suite`](https://github.com/tomasakko/app-suite),
+shared with Dragon These Dungeons and future apps.
 
 ## Stack
 
