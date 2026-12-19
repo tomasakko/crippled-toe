@@ -158,6 +158,42 @@ void main() {
       );
     });
 
+    test('connectExchange sends the key once and accepts 204', () async {
+      late http.Request sent;
+      await repo((request) async {
+        sent = request;
+        return http.Response('', 204);
+      }).connectExchange('bitvavo', apiKey: 'k', apiSecret: 's');
+
+      expect(sent.method, 'PUT');
+      expect(sent.url.toString(), 'http://localhost:5080/api/exchanges/bitvavo/credentials');
+      expect(jsonDecode(sent.body), {'apiKey': 'k', 'apiSecret': 's'});
+    });
+
+    test('a refused key becomes ExchangeConnectException with the reason', () async {
+      final r = repo(
+        (_) async => http.Response(jsonEncode({'detail': 'Bitvavo refused the API key.'}), 422),
+      );
+      await expectLater(
+        r.connectExchange('bitvavo', apiKey: 'k', apiSecret: 's'),
+        throwsA(
+          isA<ExchangeConnectException>().having(
+            (e) => e.message,
+            'message',
+            'Bitvavo refused the API key.',
+          ),
+        ),
+      );
+    });
+
+    test('connectExchange with the backend down becomes PortfolioUnavailableException', () async {
+      final r = repo((_) async => throw http.ClientException('Connection refused'));
+      await expectLater(
+        r.connectExchange('bitvavo', apiKey: 'k', apiSecret: 's'),
+        throwsA(isA<PortfolioUnavailableException>()),
+      );
+    });
+
     test('server error and unreadable answers become PortfolioUnavailableException', () async {
       await expectLater(
         repo((_) async => http.Response('boom', 500)).fetchPortfolio(),

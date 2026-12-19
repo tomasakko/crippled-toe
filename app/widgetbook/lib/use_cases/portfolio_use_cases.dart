@@ -232,7 +232,17 @@ final portfolioFolder = wb.WidgetbookFolder(
         ),
         wb.WidgetbookUseCase(
           name: 'Connect Bitvavo',
-          builder: (context) => _padded(ConnectBitvavoPanel(onCheckAgain: () {})),
+          builder: (context) => _padded(
+            ConnectBitvavoPanel(
+              // Type "bad" as the key to see a refused key.
+              onConnect: (apiKey, _) async {
+                await Future<void>.delayed(const Duration(milliseconds: 600));
+                if (apiKey == 'bad') {
+                  throw const ExchangeConnectException('Bitvavo refused this key.');
+                }
+              },
+            ),
+          ),
         ),
         wb.WidgetbookUseCase(
           name: 'Custom',
