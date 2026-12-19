@@ -24,3 +24,16 @@ const _series = [
   Tokens.colorChartSeries6,
   Tokens.colorChartOther,
 ];
+
+/// Colours for a list of coins in display order: brand colours where a coin
+/// has one, then the chart series in fixed order for the rest.
+List<Color> coinColorsFor(Iterable<String> symbols) {
+  var fallback = 0;
+  return [
+    for (final s in symbols)
+      if (hasBrandColor(s)) coinColor(s) else coinColor(s, fallbackIndex: fallback++),
+  ];
+}
+
+bool hasBrandColor(String symbol) =>
+    const {'BTC', 'ETH', 'SOL', 'ADA', 'XRP'}.contains(symbol.toUpperCase());
