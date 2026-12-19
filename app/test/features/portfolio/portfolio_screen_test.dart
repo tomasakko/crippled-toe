@@ -1,5 +1,6 @@
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
+import 'package:crippled_toe/features/portfolio/domain/live_prices.dart';
 import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
@@ -8,17 +9,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../support/fake_live_prices.dart';
+
 Future<void> pumpScreen(
   WidgetTester tester,
   SamplePortfolioRepository repository, {
   Size size = const Size(390, 844),
+  LivePriceSource? livePrices,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [portfolioRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        portfolioRepositoryProvider.overrideWithValue(repository),
+        livePriceSourceProvider.overrideWithValue(livePrices ?? FakeLivePriceSource()),
+      ],
       child: MaterialApp(theme: SuiteTheme.cyber(), home: const PortfolioScreen()),
     ),
   );
@@ -26,6 +33,22 @@ Future<void> pumpScreen(
 }
 
 void main() {
+  testWidgets('live prices update the coin rows and show the LIVE badge', (tester) async {
+    final live = FakeLivePriceSource();
+    await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full), livePrices: live);
+
+    expect(live.watched, {'BTC', 'ETH', 'SOL', 'KAS', 'XRP'});
+    expect(find.byKey(const Key('live-badge')), findsNothing);
+    expect(find.text('€1,839.83'), findsOneWidget); // 0.0221 BTC × €83,250
+
+    live.send('BTC', 90000, change1dPercent: 10);
+    await tester.pump(livePriceRefresh);
+
+    expect(find.byKey(const Key('live-badge')), findsOneWidget);
+    expect(find.text('€1,989.00'), findsOneWidget); // 0.0221 BTC × €90,000
+    expect(find.text('▲ +10.0%'), findsOneWidget);
+  });
+
   testWidgets('holdings: P&L, donut total, coin rows and cash', (tester) async {
     await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full));
 
