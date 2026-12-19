@@ -244,23 +244,6 @@ final portfolioFolder = wb.WidgetbookFolder(
             ),
           ),
         ),
-        wb.WidgetbookUseCase(
-          name: 'Custom',
-          builder: (context) => _padded(
-            MessagePanel(
-              title: context.knobs.string(label: 'Title', initialValue: 'HEADS UP'),
-              body: context.knobs.string(
-                label: 'Body',
-                initialValue: 'Something the user should know about.',
-              ),
-              icon: Icons.info_outline,
-              primaryLabel: 'Primary',
-              onPrimary: () {},
-              secondaryLabel: 'Secondary',
-              onSecondary: () {},
-            ),
-          ),
-        ),
       ],
     ),
   ],

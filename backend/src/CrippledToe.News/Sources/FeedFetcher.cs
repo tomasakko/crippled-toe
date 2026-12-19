@@ -11,6 +11,9 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
 
     private static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(30);
 
+    /// <summary>Real feeds are well under 1 MB; anything far bigger is broken or hostile.</summary>
+    internal const long MaxFeedBytes = 5 * 1024 * 1024;
+
     public async Task<IReadOnlyList<FeedItem>> FetchAsync(string url, CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient(ClientName);
@@ -19,8 +22,10 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
             using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if (response.IsSuccessStatusCode)
             {
+                if (response.Content.Headers.ContentLength > MaxFeedBytes) throw TooBig();
                 await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                return await FeedParser.ParseAsync(stream, ct).ConfigureAwait(false);
+                await using var limited = new LimitedStream(stream, MaxFeedBytes, TooBig);
+                return await FeedParser.ParseAsync(limited, ct).ConfigureAwait(false);
             }
 
             var retryable = response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable;
@@ -31,6 +36,8 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
             await Task.Delay(RetryWait(response, attempt), clock, ct).ConfigureAwait(false);
         }
     }
+
+    private static HttpRequestException TooBig() => new($"Feed is larger than {MaxFeedBytes / (1024 * 1024)} MB.");
 
     private TimeSpan RetryWait(HttpResponseMessage response, int attempt)
     {
@@ -55,7 +62,7 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
                 var items = await job.Fetch(ct).ConfigureAwait(false);
                 return (Items: items, Status: new SourceStatus(job.Id, true, items.Count));
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Xml.XmlException or FormatException
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or System.Xml.XmlException or FormatException
                                        && !ct.IsCancellationRequested)
             {
                 var error = ex is TaskCanceledException ? "Timed out" : ex.Message;

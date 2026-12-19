@@ -38,6 +38,13 @@ Errors come back as RFC 7807 problem details. CORS allows GET, PUT and DELETE fr
 this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come with
 phase 5, SignalR with phase 4, Postgres when the first data needs storing.
 
+**Security (`ApiSecurity.cs`):** the API answers only to the host names in `AllowedHosts` (`localhost`, `127.0.0.1`,
+`[::1]`; Development adds `10.0.2.2` for the Android emulator), which blocks DNS-rebinding pages from reading balances.
+Every client IP gets 300 requests a minute, key endpoints 10 a minute (then `429`). Responses carry `nosniff`,
+`X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a locked-down CSP; `/api` responses are `no-store`.
+Outside Development the API redirects to HTTPS and sends HSTS. Still open: real authentication on every endpoint,
+which comes with hosting the backend on a server (phase 7). Until then, keep it on this machine only.
+
 ## Portfolio and Bitvavo
 
 `CrippledToe.Portfolio` (`AddPortfolio()`):

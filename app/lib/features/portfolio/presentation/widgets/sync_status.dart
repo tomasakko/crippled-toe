@@ -28,15 +28,7 @@ class SyncStatus extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.square(
-          dimension: 6,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: dot,
-              boxShadow: [BoxShadow(color: dot, blurRadius: 6)],
-            ),
-          ),
-        ),
+        SuiteStatusDot(color: dot),
         const SizedBox(width: Tokens.space3),
         Flexible(
           child: Text(

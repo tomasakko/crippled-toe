@@ -96,6 +96,7 @@ internal sealed class ProtectedFileCredentialStore(IDataProtectionProvider prote
         var payloads = all.ToDictionary(e => e.Key, e => _protector.Protect(JsonSerializer.Serialize(e.Value)));
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(payloads));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(temp, path, overwrite: true);
     }
 }

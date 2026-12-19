@@ -10,7 +10,7 @@ internal static class ExchangeEndpoints
 {
     public static IEndpointRouteBuilder MapExchangeEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/exchanges/{exchangeId}/credentials");
+        var group = app.MapGroup("/api/exchanges/{exchangeId}/credentials").RequireRateLimiting(ApiSecurity.CredentialsPolicy);
 
         group.MapPut("", async (string exchangeId, CredentialsRequest body, IExchangeConnections connections, CancellationToken ct) =>
             {

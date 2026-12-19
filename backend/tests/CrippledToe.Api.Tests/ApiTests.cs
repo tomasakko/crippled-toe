@@ -97,6 +97,48 @@ public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFix
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Api_responses_carry_security_headers_and_are_not_cached()
+    {
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(new Uri("/api/info", UriKind.Relative));
+
+        Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").Single());
+        Assert.Equal("no-referrer", response.Headers.GetValues("Referrer-Policy").Single());
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task Requests_for_another_host_name_are_refused()
+    {
+        // Guards against DNS rebinding: a web page on evil.example that resolves to 127.0.0.1.
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/portfolio", UriKind.Relative));
+        request.Headers.Host = "evil.example";
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Key_attempts_are_rate_limited()
+    {
+        using var client = NoKeyApp().CreateClient();
+        HttpResponseMessage? last = null;
+
+        for (var i = 0; i < 11; i++)
+        {
+            last = await client.PutAsync(
+                new Uri("/api/exchanges/bitvavo/credentials", UriKind.Relative),
+                new StringContent("""{"apiKey":"","apiSecret":""}""", System.Text.Encoding.UTF8, "application/json"));
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, last!.StatusCode);
+    }
+
     /// <summary>No configured key, and an empty folder for entered keys.</summary>
     private WebApplicationFactory<Program> NoKeyApp() => factory.WithWebHostBuilder(b => b
         .UseSetting("Exchanges:Bitvavo:ApiKey", "")

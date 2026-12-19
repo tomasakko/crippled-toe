@@ -45,12 +45,17 @@ class PnlHeadline extends StatelessWidget {
               key: const Key('pnl-amount'),
               style: TextStyle(
                 fontFamily: Tokens.fontFamilyBody,
-                fontSize: 44,
-                height: 1,
+                fontSize: Tokens.fontSizeJumbo,
+                height: Tokens.fontLineHeightNone,
                 fontWeight: Tokens.fontWeightBold,
                 color: color,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                shadows: [Shadow(color: color.withValues(alpha: 0.35), blurRadius: 18)],
+                shadows: [
+                  Shadow(
+                    color: color.withValues(alpha: Tokens.opacityGlow),
+                    blurRadius: Tokens.blurGlow,
+                  ),
+                ],
               ),
             ),
             Padding(
