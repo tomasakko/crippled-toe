@@ -56,7 +56,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ## Current status (19 Dec 2026)
 
-**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is built (19 Dec 2026, branch `claude/project-thread-h32x8e`); it needs Toma's view-only Bitvavo key for a live check.**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do.**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
@@ -72,7 +72,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - CI: `.github/workflows/ci.yml` runs on every push to `main` and every PR. Jobs `app` (token sync check, `dart format`, `flutter analyze`, `flutter test`), `backend` (`dotnet format`, Release build with warnings as errors, `dotnet test`) and `design-system` (Style Dictionary build matches `build-sample/`).
   - **Branch protection on main: not possible yet.** GitHub only offers branch protection and rulesets on private repos with GitHub Pro (checked 18 Dec: "Upgrade to GitHub Pro or make this repository public"). Options: upgrade to Pro, make the repo public, or skip it. When enabled: require the `app`, `backend` and `design-system` checks, block force pushes and deletion, no required reviews.
   - Not in phase 2 on purpose: Widgetbook (phase 3, with the first real components), Postgres (when the first data needs storing), SignalR (phase 4).
-- **Phase 3 (Portfolio): built 19 Dec 2026** on branch `claude/project-thread-h32x8e`.
+- **Phase 3 (Portfolio): done 19 Dec 2026** via PR #5 (CI green on all three jobs).
   - Backend `src/CrippledToe.Portfolio`: `IExchangeConnector` (Bitvavo first: signed `/balance` + `/stakingBalance` with a View-only key), `IPriceSource` (Bitvavo public data: 24h tickers, daily candles for 1W/1Y, asset names, cached), `PortfolioService` merging coins across exchanges. `GET /api/portfolio` returns holdings, euro cash, total and each exchange's state (`notConfigured`, `connected`, `error` with a readable reason). 15 new tests; price source checked live.
   - Key storage: .NET user secrets on Toma's PC (`Exchanges:Bitvavo:ApiKey` / `ApiSecret`), env vars on a server. Never in the repo or the app. Steps in `backend/README.md` and in the app's "Connect Bitvavo" panel. IP whitelist waits for a fixed server IP (phase 7).
   - App: the portfolio screen now reads the backend (`ApiPortfolioRepository`, `API_BASE_URL`), built to the approved design: P&L headline with 1D/1W/1Y toggle, donut with total, coin rows tinted per coin, euro cash row; desktop puts headline and donut side by side. States: holdings, empty account (Toma's case: "Your wallet is empty" with a link to Picks), cash only, no key yet (setup steps), key rejected, backend not running. `--dart-define=DEMO_DATA=true` shows sample holdings. 32 app tests.
