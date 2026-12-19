@@ -1,5 +1,6 @@
 using System.Net;
 using CrippledToe.News.Sources;
+using CrippledToe.News.Takes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -40,6 +41,24 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INewsSource, RssFeedSource>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INewsSource, GoogleNewsSource>());
         services.TryAddSingleton<INewsReader, NewsReader>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <see cref="ICoinNews"/>: the news reader plus an LLM take per coin, from the "Takes" section.
+    /// The Anthropic key comes from <c>Anthropic:ApiKey</c> (user secrets) or ANTHROPIC_API_KEY.
+    /// </summary>
+    public static IServiceCollection AddCoinNews(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddNewsReader(configuration);
+        services.AddOptions<TakeOptions>()
+            .Bind(configuration.GetSection(TakeOptions.SectionName))
+            .PostConfigure(o => o.ApiKey ??= configuration["Anthropic:ApiKey"] ?? configuration["ANTHROPIC_API_KEY"]);
+
+        var source = configuration.GetSection(TakeOptions.SectionName).GetValue<TakeSource?>(nameof(TakeOptions.Source));
+        if (source == TakeSource.Demo) services.TryAddSingleton<ICoinSummarizer, DemoCoinSummarizer>();
+        else services.TryAddSingleton<ICoinSummarizer, ClaudeCoinSummarizer>();
+        services.TryAddSingleton<ICoinNews, CoinNewsService>();
         return services;
     }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 
+import '../../../core/api/backend_providers.dart';
 import '../../../core/async/collect_latest.dart';
 import '../../../core/config/app_config.dart';
 import '../data/api_portfolio_repository.dart';
@@ -15,9 +15,7 @@ import '../domain/portfolio_repository.dart';
 /// swap it with an override.
 final portfolioRepositoryProvider = Provider<PortfolioRepository>((ref) {
   if (AppConfig.demoData) return SamplePortfolioRepository();
-  final client = http.Client();
-  ref.onDispose(client.close);
-  return ApiPortfolioRepository(baseUrl: Uri.parse(AppConfig.apiBaseUrl), client: client);
+  return ApiPortfolioRepository(ref.watch(backendClientProvider));
 });
 
 final portfolioProvider = FutureProvider<Portfolio>(

@@ -1,37 +1,20 @@
-import 'dart:async';
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-
+import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 
-/// Reads `GET /api/portfolio` from the Crippled Toe backend, which holds the
-/// exchange keys. The app itself never sees a key or secret.
+/// Reads `GET /api/portfolio` from the backend, which holds the exchange keys.
 class ApiPortfolioRepository implements PortfolioRepository {
-  ApiPortfolioRepository({required this.baseUrl, http.Client? client})
-    : _client = client ?? http.Client();
+  ApiPortfolioRepository(this._backend);
 
-  final Uri baseUrl;
-  final http.Client _client;
-
-  static const timeout = Duration(seconds: 30);
+  final BackendClient _backend;
 
   @override
   Future<Portfolio> fetchPortfolio() async {
-    final response = await _send(
-      () => _client.get(baseUrl.resolve('/api/portfolio'), headers: {'Accept': 'application/json'}),
-    );
-    if (response.statusCode != 200) {
-      throw PortfolioUnavailableException(
-        'The backend answered with an error (HTTP ${response.statusCode}).',
-        hint: 'Check the backend console for details.',
-      );
-    }
+    final json = await _backend.getJson('/api/portfolio');
     try {
-      return parsePortfolio(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+      return parsePortfolio(json);
     } on Object {
-      throw const PortfolioUnavailableException("The backend sent an answer the app can't read.");
+      throw const BackendUnavailableException("The backend sent an answer the app can't read.");
     }
   }
 
@@ -41,46 +24,15 @@ class ApiPortfolioRepository implements PortfolioRepository {
     required String apiKey,
     required String apiSecret,
   }) async {
-    final response = await _send(
-      () => _client.put(
-        baseUrl.resolve('/api/exchanges/${Uri.encodeComponent(exchangeId)}/credentials'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'apiKey': apiKey, 'apiSecret': apiSecret}),
-      ),
+    final response = await _backend.putJson(
+      '/api/exchanges/${Uri.encodeComponent(exchangeId)}/credentials',
+      {'apiKey': apiKey, 'apiSecret': apiSecret},
     );
     if (response.statusCode == 204) return;
     throw ExchangeConnectException(
-      _problemDetail(response) ?? 'The backend refused the key (HTTP ${response.statusCode}).',
+      BackendClient.problemDetail(response) ??
+          'The backend refused the key (HTTP ${response.statusCode}).',
     );
-  }
-
-  /// Runs a request, turning "backend not running" into [PortfolioUnavailableException].
-  Future<http.Response> _send(Future<http.Response> Function() request) async {
-    try {
-      return await request().timeout(timeout);
-    } on TimeoutException {
-      throw PortfolioUnavailableException(
-        'The backend at $baseUrl took too long to answer.',
-        hint: 'Check that it is running, then try again.',
-      );
-    } on http.ClientException {
-      throw PortfolioUnavailableException(
-        "Can't reach the backend at $baseUrl.",
-        hint:
-            'Start it with `dotnet run --project backend/src/CrippledToe.Api`, '
-            'then pull down to refresh.',
-      );
-    }
-  }
-
-  /// The `detail` of an RFC 7807 problem response, if there is one.
-  static String? _problemDetail(http.Response response) {
-    try {
-      final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      return json['detail'] as String?;
-    } on Object {
-      return null;
-    }
   }
 }
 
