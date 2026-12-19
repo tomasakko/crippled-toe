@@ -338,18 +338,22 @@ packages:
     source: hosted
     version: "1.4.1"
   suite_tokens:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "/home/user/app-suite/packages/flutter/suite_tokens"
-      relative: false
-    source: path
+      path: "packages/flutter/suite_tokens"
+      ref: b78d42e01253182529d01049181e27080784400f
+      resolved-ref: b78d42e01253182529d01049181e27080784400f
+      url: "https://github.com/tomasakko/app-suite.git"
+    source: git
     version: "0.1.0"
   suite_ui:
     dependency: "direct main"
     description:
-      path: "/home/user/app-suite/packages/flutter/suite_ui"
-      relative: false
-    source: path
+      path: "packages/flutter/suite_ui"
+      ref: "v0.1.0"
+      resolved-ref: b78d42e01253182529d01049181e27080784400f
+      url: "https://github.com/tomasakko/app-suite.git"
+    source: git
     version: "0.1.0"
   term_glyph:
     dependency: transitive
@@ -489,4 +493,4 @@ packages:
     version: "3.11.0"
 sdks:
   dart: ">=3.14.3 <4.0.0"
-  flutter: ">=3.47.0"
+  flutter: ">=3.50.0"
