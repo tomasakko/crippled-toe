@@ -30,9 +30,11 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /health` | Health check (`Healthy`). |
 | `GET /api/info` | Name, version, environment and server time. |
 | `GET /api/portfolio` | Holdings from every connected exchange, valued in euros, plus each exchange's state (phase 3). |
+| `PUT /api/exchanges/{id}/credentials` | Body `{ "apiKey", "apiSecret" }`. Checks the key with the exchange, then stores it encrypted. `204`, or `400` (malformed), `404` (unknown exchange), `422` (refused, with the exchange's reason), `429`, `502`. |
+| `DELETE /api/exchanges/{id}/credentials` | Forgets a key entered in the app (`204`). |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 
-Errors come back as RFC 7807 problem details. CORS allows GET from loopback origins only (the app's web build on
+Errors come back as RFC 7807 problem details. CORS allows GET, PUT and DELETE from loopback origins only (the app's web build on
 this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come with
 phase 5, SignalR with phase 4, Postgres when the first data needs storing.
 
@@ -64,21 +66,33 @@ phase 5, SignalR with phase 4, Postgres when the first data needs storing.
 2. Name it "Crippled Toe" and tick **View access only**. Leave Trade and Withdraw off. The IP whitelist is optional
    for now (the backend runs on your own PC); set it once the backend has a fixed server IP (phase 7).
 3. Confirm with your 2FA code and copy the key and the secret. The secret is shown only once.
-4. Store both with .NET user secrets. They live in your user profile
-   (`%APPDATA%\Microsoft\UserSecrets\crippled-toe-api\secrets.json` on Windows), never in the repo:
+4. Start the backend (`dotnet run --project src/CrippledToe.Api`), open the app and paste both into the
+   **Connect Bitvavo** form on the portfolio screen.
 
-   ```sh
-   cd backend/src/CrippledToe.Api
-   dotnet user-secrets set "Exchanges:Bitvavo:ApiKey" "<your key>"
-   dotnet user-secrets set "Exchanges:Bitvavo:ApiSecret" "<your secret>"
-   ```
+The app sends the key once to `PUT /api/exchanges/bitvavo/credentials` and never keeps it. The backend checks it
+with a signed `/balance` call first; a refused key is not stored and the form shows Bitvavo's reason. An accepted
+key is encrypted with ASP.NET Core Data Protection (DPAPI on Windows, keys in your user profile) and saved to
+`%LOCALAPPDATA%\CrippledToe\exchange-credentials.json` (`Exchanges:DataDirectory` to change the folder). The file
+is useless on another machine or user account. When the portfolio shows a rejected key, the app offers a
+form to enter a new one.
 
-   On a server use environment variables instead: `Exchanges__Bitvavo__ApiKey`, `Exchanges__Bitvavo__ApiSecret`.
-5. `dotnet run --project src/CrippledToe.Api`, then open the app (or `curl http://localhost:5080/api/portfolio`).
+Without the app, a key in configuration still works, and a key entered in the app wins over it:
 
-Without a key the API still runs and reports Bitvavo as `notConfigured`; the app then shows these steps.
+```sh
+cd backend/src/CrippledToe.Api
+dotnet user-secrets set "Exchanges:Bitvavo:ApiKey" "<your key>"
+dotnet user-secrets set "Exchanges:Bitvavo:ApiSecret" "<your secret>"
+```
+
+On a server use environment variables instead: `Exchanges__Bitvavo__ApiKey`, `Exchanges__Bitvavo__ApiSecret`.
+
+Without a key the API still runs and reports Bitvavo as `notConfigured`; the app then shows the connect form.
 A rejected key shows as `error` with Bitvavo's own reason (wrong secret, missing View permission, IP not
 whitelisted). The secret never appears in logs or messages.
+
+The key endpoints have no login: anything that can reach the backend can replace or remove the key (it can never
+read it back). That's fine while the backend listens on localhost only. Before binding it to your LAN (phone
+testing) or a server, add authentication (phase 7).
 
 ## News reader
 

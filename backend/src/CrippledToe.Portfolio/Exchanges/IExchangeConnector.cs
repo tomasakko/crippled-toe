@@ -21,4 +21,7 @@ public interface IExchangeConnector
     /// Throws <see cref="ExchangeException"/> when the source refuses or can't be reached.
     /// </summary>
     Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct);
+
+    /// <summary>Checks that the source accepts <paramref name="credentials"/>; throws <see cref="ExchangeException"/> when not.</summary>
+    Task VerifyCredentialsAsync(ExchangeCredentials credentials, CancellationToken ct);
 }

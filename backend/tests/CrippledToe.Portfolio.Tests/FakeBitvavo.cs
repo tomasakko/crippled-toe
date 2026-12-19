@@ -36,10 +36,13 @@ internal static class FakeBitvavo
 {
     public static readonly DateTimeOffset Now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
 
-    public static ServiceProvider Services(FakeBitvavoHandler handler, bool withKey = true, FakeTimeProvider? clock = null)
+    /// <param name="dataDirectory">Where entered keys are stored; a fresh temp folder when null.</param>
+    public static ServiceProvider Services(
+        FakeBitvavoHandler handler, bool withKey = true, FakeTimeProvider? clock = null, string? dataDirectory = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.Configure<CrippledToe.Portfolio.Exchanges.CredentialStoreOptions>(o => o.DataDirectory = dataDirectory ?? TempDirectory());
         services.AddSingleton<TimeProvider>(clock ?? new FakeTimeProvider(Now));
         services.AddPortfolio(configureBitvavo: o =>
         {
@@ -50,6 +53,9 @@ internal static class FakeBitvavo
         services.AddHttpClient(BitvavoClient.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider();
     }
+
+    public static string TempDirectory() =>
+        Directory.CreateTempSubdirectory("crippled-toe-tests-").FullName;
 
     public static string Candles(params (DateTimeOffset Start, decimal Close)[] candles) =>
         "[" + string.Join(",", candles.Select(c =>

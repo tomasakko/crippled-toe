@@ -54,9 +54,10 @@ Fonts are bundled in `assets/fonts/` (SIL Open Font License), so nothing is down
 ## Backend connection
 
 The portfolio comes from the backend's `GET /api/portfolio` (`ApiPortfolioRepository`); exchange keys stay in
-the backend. Start it first: `dotnet run --project backend/src/CrippledToe.Api` (http://localhost:5080).
+the backend: the connect form sends a key once to `PUT /api/exchanges/bitvavo/credentials` and keeps
+nothing. Start it first: `dotnet run --project backend/src/CrippledToe.Api` (http://localhost:5080).
 Other address: `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (Android emulator) or your PC's LAN IP (phone).
-The screen covers every state: holdings, empty account, cash only, no key yet (with setup steps), key rejected
+The screen covers every state: holdings, empty account, cash only, no key yet (setup steps and a form to paste the key), key rejected (form for a new key)
 and backend not running. P&L for 1D / 1W / 1Y is the value change of what you hold now.
 
 ## Widgetbook
