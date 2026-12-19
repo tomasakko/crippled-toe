@@ -1,107 +1,294 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/format/money.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/coin_colors.dart';
 import '../../../core/theme/tokens/tokens.dart';
-import '../../../core/widgets/cyber_panel.dart';
 import '../domain/holding.dart';
+import '../domain/portfolio_repository.dart';
 import 'portfolio_providers.dart';
+import 'widgets/allocation_panel.dart';
+import 'widgets/coin_row.dart';
+import 'widgets/message_panel.dart';
+import 'widgets/period_toggle.dart';
+import 'widgets/pnl_headline.dart';
+import 'widgets/sync_status.dart';
 
-/// Phase 2 skeleton of the portfolio overview: total plus coin rows from
-/// sample data. Phase 3 builds the approved design (P&L headline, donut,
-/// 1D/1W/1Y) on top of the real Bitvavo data.
+/// The portfolio overview: P&L for 1D/1W/1Y, allocation donut and the coin
+/// list, from every connected exchange via the backend. Also covers the
+/// states before there's anything to show: no key yet, an empty account,
+/// cash only, a rejected key and an unreachable backend.
 class PortfolioScreen extends ConsumerWidget {
   const PortfolioScreen({super.key});
+
+  /// Widest the content gets on desktop.
+  static const maxContentWidth = 1100.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final portfolio = ref.watch(portfolioProvider);
+    Future<void> refresh() => ref.refresh(portfolioProvider.future).then((_) {}, onError: (_) {});
+
+    final Widget body;
+    if (portfolio.hasValue) {
+      body = _PortfolioBody(portfolio: portfolio.requireValue, onRefresh: refresh);
+    } else if (portfolio.hasError) {
+      final error = portfolio.error;
+      body = _Centered(
+        child: MessagePanel(
+          key: const Key('backend-unreachable'),
+          icon: Icons.cloud_off,
+          iconColor: AppColors.of(context).warning,
+          title: "CAN'T LOAD YOUR PORTFOLIO",
+          body: switch (error) {
+            PortfolioUnavailableException(:final message, :final hint) =>
+              hint == null ? message : '$message\n$hint',
+            _ => 'Something went wrong: $error',
+          },
+          primaryLabel: 'Try again',
+          onPrimary: refresh,
+        ),
+      );
+    } else {
+      body = const Center(child: CircularProgressIndicator());
+    }
+
     return Scaffold(
-      appBar: AppBar(title: const Text('PORTFOLIO')),
-      body: switch (portfolio) {
-        AsyncData(:final value) => _PortfolioList(portfolio: value),
-        AsyncError(:final error) => Center(child: Text('Could not load your portfolio.\n$error')),
-        _ => const Center(child: CircularProgressIndicator()),
-      },
+      appBar: AppBar(
+        title: const Text('PORTFOLIO'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: portfolio.isLoading ? null : refresh,
+          ),
+          const SizedBox(width: Tokens.space4),
+        ],
+        bottom: portfolio.isLoading && portfolio.hasValue
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(2),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            : null,
+      ),
+      body: RefreshIndicator(onRefresh: refresh, child: body),
     );
   }
 }
 
-class _PortfolioList extends StatelessWidget {
-  const _PortfolioList({required this.portfolio});
+class _PortfolioBody extends ConsumerWidget {
+  const _PortfolioBody({required this.portfolio, required this.onRefresh});
 
   final Portfolio portfolio;
+  final VoidCallback onRefresh;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(Tokens.space6),
-      children: [
-        Text('TOTAL VALUE', style: text.labelSmall),
-        const SizedBox(height: Tokens.space2),
-        Text(
-          formatEur(portfolio.totalEur),
-          key: const Key('portfolio-total'),
-          style: text.displayMedium?.copyWith(
-            fontFamily: Tokens.fontFamilyBody,
-            fontWeight: Tokens.fontWeightBold,
-            shadows: const [Tokens.textShadowGlowHero],
-          ),
-        ),
-        const SizedBox(height: Tokens.space7),
-        for (final (i, holding) in portfolio.holdings.indexed) ...[
-          _HoldingRow(
-            holding: holding,
-            color: coinColor(holding.symbol, fallbackIndex: i),
-          ),
-          const SizedBox(height: Tokens.space4),
-        ],
-      ],
-    );
-  }
-}
-
-class _HoldingRow extends StatelessWidget {
-  const _HoldingRow({required this.holding, required this.color});
-
-  final Holding holding;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = AppColors.of(context);
     final text = Theme.of(context).textTheme;
-    final up = holding.change24hPercent >= 0;
-    return CyberPanel(
-      tint: color,
-      cut: Tokens.cutMd,
-      padding: const EdgeInsets.symmetric(horizontal: Tokens.space6, vertical: Tokens.space5),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(holding.symbol, style: text.titleMedium),
-                Text(holding.name, style: text.bodySmall),
-              ],
+    final period = ref.watch(changePeriodProvider);
+    final failing = portfolio.failing;
+
+    final status = [for (final e in portfolio.exchanges) SyncStatus(exchange: e)];
+
+    final List<Widget> content;
+    if (portfolio.noneConfigured) {
+      content = [ConnectBitvavoPanel(onCheckAgain: onRefresh)];
+    } else if (portfolio.isEmpty && failing.isNotEmpty) {
+      content = [for (final e in failing) _ExchangeErrorPanel(exchange: e, onRetry: onRefresh)];
+    } else if (portfolio.holdings.isEmpty) {
+      content = [
+        if (portfolio.cashEur > 0) ...[
+          Text('TOTAL VALUE', style: text.labelSmall),
+          const SizedBox(height: Tokens.space2),
+          Text(
+            formatEur(portfolio.totalEur),
+            key: const Key('portfolio-total'),
+            style: text.displayMedium?.copyWith(
+              fontFamily: Tokens.fontFamilyBody,
+              fontWeight: Tokens.fontWeightBold,
+              shadows: const [Tokens.textShadowGlowHero],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(formatEur(holding.valueEur), style: text.titleMedium),
-              Text(
-                formatChange(holding.change24hPercent),
-                style: text.bodySmall?.copyWith(color: up ? colors.gain : colors.loss),
-              ),
+          const SizedBox(height: Tokens.space7),
+        ],
+        EmptyWalletPanel(
+          cashEur: portfolio.cashEur,
+          onFindStart: () => GoRouter.maybeOf(context)?.go(AppRoutes.picks),
+        ),
+      ];
+    } else {
+      content = _holdingsContent(context, ref, period);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => ListView(
+        // Always scrollable, so pull-to-refresh works on short content too.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.symmetric(
+          horizontal: constraints.maxWidth > PortfolioScreen.maxContentWidth + 2 * Tokens.space7
+              ? (constraints.maxWidth - PortfolioScreen.maxContentWidth) / 2
+              : Tokens.space55,
+          vertical: Tokens.space4,
+        ),
+        children: [
+          Wrap(spacing: Tokens.space6, runSpacing: Tokens.space2, children: status),
+          const SizedBox(height: Tokens.space6),
+          for (final w in portfolio.warnings) ...[
+            _WarningLine(text: w, color: colors.warning),
+            const SizedBox(height: Tokens.space4),
+          ],
+          if (!portfolio.isEmpty)
+            for (final e in failing) ...[
+              _ExchangeErrorPanel(exchange: e, onRetry: onRefresh),
+              const SizedBox(height: Tokens.space6),
             ],
-          ),
+          ...content,
+          const SizedBox(height: Tokens.space7),
         ],
       ),
     );
   }
+
+  List<Widget> _holdingsContent(BuildContext context, WidgetRef ref, ChangePeriod period) {
+    final colors = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    final holdings = portfolio.holdings;
+    final coinColors = coinColorsFor(holdings.map((h) => h.symbol));
+
+    final headline = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PnlHeadline(period: period, change: portfolio.change(period)),
+        const SizedBox(height: Tokens.space55),
+        PeriodToggle(selected: period, onChanged: ref.read(changePeriodProvider.notifier).select),
+      ],
+    );
+    final allocation = AllocationPanel(
+      slices: _slices(holdings, coinColors, colors),
+      totalEur: portfolio.totalEur,
+    );
+
+    return [
+      LayoutBuilder(
+        builder: (context, c) => c.maxWidth >= 760
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: headline),
+                  const SizedBox(width: Tokens.space7),
+                  SizedBox(width: 420, child: allocation),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  headline,
+                  const SizedBox(height: Tokens.space6),
+                  allocation,
+                ],
+              ),
+      ),
+      const SizedBox(height: Tokens.space7),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Text(
+              'YOUR COINS',
+              style: text.headlineSmall?.copyWith(fontSize: 17, color: colors.accent),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: Tokens.space5),
+            child: Text(period.columnLabel.toUpperCase(), style: text.labelSmall),
+          ),
+        ],
+      ),
+      const SizedBox(height: Tokens.space4),
+      for (final (i, h) in holdings.indexed) ...[
+        CoinRow(holding: h, color: coinColors[i], period: period),
+        const SizedBox(height: Tokens.space3),
+      ],
+      if (portfolio.cashEur > 0) CashRow(cashEur: portfolio.cashEur),
+    ];
+  }
+
+  /// Up to five coins by value, the rest grouped as "Other", then cash.
+  List<AllocationSlice> _slices(List<Holding> holdings, List<Color> coinColors, AppColors colors) {
+    const maxCoins = 5;
+    final priced = [
+      for (final (i, h) in holdings.indexed)
+        if (h.valueEur != null && h.valueEur! > 0) (h, coinColors[i]),
+    ];
+    final shown = priced.take(priced.length > maxCoins + 1 ? maxCoins : priced.length);
+    final rest = priced.skip(shown.length).fold(0.0, (s, e) => s + portfolio.shareOf(e.$1));
+    return [
+      for (final (h, color) in shown)
+        AllocationSlice(label: h.symbol, share: portfolio.shareOf(h), color: color),
+      if (rest > 0) AllocationSlice(label: 'Other', share: rest, color: Tokens.colorChartOther),
+      if (portfolio.cashEur > 0)
+        AllocationSlice(
+          label: 'EUR',
+          share: portfolio.cashShare,
+          color: colors.accent.withValues(alpha: 0.35),
+        ),
+    ];
+  }
+}
+
+class _ExchangeErrorPanel extends StatelessWidget {
+  const _ExchangeErrorPanel({required this.exchange, required this.onRetry});
+
+  final ExchangeStatus exchange;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => MessagePanel(
+    key: Key('exchange-error-${exchange.id}'),
+    icon: Icons.error_outline,
+    iconColor: AppColors.of(context).warning,
+    title: "${exchange.name.toUpperCase()} DIDN'T SYNC",
+    body: exchange.message ?? 'Something went wrong reading your balance.',
+    primaryLabel: 'Try again',
+    onPrimary: onRetry,
+  );
+}
+
+class _WarningLine extends StatelessWidget {
+  const _WarningLine({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Icon(Icons.warning_amber, size: 16, color: color),
+      const SizedBox(width: Tokens.space3),
+      Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
+    ],
+  );
+}
+
+/// Keeps a lone panel readable on wide screens and scrollable for refresh.
+class _Centered extends StatelessWidget {
+  const _Centered({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(Tokens.space55),
+    children: [
+      Center(
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: child),
+      ),
+    ],
+  );
 }

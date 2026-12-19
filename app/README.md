@@ -6,6 +6,7 @@ Flutter 3.50 (stable). Material comes from the `material_ui` package (decoupled 
 ```sh
 flutter pub get
 flutter run -d windows        # or: -d linux, -d macos, -d chrome, an Android device
+flutter run -d windows --dart-define=DEMO_DATA=true   # sample holdings, no backend needed
 flutter test
 flutter analyze
 dart format lib test
@@ -28,7 +29,8 @@ lib/
     router/app_router.dart      go_router, one branch per tab: Portfolio, Picks, Alerts, Settings
     format/                     euro and % formatting (gain/loss always with ▲▼ and a sign)
   features/
-    portfolio/                  domain (Holding, PortfolioRepository), data (sample data until phase 3), presentation
+    portfolio/                  domain (Holding, Portfolio, PortfolioRepository), data (backend API + sample states), presentation
+    core/config/app_config.dart API_BASE_URL and DEMO_DATA (--dart-define)
     picks/ alerts/ settings/    placeholder screens until their phase
 ```
 
@@ -43,4 +45,24 @@ After changing tokens: build them in `design-system/`, then run `tool/sync_token
 Widgets read colours from `AppColors.of(context)`, sizes and effects from `Tokens`. Fonts are bundled in
 `assets/fonts/` (SIL Open Font License), so nothing is downloaded at runtime.
 
-Widgetbook comes with phase 3, alongside the first real components.
+## Backend connection
+
+The portfolio comes from the backend's `GET /api/portfolio` (`ApiPortfolioRepository`); exchange keys stay in
+the backend. Start it first: `dotnet run --project backend/src/CrippledToe.Api` (http://localhost:5080).
+Other address: `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (Android emulator) or your PC's LAN IP (phone).
+The screen covers every state: holdings, empty account, cash only, no key yet (with setup steps), key rejected
+and backend not running. P&L for 1D / 1W / 1Y is the value change of what you hold now.
+
+## Widgetbook
+
+`widgetbook/` is the component library: a separate Flutter package that depends on the app, so it never ships in
+the app. Every use case renders on the real cyber theme, fonts and background, with a phone and desktop viewport.
+
+```sh
+cd widgetbook
+flutter pub get
+flutter run -d chrome          # or: flutter build web (deployed in phase 7)
+flutter test                   # opens every use case; CI runs this
+```
+
+Add a use case for each new component in `widgetbook/lib/use_cases/` (one file per feature).

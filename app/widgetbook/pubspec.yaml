@@ -1,0 +1,41 @@
+name: crippled_toe_widgetbook
+description: "Crippled Toe component library: every app component and state, on the cyber theme."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crippled_toe:
+    path: ..
+  flutter_riverpod: ^3.5.0
+  material_ui: ^1.1.0
+  widgetbook: ^3.25.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # The app's bundled fonts (app/assets/fonts), under the family names its theme uses.
+  fonts:
+    - family: Silkscreen
+      fonts:
+        - asset: ../assets/fonts/Silkscreen-Regular.ttf
+        - asset: ../assets/fonts/Silkscreen-Bold.ttf
+          weight: 700
+    - family: Chakra Petch
+      fonts:
+        - asset: ../assets/fonts/ChakraPetch-Regular.ttf
+        - asset: ../assets/fonts/ChakraPetch-Medium.ttf
+          weight: 500
+        - asset: ../assets/fonts/ChakraPetch-SemiBold.ttf
+          weight: 600
+        - asset: ../assets/fonts/ChakraPetch-Bold.ttf
+          weight: 700
