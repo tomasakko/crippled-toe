@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
 import '../../domain/holding.dart';
 
 /// "PROFIT & LOSS · TODAY" with the big signed euro amount and percentage.
@@ -15,7 +14,7 @@ class PnlHeadline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final change = this.change;
     final color = change == null

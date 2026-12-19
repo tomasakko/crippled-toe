@@ -1,10 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
-import '../../../../core/widgets/cut_corner_border.dart';
-import '../../../../core/widgets/cyber_panel.dart';
 import '../../domain/holding.dart';
 
 /// One coin in "Your coins": tinted in the coin's colour, amount on the left,
@@ -18,7 +15,7 @@ class CoinRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final value = holding.valueEur;
     final pct = holding.changePercent(period);
@@ -56,7 +53,7 @@ class CashRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     return _RowFrame(
       tint: null,
       badge: '€',
@@ -92,10 +89,10 @@ class _RowFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: CyberPanel(
+      child: SuitePanel(
         tint: tint,
         cut: Tokens.cutMd,
         padding: const EdgeInsets.symmetric(horizontal: Tokens.space5, vertical: Tokens.space4),

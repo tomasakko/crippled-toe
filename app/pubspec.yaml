@@ -13,6 +13,12 @@ dependencies:
   go_router: ^18.2.1
   http: ^1.7.0
   material_ui: ^1.1.0
+  # App suite: shared tokens, theme and components (https://github.com/tomasakko/app-suite).
+  suite_ui:
+    git:
+      url: https://github.com/tomasakko/app-suite.git
+      path: packages/flutter/suite_ui
+      ref: v0.1.0
 
 dev_dependencies:
   flutter_test:

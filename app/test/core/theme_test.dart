@@ -1,18 +1,15 @@
 import 'package:crippled_toe/core/format/money.dart';
-import 'package:crippled_toe/core/theme/app_colors.dart';
-import 'package:crippled_toe/core/theme/app_theme.dart';
 import 'package:crippled_toe/core/theme/coin_colors.dart';
-import 'package:crippled_toe/core/theme/tokens/tokens.dart';
-import 'package:crippled_toe/core/widgets/cut_corner_border.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 void main() {
-  group('AppTheme.cyber', () {
-    final theme = AppTheme.cyber();
+  group('SuiteTheme.cyber (app suite)', () {
+    final theme = SuiteTheme.cyber();
 
-    test('carries the cyber AppColors extension', () {
-      expect(theme.extension<AppColors>(), AppColors.cyber);
+    test('carries the cyber SuiteColors extension', () {
+      expect(theme.extension<SuiteColors>(), SuiteColors.cyber);
       expect(theme.colorScheme.primary, const Color(0xFF00E5FF));
     });
 
@@ -23,10 +20,10 @@ void main() {
     });
   });
 
-  test('AppColors lerp ends at the other theme', () {
-    final other = AppColors.cyber.copyWith(accent: const Color(0xFFFF0000));
-    expect(AppColors.cyber.lerp(other, 1).accent, const Color(0xFFFF0000));
-    expect(AppColors.cyber.lerp(other, 0).accent, AppColors.cyber.accent);
+  test('SuiteColors lerp ends at the other theme', () {
+    final other = SuiteColors.cyber.copyWith(accent: const Color(0xFFFF0000));
+    expect(SuiteColors.cyber.lerp(other, 1).accent, const Color(0xFFFF0000));
+    expect(SuiteColors.cyber.lerp(other, 0).accent, SuiteColors.cyber.accent);
   });
 
   test('coin colours: brand colours first, then chart series', () {
