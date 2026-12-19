@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../../core/format/money.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/coin_colors.dart';
-import '../../../core/theme/tokens/tokens.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 import 'portfolio_providers.dart';
@@ -41,7 +40,7 @@ class PortfolioScreen extends ConsumerWidget {
         child: MessagePanel(
           key: const Key('backend-unreachable'),
           icon: Icons.cloud_off,
-          iconColor: AppColors.of(context).warning,
+          iconColor: SuiteColors.of(context).warning,
           title: "CAN'T LOAD YOUR PORTFOLIO",
           body: switch (error) {
             PortfolioUnavailableException(:final message, :final hint) =>
@@ -87,7 +86,7 @@ class _PortfolioBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final period = ref.watch(changePeriodProvider);
     final failing = portfolio.failing;
@@ -154,7 +153,7 @@ class _PortfolioBody extends ConsumerWidget {
   }
 
   List<Widget> _holdingsContent(BuildContext context, WidgetRef ref, ChangePeriod period) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final holdings = portfolio.holdings;
     final coinColors = coinColorsFor(holdings.map((h) => h.symbol));
@@ -218,7 +217,11 @@ class _PortfolioBody extends ConsumerWidget {
   }
 
   /// Up to five coins by value, the rest grouped as "Other", then cash.
-  List<AllocationSlice> _slices(List<Holding> holdings, List<Color> coinColors, AppColors colors) {
+  List<AllocationSlice> _slices(
+    List<Holding> holdings,
+    List<Color> coinColors,
+    SuiteColors colors,
+  ) {
     const maxCoins = 5;
     final priced = [
       for (final (i, h) in holdings.indexed)
@@ -250,7 +253,7 @@ class _ExchangeErrorPanel extends StatelessWidget {
   Widget build(BuildContext context) => MessagePanel(
     key: Key('exchange-error-${exchange.id}'),
     icon: Icons.error_outline,
-    iconColor: AppColors.of(context).warning,
+    iconColor: SuiteColors.of(context).warning,
     title: "${exchange.name.toUpperCase()} DIDN'T SYNC",
     body: exchange.message ?? 'Something went wrong reading your balance.',
     primaryLabel: 'Try again',

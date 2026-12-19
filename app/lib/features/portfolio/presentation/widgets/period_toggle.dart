@@ -1,8 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/tokens/tokens.dart';
-import '../../../../core/widgets/cut_corner_border.dart';
 import '../../domain/holding.dart';
 
 /// Segmented 1D / 1W / 1Y switch with clipped corners.
@@ -14,7 +12,7 @@ class PeriodToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     return Semantics(
       label: 'Period',
       container: true,
@@ -54,7 +52,7 @@ class _Segment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
+    final colors = SuiteColors.of(context);
     return Semantics(
       button: true,
       selected: selected,

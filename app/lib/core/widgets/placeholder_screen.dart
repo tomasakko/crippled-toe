@@ -1,7 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/tokens/tokens.dart';
-import 'cyber_panel.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 /// Stand-in for a tab whose feature comes in a later phase.
 class PlaceholderScreen extends StatelessWidget {
@@ -21,7 +19,7 @@ class PlaceholderScreen extends StatelessWidget {
         padding: const EdgeInsets.all(Tokens.space6),
         child: Align(
           alignment: Alignment.topCenter,
-          child: CyberPanel(
+          child: SuitePanel(
             child: SizedBox(
               width: double.infinity,
               child: Column(

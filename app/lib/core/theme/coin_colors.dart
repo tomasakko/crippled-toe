@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
-
-import 'tokens/tokens.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 /// A coin's brand colour, the same in its list row and its donut slice.
 /// Coins without one get the chart series in fixed order.
