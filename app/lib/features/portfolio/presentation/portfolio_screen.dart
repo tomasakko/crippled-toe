@@ -93,11 +93,31 @@ class _PortfolioBody extends ConsumerWidget {
 
     final status = [for (final e in portfolio.exchanges) SyncStatus(exchange: e)];
 
+    Future<void> connect(String apiKey, String apiSecret) async {
+      await ref
+          .read(portfolioRepositoryProvider)
+          .connectExchange(ConnectBitvavoPanel.exchangeId, apiKey: apiKey, apiSecret: apiSecret);
+      ref.invalidate(portfolioProvider);
+    }
+
+    List<Widget> errorPanel(ExchangeStatus e) => [
+      _ExchangeErrorPanel(exchange: e, onRetry: onRefresh),
+      if (e.id == ConnectBitvavoPanel.exchangeId) ...[
+        const SizedBox(height: Tokens.space6),
+        ConnectBitvavoPanel(
+          key: const Key('replace-bitvavo-key'),
+          title: 'ENTER A NEW KEY',
+          showSteps: false,
+          onConnect: connect,
+        ),
+      ],
+    ];
+
     final List<Widget> content;
     if (portfolio.noneConfigured) {
-      content = [ConnectBitvavoPanel(onCheckAgain: onRefresh)];
+      content = [ConnectBitvavoPanel(onConnect: connect)];
     } else if (portfolio.isEmpty && failing.isNotEmpty) {
-      content = [for (final e in failing) _ExchangeErrorPanel(exchange: e, onRetry: onRefresh)];
+      content = [for (final e in failing) ...errorPanel(e)];
     } else if (portfolio.holdings.isEmpty) {
       content = [
         if (portfolio.cashEur > 0) ...[
@@ -141,10 +161,7 @@ class _PortfolioBody extends ConsumerWidget {
             const SizedBox(height: Tokens.space4),
           ],
           if (!portfolio.isEmpty)
-            for (final e in failing) ...[
-              _ExchangeErrorPanel(exchange: e, onRetry: onRefresh),
-              const SizedBox(height: Tokens.space6),
-            ],
+            for (final e in failing) ...[...errorPanel(e), const SizedBox(height: Tokens.space6)],
           ...content,
           const SizedBox(height: Tokens.space7),
         ],

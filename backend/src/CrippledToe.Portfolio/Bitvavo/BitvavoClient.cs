@@ -19,21 +19,22 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
     };
 
     // Account (View permission).
-    public Task<List<BalanceDto>> GetBalanceAsync(CancellationToken ct) => SendAsync<List<BalanceDto>>("balance", signed: true, ct);
+    public Task<List<BalanceDto>> GetBalanceAsync(ExchangeCredentials credentials, CancellationToken ct) =>
+        SendAsync<List<BalanceDto>>("balance", credentials, ct);
 
-    public Task<List<StakingBalanceDto>> GetStakingBalanceAsync(CancellationToken ct) =>
-        SendAsync<List<StakingBalanceDto>>("stakingBalance", signed: true, ct);
+    public Task<List<StakingBalanceDto>> GetStakingBalanceAsync(ExchangeCredentials credentials, CancellationToken ct) =>
+        SendAsync<List<StakingBalanceDto>>("stakingBalance", credentials, ct);
 
     // Public market data.
-    public Task<List<Ticker24hDto>> GetTickers24hAsync(CancellationToken ct) => SendAsync<List<Ticker24hDto>>("ticker/24h", signed: false, ct);
+    public Task<List<Ticker24hDto>> GetTickers24hAsync(CancellationToken ct) => SendAsync<List<Ticker24hDto>>("ticker/24h", null, ct);
 
-    public Task<List<AssetDto>> GetAssetsAsync(CancellationToken ct) => SendAsync<List<AssetDto>>("assets", signed: false, ct);
+    public Task<List<AssetDto>> GetAssetsAsync(CancellationToken ct) => SendAsync<List<AssetDto>>("assets", null, ct);
 
     /// <summary>Daily candles, newest first: [timestamp, open, high, low, close, volume].</summary>
     public async Task<IReadOnlyList<Candle>> GetDailyCandlesAsync(string market, int limit, CancellationToken ct)
     {
         var rows = await SendAsync<List<List<JsonElement>>>(
-            $"{Uri.EscapeDataString(market)}/candles?interval=1d&limit={limit.ToString(CultureInfo.InvariantCulture)}", signed: false, ct)
+            $"{Uri.EscapeDataString(market)}/candles?interval=1d&limit={limit.ToString(CultureInfo.InvariantCulture)}", null, ct)
             .ConfigureAwait(false);
         var candles = new List<Candle>(rows.Count);
         foreach (var row in rows)
@@ -46,19 +47,20 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         return candles;
     }
 
-    private async Task<T> SendAsync<T>(string pathAndQuery, bool signed, CancellationToken ct)
+    /// <summary>Signed with <paramref name="credentials"/> when given; public otherwise.</summary>
+    private async Task<T> SendAsync<T>(string pathAndQuery, ExchangeCredentials? credentials, CancellationToken ct)
     {
         var o = options.Value;
         var client = httpClientFactory.CreateClient(ClientName);
         var uri = new Uri(o.BaseUrl, pathAndQuery);
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        if (signed)
+        if (credentials is not null)
         {
             var timestamp = clock.GetUtcNow().ToUnixTimeMilliseconds();
-            request.Headers.Add("Bitvavo-Access-Key", o.ApiKey);
+            request.Headers.Add("Bitvavo-Access-Key", credentials.ApiKey);
             request.Headers.Add("Bitvavo-Access-Timestamp", timestamp.ToString(CultureInfo.InvariantCulture));
             request.Headers.Add("Bitvavo-Access-Window", o.AccessWindowMs.ToString(CultureInfo.InvariantCulture));
-            request.Headers.Add("Bitvavo-Access-Signature", BitvavoSigner.Sign(o.ApiSecret, timestamp, "GET", uri.PathAndQuery));
+            request.Headers.Add("Bitvavo-Access-Signature", BitvavoSigner.Sign(credentials.ApiSecret, timestamp, "GET", uri.PathAndQuery));
         }
 
         HttpResponseMessage response;

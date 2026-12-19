@@ -49,10 +49,7 @@ public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFix
     [Fact]
     public async Task Portfolio_without_a_key_says_bitvavo_is_not_connected()
     {
-        using var app = factory.WithWebHostBuilder(b => b
-            .UseSetting("Exchanges:Bitvavo:ApiKey", "")
-            .UseSetting("Exchanges:Bitvavo:ApiSecret", ""));
-        using var client = app.CreateClient();
+        using var client = NoKeyApp().CreateClient();
 
         var json = await client.GetStringAsync(new Uri("/api/portfolio", UriKind.Relative));
 
@@ -64,4 +61,45 @@ public sealed class ApiTests(WebApplicationFactory<Program> factory) : IClassFix
         Assert.Equal("bitvavo", bitvavo.GetProperty("id").GetString());
         Assert.Equal("notConfigured", bitvavo.GetProperty("state").GetString());
     }
+
+    [Theory]
+    [InlineData("""{"apiKey":"","apiSecret":"x"}""")]
+    [InlineData("""{"apiKey":"has spaces","apiSecret":"x"}""")]
+    public async Task Connect_refuses_malformed_keys_without_calling_bitvavo(string body)
+    {
+        using var client = NoKeyApp().CreateClient();
+
+        var response = await client.PutAsync(
+            new Uri("/api/exchanges/bitvavo/credentials", UriKind.Relative),
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Unknown_exchange_is_not_found()
+    {
+        using var client = NoKeyApp().CreateClient();
+
+        var response = await client.DeleteAsync(new Uri("/api/exchanges/nope/credentials", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Disconnect_without_a_stored_key_is_fine()
+    {
+        using var client = NoKeyApp().CreateClient();
+
+        var response = await client.DeleteAsync(new Uri("/api/exchanges/bitvavo/credentials", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    /// <summary>No configured key, and an empty folder for entered keys.</summary>
+    private WebApplicationFactory<Program> NoKeyApp() => factory.WithWebHostBuilder(b => b
+        .UseSetting("Exchanges:Bitvavo:ApiKey", "")
+        .UseSetting("Exchanges:Bitvavo:ApiSecret", "")
+        .UseSetting("Exchanges:DataDirectory", Directory.CreateTempSubdirectory("crippled-toe-api-tests-").FullName));
 }
