@@ -54,6 +54,22 @@ final coreFolder = wb.WidgetbookFolder(
       ],
     ),
     wb.WidgetbookComponent(
+      name: 'SuiteIconButton',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Default',
+          builder: (context) => _top(
+            SuiteIconButton(
+              icon: Icons.article_outlined,
+              label: 'News and AI take for Bitcoin',
+              count: context.knobs.int.slider(label: 'Count', initialValue: 2, min: 0, max: 12),
+              onPressed: context.knobs.boolean(label: 'Disabled') ? null : () {},
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
       name: 'SuiteMessagePanel',
       useCases: [
         wb.WidgetbookUseCase(

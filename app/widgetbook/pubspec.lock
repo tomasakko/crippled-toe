@@ -389,20 +389,20 @@ packages:
     dependency: transitive
     description:
       path: "packages/flutter/suite_tokens"
-      ref: d15aaa8f5cc7f7bb77c796982cc3154be3f78071
-      resolved-ref: d15aaa8f5cc7f7bb77c796982cc3154be3f78071
+      ref: "2471ad5bde6a79a2e9030aba8698dcdd16d58898"
+      resolved-ref: "2471ad5bde6a79a2e9030aba8698dcdd16d58898"
       url: "https://github.com/tomasakko/app-suite.git"
     source: git
-    version: "0.2.0"
+    version: "0.3.1"
   suite_ui:
     dependency: "direct main"
     description:
       path: "packages/flutter/suite_ui"
-      ref: "v0.2.0"
-      resolved-ref: d15aaa8f5cc7f7bb77c796982cc3154be3f78071
+      ref: "v0.3.1"
+      resolved-ref: "2471ad5bde6a79a2e9030aba8698dcdd16d58898"
       url: "https://github.com/tomasakko/app-suite.git"
     source: git
-    version: "0.2.0"
+    version: "0.3.1"
   term_glyph:
     dependency: transitive
     description:

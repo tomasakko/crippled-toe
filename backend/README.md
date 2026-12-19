@@ -32,12 +32,12 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /api/portfolio` | Holdings from every connected exchange, valued in euros, plus each exchange's state (phase 3). |
 | `PUT /api/exchanges/{id}/credentials` | Body `{ "apiKey", "apiSecret" }`. Checks the key with the exchange, then stores it encrypted. `204`, or `400` (malformed), `404` (unknown exchange), `422` (refused, with the exchange's reason), `429`, `502`. |
 | `DELETE /api/exchanges/{id}/credentials` | Forgets a key entered in the app (`204`). |
+| `GET /api/news/{symbol}` | Recent articles about one coin (newest first) and the AI take on them: `take.state` is `ready`, `notConfigured` (no Anthropic key), `noNews` or `error` (phase 5). `400` for anything that isn't a ticker; 30 reads a minute per client. |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. |
 
 Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins only (the
-app's web build on this machine). The news reader is registered (`AddNewsReader`, "News" config section); its endpoints come
-with phase 5, Postgres when the first data needs storing.
+app's web build on this machine). Postgres comes when the first data needs storing.
 
 ## Live prices (phase 4)
 
@@ -124,6 +124,23 @@ whitelisted). The secret never appears in logs or messages.
 The key endpoints have no login: anything that can reach the backend can replace or remove the key (it can never
 read it back). That's fine while the backend listens on localhost only. Before binding it to your LAN (phone
 testing) or a server, add authentication (phase 7).
+
+## News and AI take per coin (phase 5)
+
+`GET /api/news/{symbol}` (`ICoinNews`, registered with `AddCoinNews`) reads the coin's news with the news reader below,
+then asks **Claude Haiku 5.5** (`claude-haiku-5-5`, low effort, official `Anthropic` C# SDK) for a take: a 2 to 3
+sentence summary, the sentiment (positive / mixed / negative) and where sources disagree, with article numbers. The
+reply is structured JSON, checked on arrival (unknown sentiment becomes mixed, unknown article numbers are dropped,
+text is capped). The prompt treats articles as untrusted data, and counts regulation and tax news for the
+Netherlands or the EU as relevant (`Takes:Country`).
+
+- **Key:** `dotnet user-secrets set "Anthropic:ApiKey" "<key>"` in `src/CrippledToe.Api` (or `ANTHROPIC_API_KEY`).
+  Without one the articles still come back, with `take.state = notConfigured`. The key never reaches the app.
+- **Cost:** news is cached per coin for 15 minutes (`Takes:NewsCacheDuration`), and the take is only asked again
+  when the coin's article list changed, so repeat views are free. A failed take is retried after a minute.
+- **Demo:** `dotnet run --Takes:Source=Demo` writes a fake take from the headlines (it says so), to try the app without a key.
+- **First read is slow:** it fetches every feed (about 15 s), then waits for the LLM. A scheduled refresh with
+  Postgres storage comes later.
 
 ## News reader
 

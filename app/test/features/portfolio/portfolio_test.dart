@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crippled_toe/core/api/backend_client.dart';
 import 'package:crippled_toe/features/portfolio/data/api_portfolio_repository.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
@@ -111,8 +112,7 @@ void main() {
     };
 
     ApiPortfolioRepository repo(MockClientHandler handler) => ApiPortfolioRepository(
-      baseUrl: Uri.parse('http://localhost:5080'),
-      client: MockClient(handler),
+      BackendClient(baseUrl: Uri.parse('http://localhost:5080'), client: MockClient(handler)),
     );
 
     test('reads the backend snapshot', () async {
@@ -146,12 +146,12 @@ void main() {
       expect(withState('error').exchanges.single.message, 'x');
     });
 
-    test('backend down becomes PortfolioUnavailableException with a hint', () async {
+    test('backend down becomes BackendUnavailableException with a hint', () async {
       final r = repo((_) async => throw http.ClientException('Connection refused'));
       await expectLater(
         r.fetchPortfolio(),
         throwsA(
-          isA<PortfolioUnavailableException>()
+          isA<BackendUnavailableException>()
               .having((e) => e.message, 'message', contains("Can't reach the backend"))
               .having((e) => e.hint, 'hint', contains('dotnet run')),
         ),
@@ -186,22 +186,22 @@ void main() {
       );
     });
 
-    test('connectExchange with the backend down becomes PortfolioUnavailableException', () async {
+    test('connectExchange with the backend down becomes BackendUnavailableException', () async {
       final r = repo((_) async => throw http.ClientException('Connection refused'));
       await expectLater(
         r.connectExchange('bitvavo', apiKey: 'k', apiSecret: 's'),
-        throwsA(isA<PortfolioUnavailableException>()),
+        throwsA(isA<BackendUnavailableException>()),
       );
     });
 
-    test('server error and unreadable answers become PortfolioUnavailableException', () async {
+    test('server error and unreadable answers become BackendUnavailableException', () async {
       await expectLater(
         repo((_) async => http.Response('boom', 500)).fetchPortfolio(),
-        throwsA(isA<PortfolioUnavailableException>()),
+        throwsA(isA<BackendUnavailableException>()),
       );
       await expectLater(
         repo((_) async => http.Response('not json', 200)).fetchPortfolio(),
-        throwsA(isA<PortfolioUnavailableException>()),
+        throwsA(isA<BackendUnavailableException>()),
       );
     });
   });

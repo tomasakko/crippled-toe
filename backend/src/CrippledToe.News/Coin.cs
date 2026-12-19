@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace CrippledToe.News;
 
 /// <summary>A coin the reader collects news for.</summary>
@@ -20,7 +22,7 @@ public sealed record Coin(
 }
 
 /// <summary>Coins with known names and aliases, so callers can pass just a ticker.</summary>
-public static class KnownCoins
+public static partial class KnownCoins
 {
     public static readonly IReadOnlyList<Coin> All =
     [
@@ -39,4 +41,10 @@ public static class KnownCoins
         var upper = symbol.Trim().ToUpperInvariant();
         return All.FirstOrDefault(c => c.Symbol == upper) ?? new Coin(upper, upper);
     }
+
+    /// <summary>True for a plausible ticker such as "BTC" or "eth": 1 to 15 letters or digits.</summary>
+    public static bool IsTicker(string? symbol) => symbol is not null && Ticker().IsMatch(symbol.Trim().ToUpperInvariant());
+
+    [GeneratedRegex("^[A-Z0-9]{1,15}$")]
+    private static partial Regex Ticker();
 }

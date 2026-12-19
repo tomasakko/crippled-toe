@@ -1,3 +1,4 @@
+import 'package:crippled_toe/core/api/backend_client.dart';
 import 'package:crippled_toe/core/theme/coin_colors.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/data/simulated_live_price_source.dart';
@@ -37,7 +38,7 @@ enum _ScreenState {
     keyRejected => SamplePortfolioRepository(SamplePortfolios.keyRejected),
     backendDown => SamplePortfolioRepository(
       null,
-      const PortfolioUnavailableException(
+      const BackendUnavailableException(
         "Can't reach the backend at http://localhost:5080.",
         hint:
             'Start it with `dotnet run --project backend/src/CrippledToe.Api`, '

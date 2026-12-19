@@ -31,8 +31,8 @@ builder.Services.AddSignalR().AddJsonProtocol(o =>
     o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHostedService<PriceBroadcaster>();
 
-// Phase 5 adds the news endpoints; the reader is registered now so its settings load and validate.
-builder.Services.AddNewsReader(builder.Configuration);
+// News per coin from free RSS feeds, with a Claude Haiku take (Takes:Source=Demo fakes it without a key).
+builder.Services.AddCoinNews(builder.Configuration);
 
 var app = builder.Build();
 
@@ -50,6 +50,7 @@ app.MapHealthChecks("/health");
 app.MapInfoEndpoints();
 app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
+app.MapNewsEndpoints();
 app.MapHub<PriceHub>(PriceHub.Path);
 
 await app.RunAsync();

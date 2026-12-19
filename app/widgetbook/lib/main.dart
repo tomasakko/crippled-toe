@@ -3,6 +3,7 @@ import 'package:widgetbook/widgetbook.dart' as wb;
 import 'package:suite_ui/suite_ui.dart';
 
 import 'use_cases/core_use_cases.dart';
+import 'use_cases/news_use_cases.dart';
 import 'use_cases/portfolio_use_cases.dart';
 
 void main() => runApp(const CrippledToeWidgetbook());
@@ -49,7 +50,7 @@ class CrippledToeWidgetbook extends StatelessWidget {
           builder: (context, child) => SuiteBackground(child: child),
         ),
       ],
-      directories: [coreFolder, portfolioFolder],
+      directories: [coreFolder, portfolioFolder, newsFolder],
     );
   }
 }
