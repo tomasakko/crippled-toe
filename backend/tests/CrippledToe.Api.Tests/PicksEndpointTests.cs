@@ -55,7 +55,21 @@ public sealed class PicksEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.All(list, p => Assert.False(p.GetProperty("isHeld").GetBoolean())); // the test wallet is empty
 
         using var history = JsonDocument.Parse(await client.GetStringAsync(new Uri("/api/picks/history", UriKind.Relative)));
-        Assert.Equal(list.Count, history.RootElement.GetProperty("recent").GetArrayLength());
+        var buys = list.Count(p => p.GetProperty("action").GetString() == "buy");
+        Assert.Equal(buys, history.RootElement.GetProperty("recent").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Without_an_ai_take_picks_say_how_to_get_new_coin_ideas()
+    {
+        await using var app = TestApps.Simulated(factory).WithWebHostBuilder(b => b
+            .ConfigureTestServices(s => s.AddSingleton<INewsReader, TestApps.OneArticleReader>()));
+        using var client = app.CreateClient();
+
+        using var picks = JsonDocument.Parse(await client.GetStringAsync(new Uri("/api/picks", UriKind.Relative)));
+
+        var warnings = picks.RootElement.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()).ToList();
+        Assert.Contains(warnings, w => w!.Contains("Anthropic key", StringComparison.Ordinal));
     }
 
     [Fact]

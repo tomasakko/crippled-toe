@@ -90,7 +90,7 @@ public class PickEngineTests
 
         Assert.Equal(80m, picks.Single(p => p.Symbol == "BTC").SuggestedEur);
         Assert.Equal(20m, picks.Where(p => p.Symbol != "BTC").Sum(p => p.SuggestedEur));
-        Assert.Equal(2, picks.Count);
+        Assert.Single(picks, p => p.SuggestedEur == 0); // the other small coin stays as an idea for later
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class PickEngineTests
         var picks = PickEngine.Suggest(rules, 0, coins);
 
         Assert.True(picks.Sum(p => p.SuggestedEur) <= rules.BudgetEur);
-        Assert.All(picks, p => Assert.True(p.SuggestedEur >= rules.MinBuyEur));
+        Assert.All(picks.Where(p => p.Action == PickAction.Buy), p => Assert.True(p.SuggestedEur >= rules.MinBuyEur));
     }
 
     [Fact]
@@ -113,9 +113,10 @@ public class PickEngineTests
         Assert.Equal(10m, Assert.Single(picks).SuggestedEur);
         Assert.Contains("only 1 article", picks[0].Counterpoint, StringComparison.Ordinal);
 
-        // With €5 left for small coins, there's no room for a €10 buy.
+        // With €5 left for small coins, there's no room for a €10 buy: the idea stays, at €0.
         var tight = NoBrakes with { BigCoinSharePercent = 95 };
-        Assert.Empty(PickEngine.Suggest(tight, 0, [Coin("SOL", Sentiment.Positive, articles: 1)]));
+        var idea = Assert.Single(PickEngine.Suggest(tight, 0, [Coin("SOL", Sentiment.Positive, articles: 1)]));
+        Assert.Equal((PickAction.Hold, 0m), (idea.Action, idea.SuggestedEur));
     }
 
     [Fact]
@@ -148,13 +149,14 @@ public class PickEngineTests
     [Fact]
     public void Buys_this_month_use_up_their_part_of_the_budget()
     {
-        // €20 of €100 is for small coins, and €25 already went into KAS: no room for SOL.
+        // €20 of €100 is for small coins, and €25 already went into KAS: no room for more KAS or SOL now.
         var spent = new Dictionary<string, decimal> { ["KAS"] = 25m };
         var picks = PickEngine.Suggest(NoBrakes, 25, [Coin("KAS", Sentiment.Positive, held: 25), Coin("SOL", Sentiment.Positive)], spent);
 
-        var kas = Assert.Single(picks);
-        Assert.Equal(("KAS", PickAction.Hold), (kas.Symbol, kas.Action));
-        Assert.Contains("You already spent €25 of the €20 for small coins this month.", kas.RuleNote, StringComparison.Ordinal);
+        Assert.All(picks, p => Assert.Equal((PickAction.Hold, 0m), (p.Action, p.SuggestedEur)));
+        Assert.All(picks, p => Assert.Contains("You already spent €25 of the €20 for small coins this month.", p.RuleNote, StringComparison.Ordinal));
+        var sol = picks.Single(p => p.Symbol == "SOL");
+        Assert.False(sol.IsHeld); // a new coin with good news stays visible as an idea for later
     }
 
     [Fact]
