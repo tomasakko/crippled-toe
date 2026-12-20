@@ -44,3 +44,12 @@ String formatShare(double share) {
   if (share > 0 && share < 0.005) return '<1%';
   return '${(share * 100).round()}%';
 }
+
+/// A coin price: [formatEur] from €1 up, more decimals below so small coins
+/// stay readable: `€83,250.00`, `€0.4190`.
+String formatPriceEur(double value) {
+  if (value.abs() >= 1) return formatEur(value);
+  return '€${value.toStringAsFixed(_smallPriceDecimals)}';
+}
+
+const _smallPriceDecimals = 4;

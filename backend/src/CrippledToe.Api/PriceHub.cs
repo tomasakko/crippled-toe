@@ -1,3 +1,4 @@
+using CrippledToe.Alerts;
 using CrippledToe.Portfolio.Live;
 using Microsoft.AspNetCore.SignalR;
 
@@ -7,6 +8,9 @@ namespace CrippledToe.Api;
 public interface IPriceClient
 {
     Task PriceChanged(PriceTick tick);
+
+    /// <summary>A price alert fired; sent to every connection.</summary>
+    Task AlertTriggered(PriceAlert alert);
 }
 
 /// <summary>

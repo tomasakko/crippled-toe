@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase (push for price alerts) starts from google-services.json, which stays out of git.
+// Without it the app builds and runs; alerts then only show inside the app.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "nl.crippledtoe.crippled_toe"
     compileSdk = flutter.compileSdkVersion
