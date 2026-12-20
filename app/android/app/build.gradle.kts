@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -8,6 +10,12 @@ plugins {
 // Without it the app builds and runs; alerts then only show inside the app.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+}
+
+// Release key from android/key.properties (made by the release workflow from secrets, never committed).
+// Without it release builds use the debug key, so `flutter run --release` still works.
+val keyProperties = Properties().apply {
+    rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -34,11 +42,6 @@ android {
         versionName = flutter.versionName
     }
 
-    // Release key from android/key.properties (made by the release workflow from secrets, never committed).
-    // Without it release builds use the debug key, so `flutter run --release` still works.
-    val keyProperties = java.util.Properties().apply {
-        rootProject.file("key.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-    }
     signingConfigs {
         if (!keyProperties.isEmpty) {
             create("release") {
