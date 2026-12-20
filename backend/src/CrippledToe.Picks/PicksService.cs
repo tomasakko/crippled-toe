@@ -101,8 +101,13 @@ internal sealed partial class PicksService(
                 newsBySymbol.GetValueOrDefault(symbol)))
             .ToList();
 
+        if (newsBySymbol.Count > 0 && newsBySymbol.Values.All(n => n.Take.State == TakeState.NotConfigured))
+        {
+            warnings.Add("No AI take yet: add an Anthropic key on the backend, so picks can read the news and suggest new coins.");
+        }
         var picks = PickEngine.Suggest(current, holdings.Values.Sum(), signals, spent);
-        log.Record(picks, quotes.ToDictionary(q => q.Key, q => q.Value.PriceEur, StringComparer.Ordinal));
+        // An idea held back only by this period's limits is not a call on the market, so it isn't judged.
+        log.Record(picks.Where(p => p.IsHeld || p.Action == PickAction.Buy), quotes.ToDictionary(q => q.Key, q => q.Value.PriceEur, StringComparer.Ordinal));
         var spentTotal = spent.Values.Sum();
         var suggested = picks.Sum(p => p.SuggestedEur);
         if (suggested > wallet.CashEur)

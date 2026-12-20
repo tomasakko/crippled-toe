@@ -224,7 +224,9 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
 
 - **Positive news:** up to *max per suggestion* % of your budget, scaled by confidence (high 100%, medium 60%,
   low 30%). Confidence comes from the number of articles and drops a level when sources disagree.
-- **Negative news:** hold, never add. **Mixed or no take:** hold. Coins you don't hold only show when they get a buy.
+- **Negative news:** hold, never add. **Mixed or no take:** hold. Coins you don't hold show when their news says buy;
+  when this period's limits leave no money for one, it shows at €0 ("Not this time") with the rule that held it
+  back, and isn't logged. Without an Anthropic key there are no takes, so picks warn that new-coin ideas need one.
 - **Steady buying:** Bitcoin and Ethereum get the smallest buy every week or month, whatever the news.
 - **What you already bought counts:** euros spent on buys since the period started (1st of the month or Monday,
   the backend's local time; Bitvavo `/account/history?type=buy`, euros sent plus euro fees) come off the budget,

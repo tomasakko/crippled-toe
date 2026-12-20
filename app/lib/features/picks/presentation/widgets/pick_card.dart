@@ -27,6 +27,7 @@ class PickCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final color = coinColor(pick.symbol);
     final (arrow, tone) = switch (pick) {
+      Pick(action: PickAction.hold, isHeld: false) => ('●', colors.warning),
       Pick(action: PickAction.hold) => ('▼', colors.loss),
       Pick(isHeld: true) => ('▲', colors.gain),
       _ => ('●', colors.accent),

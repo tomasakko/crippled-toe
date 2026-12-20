@@ -132,6 +132,26 @@ void main() {
     expect(parseMoneyRules(moneyRulesToJson(rules)), rules);
   });
 
+  test('a new coin held back by this month\'s limits reads "Not this time"', () {
+    final sol = SamplePicksRepository.samplePicks.firstWhere((p) => p.symbol == 'SOL');
+    Pick idea({required bool isHeld}) => Pick(
+      symbol: sol.symbol,
+      name: sol.name,
+      isHeld: isHeld,
+      action: PickAction.hold,
+      isSteadyBuy: false,
+      suggestedEur: 0,
+      sentiment: sol.sentiment,
+      confidence: sol.confidence,
+      reason: sol.reason,
+      ruleNote: sol.ruleNote,
+      counterpoint: sol.counterpoint,
+      sources: sol.sources,
+    );
+    expect(idea(isHeld: false).actionLabel, 'Not this time');
+    expect(idea(isHeld: true).actionLabel, 'Hold, don’t add');
+  });
+
   test('formatWholeEur rounds and groups thousands', () {
     expect(formatWholeEur(1250.4), '€1,250');
     expect(formatWholeEur(0), '€0');
