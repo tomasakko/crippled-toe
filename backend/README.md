@@ -274,6 +274,7 @@ Settings (`appsettings.json`, every key optional; lists replace the defaults):
     "GoogleNews": { "Enabled": true, "Days": 2, "Language": "en-US", "Country": "US" },
     "Feeds": [ { "Name": "Decrypt", "Url": "https://decrypt.co/feed" } ],
     "YouTube": { "Enabled": true, "Channels": [ { "Name": "Coin Bureau", "ChannelId": "UCqK_GSMbpiV8spgD3ZGloSw" } ] },
+    "HackerNews": { "Enabled": true, "MinPoints": 5, "MaxResults": 20 },
     "BlockedTitlePatterns": [ "^Convert \\d", "\\blive exchange rate\\b" ]
   }
 }
@@ -285,6 +286,16 @@ communities instead (lemmy.world `c/cryptocurrency` and `c/bitcoin`): Lemmy is a
 RSS per community. They are quiet (a few posts a week), so most reads get nothing from them; add busier communities to
 `News:Feeds` when you find them. Checked 20 Dec 2026: Bluesky's public search answers 403 to servers, hnrss was down,
 and Mastodon hashtag feeds were mostly spam, so none of those are used.
+
+Busier community talk comes from the official coin forums (Discourse, free `latest.rss`): Delving Bitcoin (BTC),
+Ethereum Research (ETH), the Solana forum (SOL) and the Cardano forum (ADA). Their topics rarely name the coin, so a
+feed with `"Coin": "ADA"` counts every item for that coin, and `"MaxItems": 5` keeps only its newest topics so a busy
+forum can't push the news out of the 20 per coin. **Hacker News** comes in through its free, official Algolia search
+API, one search per coin; only stories with at least `MinPoints` votes whose headline names the coin count, and the
+link goes to the HN discussion. Not used (checked 20 Dec 2026): Stocktwits (very busy, but its terms forbid automated
+reading without written permission), Bitcointalk (RSS switched off), X (paid API) and Telegram (needs scraping or a
+bot in each channel). Reddit's paid Data API has no self-serve plan: you apply through its request form and get a
+custom quote (reported around $0.24 per 1,000 calls, which would be under €1 a month for us).
 
 More sources (such as the NewsData.io free plan) plug in by implementing `INewsSource`
 and registering it; the reader merges every registered source.
