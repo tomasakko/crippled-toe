@@ -1,3 +1,4 @@
+using CrippledToe.Picks;
 using CrippledToe.Alerts;
 using CrippledToe.Api;
 using System.Text.Json;
@@ -33,6 +34,7 @@ builder.Services.AddSingleton<IAlertNotifier, HubAlertNotifier>();
 
 // News per coin from free RSS feeds, with a Claude Haiku take (Takes:Source=Demo fakes it without a key).
 builder.Services.AddCoinNews(builder.Configuration);
+builder.Services.AddPicks(builder.Configuration);
 
 var app = builder.Build();
 
@@ -55,6 +57,7 @@ app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
 app.MapNewsEndpoints();
 app.MapAlertEndpoints();
+app.MapPicksEndpoints();
 app.MapHub<PriceHub>(PriceHub.Path);
 
 await app.RunAsync();

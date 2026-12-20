@@ -32,6 +32,14 @@ public class FeedParserTests
     }
 
     [Fact]
+    public void YouTube_feed_uses_media_description_as_summary()
+    {
+        var item = Assert.Single(FeedParser.Parse(Fixture.Read("youtube.xml")));
+        Assert.Equal("https://www.youtube.com/watch?v=abc123", item.Url.AbsoluteUri);
+        Assert.StartsWith("We look at ETF outflows", item.Summary, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Atom_uses_alternate_link_and_published_date()
     {
         var item = Assert.Single(FeedParser.Parse(Fixture.Read("atom.xml")));

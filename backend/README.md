@@ -14,6 +14,8 @@ the news reader with an LLM take per coin, live prices over SignalR and price al
 | `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo (no network). |
 | `src/CrippledToe.Alerts` | Price alerts, the monitor that fires them on live prices, FCM push (class library). |
 | `tests/CrippledToe.Alerts.Tests` | xUnit tests with fake prices and notifiers. |
+| `src/CrippledToe.Picks` | Money rules, the picks engine (euro amounts inside the rules) and the pick log (class library). |
+| `tests/CrippledToe.Picks.Tests` | xUnit tests for every rule in the engine and the log. |
 | `src/CrippledToe.Core` | `JsonFile<T>`: small JSON files in the data folder (alerts, push devices). |
 
 ```sh
@@ -44,6 +46,10 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `DELETE /api/alerts/{id}` | `204`, or `404`. |
 | `GET /api/push` | `{ "configured" }`: whether FCM is set up. |
 | `PUT` / `DELETE /api/push/devices` | Body `{ "token", "platform" }`: (un)register a phone's FCM token. |
+| `GET /api/rules` | `{ rules, isSet, starter, riskTaker }`: your money rules (Starter until you save some) and both presets (phase 8). |
+| `PUT /api/rules` | Body: the rules (`profile`, `budgetPeriod` month/week/none, `budgetEur`, `bigCoinSharePercent`, `maxPerCoinPercent`, `minBuyEur`, `steadyBuying`, `steadyBuyingFrequency`, `coolDown`, `coolDownJumpPercent`, `maxPerPickPercent`). `400` with a reason when out of range. |
+| `GET /api/picks` | `{ madeAt, rules, rulesSet, suggestedTotalEur, picks, warnings }`. Each pick: `action` buy/hold, `suggestedEur`, `isHeld` (false = "Start with"), `isSteadyBuy`, `confidence`, `reason`, `ruleNote`, `counterpoint`, `sources`. Cached 15 minutes; the first call reads every coin's news (up to a minute or two). |
+| `GET /api/picks/history` | `{ judged, right, recent }`: every logged pick (first one per coin per day) with the price change since; judged after 7 days. |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
@@ -211,12 +217,35 @@ Push stays off until both sides are set up; alerts still show in the open app wi
 
 The backend sends through the FCM HTTP v1 API with that service account (scope `firebase.messaging` only).
 
+## Picks and money rules (phase 8)
+
+`GET /api/picks` looks at the coins you hold plus the well-known ones (`KnownCoins`), reads their news take
+(phase 5) and turns it into a euro amount that always stays inside your rules (`PickEngine`):
+
+- **Positive news:** up to *max per suggestion* % of your budget, scaled by confidence (high 100%, medium 60%,
+  low 30%). Confidence comes from the number of articles and drops a level when sources disagree.
+- **Negative news:** hold, never add. **Mixed or no take:** hold. Coins you don't hold only show when they get a buy.
+- **Steady buying:** Bitcoin and Ethereum get the smallest buy every week or month, whatever the news.
+- **Limits, in order:** cool-down after a day's jump, max in one coin (of the money in coins plus this period's
+  budget), the big/small coin split of the budget, then the smallest buy (a small signal rounds up to it when
+  every limit leaves room, otherwise it is dropped). The total never passes the budget.
+- Each pick shows why (the take), which rule set the amount, a counterpoint (a disagreement, a recent rise or a
+  thin signal) and up to 3 sources.
+- Every pick is logged in `picks-log.json` (first per coin per day); `/api/picks/history` judges each after 7 days:
+  a buy was right when the price rose, a hold when it didn't.
+
+Rules live in `rules.json` in the data folder. Not financial advice: under MiCA a public release needs a mode
+without amounts (see CLAUDE.md).
+
 ## News reader
 
 Free, no API keys (the plan decided 17 Dec 2026). Per read it:
 
 1. Fetches every **publisher RSS feed** (Cointelegraph, Decrypt, The Block, CryptoSlate, Cryptonews, U.Today,
-   Bitcoin Magazine) and one **Google News RSS search per coin**, all at once. Google searches run one at a time,
+   Bitcoin Magazine), the **YouTube channel feeds** (Coin Bureau, Benjamin Cowen, Bankless, The Defiant,
+   Altcoin Daily: video titles and descriptions, free, no key) and one **Google News RSS search per coin**, all at once.
+   A downloaded feed is reused for 5 minutes (`News:FeedCacheDuration`), so reading several coins in a row
+   downloads each publisher feed once. Google searches run one at a time,
    because Google answers bursts with HTTP 429. 429 and 503 are retried twice.
 2. Drops non-news (exchange converter and "live price" pages) and anything older than 3 days.
 3. Tags each article with the coins it names: full names and aliases in any case ("bitcoin's", "Ether"),
@@ -244,12 +273,16 @@ Settings (`appsettings.json`, every key optional; lists replace the defaults):
     "MaxArticlesPerCoin": 20,
     "GoogleNews": { "Enabled": true, "Days": 2, "Language": "en-US", "Country": "US" },
     "Feeds": [ { "Name": "Decrypt", "Url": "https://decrypt.co/feed" } ],
+    "YouTube": { "Enabled": true, "Channels": [ { "Name": "Coin Bureau", "ChannelId": "UCqK_GSMbpiV8spgD3ZGloSw" } ] },
     "BlockedTitlePatterns": [ "^Convert \\d", "\\blive exchange rate\\b" ]
   }
 }
 ```
 
-More sources (NewsData.io free plan, later Reddit and YouTube) plug in by implementing `INewsSource`
+Reddit is not a source: it stopped its RSS feeds on 13 Nov 2026, stopped taking new public API apps on
+31 Oct 2026 and ends the public Data API in March 2027.
+
+More sources (such as the NewsData.io free plan) plug in by implementing `INewsSource`
 and registering it; the reader merges every registered source.
 
 ### Notes from the first live run (18 Dec 2026)

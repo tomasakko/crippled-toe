@@ -1,7 +1,7 @@
 namespace CrippledToe.News.Sources;
 
 /// <summary>
-/// Somewhere news comes from: publisher feeds, a Google News search, later NewsData.io, Reddit or YouTube.
+/// Somewhere news comes from: publisher feeds, a Google News search, YouTube channel feeds, later NewsData.io.
 /// Add a source by implementing this and registering it; the reader merges all of them.
 /// </summary>
 public interface INewsSource

@@ -5,6 +5,8 @@ import 'package:crippled_toe/features/news/domain/coin_news.dart';
 import 'package:crippled_toe/features/news/presentation/coin_news_sheet.dart';
 import 'package:crippled_toe/features/news/presentation/news_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:crippled_toe/features/picks/data/sample_picks.dart';
+import 'package:crippled_toe/features/picks/presentation/picks_providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
@@ -63,7 +65,10 @@ final newsFolder = wb.WidgetbookFolder(
             );
             return ProviderScope(
               key: ValueKey(state),
-              overrides: [newsRepositoryProvider.overrideWithValue(_NewsForState(state))],
+              overrides: [
+                newsRepositoryProvider.overrideWithValue(_NewsForState(state)),
+                picksRepositoryProvider.overrideWithValue(SamplePicksRepository()),
+              ],
               child: Align(
                 alignment: Alignment.centerRight,
                 child: SizedBox(

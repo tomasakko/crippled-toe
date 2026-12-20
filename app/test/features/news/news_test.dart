@@ -16,6 +16,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../support/pick_overrides.dart';
 import '../../support/fake_live_prices.dart';
 
 /// Answers every coin with [news], or throws [error].
@@ -53,6 +54,7 @@ Future<List<Uri>> pumpAndOpenNews(
         ),
         livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
         newsRepositoryProvider.overrideWithValue(news),
+        ...pickOverrides(),
         openLinkProvider.overrideWithValue((url) async {
           opened.add(url);
           return true;
@@ -176,6 +178,9 @@ void main() {
     expect(find.text('You hold €1,839.83 · 3 articles'), findsOneWidget);
     expect(find.text('▲ POSITIVE'), findsOneWidget);
     expect(find.textContaining('Sources disagree'), findsOneWidget);
+    // The pick for this coin: steady buying inside the Starter rules.
+    expect(find.byKey(const Key('suggested-amount')), findsOneWidget);
+    expect(find.text('€30'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('article-2')),
