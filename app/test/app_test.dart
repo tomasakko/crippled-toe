@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/alert_overrides.dart';
 import 'support/fake_live_prices.dart';
 
 Future<void> pumpApp(WidgetTester tester, Size size) async {
@@ -16,6 +17,7 @@ Future<void> pumpApp(WidgetTester tester, Size size) async {
       overrides: [
         portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository()),
         livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
+        ...alertOverrides(),
       ],
       child: const CrippledToeApp(),
     ),

@@ -19,6 +19,11 @@ void main() {
     expect(formatAmount(1234.5678, 'ADA'), '1,234.57 ADA');
   });
 
+  test('formatPriceEur keeps small coin prices readable', () {
+    expect(formatPriceEur(83250), '€83,250.00');
+    expect(formatPriceEur(0.419), '€0.4190');
+  });
+
   test('formatShare', () {
     expect(formatShare(0.456), '46%');
     expect(formatShare(0.001), '<1%');

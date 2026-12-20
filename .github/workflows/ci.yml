@@ -1,5 +1,5 @@
 # Format, analyze and test every part of the repo on each push and pull request.
-# The job names ("app", "backend") are the required checks on main.
+# The job names ("app", "android", "backend") are the required checks on main.
 # Design tokens and shared components live in tomasakko/app-suite, which has its own CI.
 name: CI
 
@@ -44,6 +44,26 @@ jobs:
           dart format --output=none --set-exit-if-changed lib test
           flutter analyze
           flutter test
+
+  android:
+    name: android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - name: Build APK (compiles the Android push plugin)
+        run: flutter build apk --debug
 
   backend:
     name: backend

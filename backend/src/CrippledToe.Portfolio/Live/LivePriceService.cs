@@ -1,5 +1,5 @@
+using CrippledToe.Core;
 using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -17,6 +17,9 @@ public interface ILivePrices
 
     void Unwatch(string watcherId);
 
+    /// <summary>The latest known price of a watched coin, or null when none has arrived yet.</summary>
+    PriceTick? Latest(string symbol);
+
     /// <summary>Every price change, for the one reader that broadcasts them.</summary>
     ChannelReader<PriceTick> Changes { get; }
 }
@@ -26,7 +29,7 @@ public interface ILivePrices
 public sealed record WatchResult(IReadOnlySet<string> Symbols, IReadOnlyList<PriceTick> Latest);
 
 /// <summary>Runs the ticker feed while anyone is watching and keeps the latest price per coin.</summary>
-internal sealed partial class LivePriceService(ITickerFeed feed, IOptions<LivePriceOptions> options) : BackgroundService, ILivePrices
+internal sealed class LivePriceService(ITickerFeed feed, IOptions<LivePriceOptions> options) : BackgroundService, ILivePrices
 {
     // Prices arrive about once a second per coin; if the broadcaster falls behind, only the newest matter.
     private const int ChangeBufferSize = 1_000;
@@ -45,8 +48,7 @@ internal sealed partial class LivePriceService(ITickerFeed feed, IOptions<LivePr
         var normalized = new HashSet<string>(StringComparer.Ordinal);
         foreach (var symbol in symbols)
         {
-            var upper = symbol?.Trim().ToUpperInvariant() ?? "";
-            if (!Ticker().IsMatch(upper)) throw new ArgumentException($"'{symbol}' is not a coin ticker.", nameof(symbols));
+            if (!Ticker.TryNormalize(symbol, out var upper)) throw new ArgumentException($"'{symbol}' is not a coin ticker.", nameof(symbols));
             normalized.Add(upper);
         }
 
@@ -55,6 +57,8 @@ internal sealed partial class LivePriceService(ITickerFeed feed, IOptions<LivePr
     }
 
     public void Unwatch(string watcherId) => _watchList.Remove(watcherId);
+
+    public PriceTick? Latest(string symbol) => _latest.GetValueOrDefault(symbol);
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => feed.RunAsync(_watchList, OnTickAsync, stoppingToken);
 
@@ -65,7 +69,4 @@ internal sealed partial class LivePriceService(ITickerFeed feed, IOptions<LivePr
         _changes.Writer.TryWrite(tick);
         return ValueTask.CompletedTask;
     }
-
-    [GeneratedRegex("^[A-Z0-9]{1,15}$")]
-    private static partial Regex Ticker();
 }
