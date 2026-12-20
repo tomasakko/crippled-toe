@@ -226,11 +226,16 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
   low 30%). Confidence comes from the number of articles and drops a level when sources disagree.
 - **Negative news:** hold, never add. **Mixed or no take:** hold. Coins you don't hold only show when they get a buy.
 - **Steady buying:** Bitcoin and Ethereum get the smallest buy every week or month, whatever the news.
-- **Limits, in order:** cool-down after a day's jump, max in one coin (of the money in coins plus this period's
-  budget), the big/small coin split of the budget, then the smallest buy (a small signal rounds up to it when
+- **What you already bought counts:** euros spent on buys since the period started (1st of the month or Monday,
+  the backend's local time; Bitvavo `/account/history?type=buy`, euros sent plus euro fees) come off the budget,
+  the big/small split and steady buying. A source whose history can't be read gives a warning.
+- **Limits, in order:** cool-down after a day's jump, max in one coin (of the money in coins plus what is left of
+  this period's budget), the big/small coin split of the budget, then the smallest buy (a small signal rounds up to it when
   every limit leaves room, otherwise it is dropped). The total never passes the budget.
 - Each pick shows why (the take), which rule set the amount, a counterpoint (a disagreement, a recent rise or a
   thin signal) and up to 3 sources.
+- The result also has what was spent this period, the budget left and the euro cash, with a warning when the
+  picks add up to more than the cash. Picks are cached 15 minutes, but a new coin, a buy or a deposit resets them.
 - Every pick is logged in `picks-log.json` (first per coin per day); `/api/picks/history` judges each after 7 days:
   a buy was right when the price rose, a hold when it didn't.
 

@@ -130,6 +130,47 @@ public class PickEngineTests
     }
 
     [Fact]
+    public void Buys_this_month_come_off_steady_buying()
+    {
+        // Steady plan is €40 a month each; €20 already went into BTC and €40 into ETH.
+        var spent = new Dictionary<string, decimal> { ["BTC"] = 20m, ["ETH"] = 40m };
+        var picks = PickEngine.Suggest(
+            MoneyRules.Starter with { MaxPerCoinPercent = 100 }, 60, [Coin("BTC", null, held: 20), Coin("ETH", null, held: 40)], spent);
+
+        var btc = picks.Single(p => p.Symbol == "BTC");
+        Assert.Equal((20m, true), (btc.SuggestedEur, btc.IsSteadyBuy));
+        Assert.Contains("You already bought €20, so €20 is left.", btc.RuleNote, StringComparison.Ordinal);
+        var eth = picks.Single(p => p.Symbol == "ETH");
+        Assert.Equal((PickAction.Hold, 0m), (eth.Action, eth.SuggestedEur));
+        Assert.Contains("so this one is done", eth.RuleNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Buys_this_month_use_up_their_part_of_the_budget()
+    {
+        // €20 of €100 is for small coins, and €25 already went into KAS: no room for SOL.
+        var spent = new Dictionary<string, decimal> { ["KAS"] = 25m };
+        var picks = PickEngine.Suggest(NoBrakes, 25, [Coin("KAS", Sentiment.Positive, held: 25), Coin("SOL", Sentiment.Positive)], spent);
+
+        var kas = Assert.Single(picks);
+        Assert.Equal(("KAS", PickAction.Hold), (kas.Symbol, kas.Action));
+        Assert.Contains("You already spent €25 of the €20 for small coins this month.", kas.RuleNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Total_stays_within_what_is_left_of_the_budget()
+    {
+        var spent = new Dictionary<string, decimal> { ["BTC"] = 50m, ["SOL"] = 10m };
+        var rules = NoBrakes with { MaxPerPickPercent = 100, MaxPerCoinPercent = 100 };
+        var coins = KnownCoins.All.Select(c => Coin(c.Symbol, Sentiment.Positive)).ToList();
+
+        var picks = PickEngine.Suggest(rules, 60, coins, spent);
+
+        // Big coins: €80 minus €50; small coins: €20 minus €10.
+        Assert.Equal(40m, picks.Sum(p => p.SuggestedEur));
+    }
+
+    [Fact]
     public void Without_a_budget_a_pick_is_a_few_smallest_buys()
     {
         var rules = NoBrakes with { BudgetPeriod = BudgetPeriod.None };

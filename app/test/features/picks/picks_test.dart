@@ -2,6 +2,11 @@ import 'package:crippled_toe/core/format/money.dart';
 import 'package:crippled_toe/features/picks/data/api_picks_repository.dart';
 import 'package:crippled_toe/features/picks/data/sample_picks.dart';
 import 'package:crippled_toe/features/picks/domain/money_rules.dart';
+import 'package:crippled_toe/features/picks/domain/pick.dart';
+import 'package:crippled_toe/features/picks/presentation/picks_providers.dart';
+import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
+import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,13 +19,50 @@ Future<void> openTab(WidgetTester tester, String tab) async {
   await tester.pumpAndSettle();
 }
 
+/// Counts how often the picks are asked for.
+class _CountingPicks extends SamplePicksRepository {
+  int fetched = 0;
+
+  @override
+  Future<PicksResult> fetchPicks() {
+    fetched++;
+    return super.fetchPicks();
+  }
+}
+
 void main() {
+  test('a buy or deposit fetches the picks again, a refresh without changes does not', () async {
+    final wallet = SamplePortfolioRepository(SamplePortfolios.full);
+    final picks = _CountingPicks();
+    final container = ProviderContainer(
+      overrides: [
+        portfolioRepositoryProvider.overrideWithValue(wallet),
+        picksRepositoryProvider.overrideWithValue(picks),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(picksProvider.future);
+    await container.read(portfolioProvider.future);
+    expect(picks.fetched, 1);
+
+    await container.refresh(portfolioProvider.future);
+    await container.read(picksProvider.future);
+    expect(picks.fetched, 1);
+
+    wallet.portfolio = SamplePortfolios.cashOnly;
+    await container.refresh(portfolioProvider.future);
+    await container.read(picksProvider.future);
+    expect(picks.fetched, 2);
+  });
+
   testWidgets('Picks shows the budget, your coins and new ideas with amounts', (tester) async {
     await pumpApp(tester, phone);
     await openTab(tester, 'Picks');
 
     expect(find.text('BUDGET THIS MONTH'), findsOneWidget);
-    expect(find.text('€60 suggested of €100'), findsOneWidget);
+    expect(find.text('€60 suggested of €60 left'), findsOneWidget);
+    expect(find.text('Bought €40 of €100 this month · €42.50 cash ready'), findsOneWidget);
     expect(find.text('FOR YOUR COINS'), findsOneWidget);
     expect(find.text('START WITH'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('pick-amount-SOL'))).data, '€20');

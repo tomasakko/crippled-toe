@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/backend_providers.dart';
 import '../../../core/config/app_config.dart';
+import '../../portfolio/presentation/portfolio_providers.dart';
 import '../data/api_picks_repository.dart';
 import '../data/sample_picks.dart';
 import '../domain/money_rules.dart';
@@ -27,9 +28,13 @@ class RulesNotifier extends AsyncNotifier<RulesView> {
   }
 }
 
-final picksProvider = FutureProvider<PicksResult>(
-  (ref) => ref.watch(picksRepositoryProvider).fetchPicks(),
-);
+/// Fetched again when the wallet changes, so a buy or a deposit shows up in the picks.
+final picksProvider = FutureProvider<PicksResult>((ref) {
+  ref.listen(portfolioProvider.select((p) => p.value?.walletKey), (previous, next) {
+    if (previous != null && next != null && previous != next) ref.invalidateSelf();
+  });
+  return ref.watch(picksRepositoryProvider).fetchPicks();
+});
 
 final pickTrackRecordProvider = FutureProvider<PickTrackRecord>(
   (ref) => ref.watch(picksRepositoryProvider).fetchTrackRecord(),

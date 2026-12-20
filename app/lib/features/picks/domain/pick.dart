@@ -70,6 +70,9 @@ class PicksResult {
     required this.rules,
     required this.isRulesSet,
     required this.suggestedTotalEur,
+    this.spentThisPeriodEur = 0,
+    this.budgetLeftEur,
+    this.cashEur = 0,
     required this.picks,
     required this.warnings,
   });
@@ -80,6 +83,15 @@ class PicksResult {
   /// False until the user saved rules; the picks then follow Starter.
   final bool isRulesSet;
   final double suggestedTotalEur;
+
+  /// Euros spent on buys since this budget period started.
+  final double spentThisPeriodEur;
+
+  /// Budget minus what was spent; null without a fixed budget.
+  final double? budgetLeftEur;
+
+  /// Euros on the exchange, ready to buy with.
+  final double cashEur;
   final List<Pick> picks;
   final List<String> warnings;
 

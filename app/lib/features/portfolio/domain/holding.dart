@@ -185,6 +185,10 @@ class Portfolio {
   List<ExchangeStatus> get failing =>
       exchanges.where((e) => e.state == ExchangeState.error).toList();
 
+  /// Changes with a buy, a sale or a deposit, not with prices.
+  String get walletKey =>
+      [for (final h in holdings) '${h.symbol}=${h.amount}', 'EUR=$cashEur'].join(',');
+
   /// The same portfolio with live prices applied, in the same order (rows
   /// shouldn't jump around while prices move).
   Portfolio withLivePrices(Map<String, PriceTick> livePrices) {
