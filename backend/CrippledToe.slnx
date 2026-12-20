@@ -5,12 +5,14 @@
     <Project Path="src/CrippledToe.Core/CrippledToe.Core.csproj" />
     <Project Path="src/CrippledToe.News.Cli/CrippledToe.News.Cli.csproj" />
     <Project Path="src/CrippledToe.News/CrippledToe.News.csproj" />
+    <Project Path="src/CrippledToe.Picks/CrippledToe.Picks.csproj" />
     <Project Path="src/CrippledToe.Portfolio/CrippledToe.Portfolio.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CrippledToe.Alerts.Tests/CrippledToe.Alerts.Tests.csproj" />
     <Project Path="tests/CrippledToe.Api.Tests/CrippledToe.Api.Tests.csproj" />
     <Project Path="tests/CrippledToe.News.Tests/CrippledToe.News.Tests.csproj" />
+    <Project Path="tests/CrippledToe.Picks.Tests/CrippledToe.Picks.Tests.csproj" />
     <Project Path="tests/CrippledToe.Portfolio.Tests/CrippledToe.Portfolio.Tests.csproj" />
   </Folder>
 </Solution>

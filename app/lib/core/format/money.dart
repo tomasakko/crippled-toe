@@ -53,3 +53,6 @@ String formatPriceEur(double value) {
 }
 
 const _smallPriceDecimals = 4;
+
+/// Whole euros for budgets and suggested amounts: `€100`, `€1,250`.
+String formatWholeEur(double value) => '€${_groupThousands(value.round().toString())}';

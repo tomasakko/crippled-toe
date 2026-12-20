@@ -1,29 +1,7 @@
-import 'package:crippled_toe/app.dart';
-import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
-import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'support/alert_overrides.dart';
-import 'support/fake_live_prices.dart';
-
-Future<void> pumpApp(WidgetTester tester, Size size) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository()),
-        livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
-        ...alertOverrides(),
-      ],
-      child: const CrippledToeApp(),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
+import 'support/pump_app.dart';
 
 void main() {
   testWidgets('phone: starts on Portfolio with the bottom nav', (tester) async {

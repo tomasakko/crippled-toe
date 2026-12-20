@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using CrippledToe.News.Sources;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +19,8 @@ public class NewsReaderTests
     private sealed class FakeHandler : HttpMessageHandler
     {
         public Dictionary<string, Queue<Func<HttpResponseMessage>>> Routes { get; } = [];
-        public List<string> Requests { get; } = [];
+        // Feeds are fetched in parallel, so requests are recorded from several threads.
+        public ConcurrentQueue<string> Requests { get; } = new();
 
         public void Add(string urlPrefix, params Func<HttpResponseMessage>[] responses) =>
             Routes[urlPrefix] = new Queue<Func<HttpResponseMessage>>(responses);
@@ -26,7 +28,7 @@ public class NewsReaderTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var url = request.RequestUri!.AbsoluteUri;
-            Requests.Add(url);
+            Requests.Enqueue(url);
             var route = Routes.FirstOrDefault(r => url.StartsWith(r.Key, StringComparison.Ordinal));
             var response = route.Value is { Count: > 0 } queue
                 ? (queue.Count > 1 ? queue.Dequeue() : queue.Peek())()
@@ -57,6 +59,7 @@ public class NewsReaderTests
                     new() { Name = "Broken", Url = "https://broken.example/rss" },
                     new() { Name = "Off", Url = "https://off.example/rss", Enabled = false },
                 ];
+                o.YouTube.Channels = [new() { Name = "Example", ChannelId = "UCexample" }];
             });
         services.AddHttpClient(FeedFetcher.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
         return services.BuildServiceProvider().GetRequiredService<INewsReader>();
@@ -92,6 +95,32 @@ public class NewsReaderTests
         Assert.Contains(result.Sources, s => s is { Id: "google:BTC", Ok: true, ItemCount: 4 });
         Assert.DoesNotContain(handler.Requests, u => u.Contains("off.example", StringComparison.Ordinal));
         Assert.Equal(Now, result.FetchedAt);
+    }
+
+    [Fact]
+    public async Task Reads_youtube_channels_as_a_source()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://www.youtube.com/feeds/videos.xml?channel_id=UCexample", Xml("youtube.xml"));
+
+        var result = await Build(handler).ReadAsync([KnownCoins.Find("BTC")]);
+
+        var video = Assert.Single(result.ByCoin["BTC"], a => a.FoundVia.Contains("youtube:Example"));
+        Assert.Equal("YouTube · Example", video.Source);
+        Assert.Contains(result.Sources, s => s is { Id: "youtube:Example", Ok: true, ItemCount: 1 });
+    }
+
+    [Fact]
+    public async Task Reuses_a_feed_downloaded_moments_ago()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://example.com/rss", Xml("publisher-rss.xml"));
+        var reader = Build(handler);
+
+        await reader.ReadAsync([KnownCoins.Find("SOL")]);
+        await reader.ReadAsync([KnownCoins.Find("BTC")]);
+
+        Assert.Equal(1, handler.Requests.Count(u => u == "https://example.com/rss"));
     }
 
     [Fact]

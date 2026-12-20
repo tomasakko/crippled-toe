@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../core/api/backend_client.dart';
+import '../../../core/format/money.dart';
 import '../../../core/widgets/coin_badge.dart';
+import '../../picks/presentation/picks_providers.dart';
 import '../domain/coin_news.dart';
 import 'news_providers.dart';
 import 'widgets/article_tile.dart';
@@ -82,6 +84,7 @@ class _NewsList extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Tokens.space55, 0, Tokens.space55, Tokens.space55),
       children: [
         TakePanel(news: news),
+        _SuggestedAmount(symbol: news.symbol),
         if (news.articles.isNotEmpty) ...[
           const SizedBox(height: Tokens.space7),
           Semantics(
@@ -144,4 +147,40 @@ class _NewsError extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The pick for this coin, once the picks are in: the euro amount inside the user's rules.
+class _SuggestedAmount extends ConsumerWidget {
+  const _SuggestedAmount({required this.symbol});
+
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pick = ref.watch(pickForCoinProvider(symbol));
+    if (pick == null) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: Tokens.space5),
+      child: SuitePanel(
+        key: const Key('suggested-amount'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('SUGGESTED · ${pick.actionLabel.toUpperCase()}', style: text.labelSmall),
+            const SizedBox(height: Tokens.space2),
+            Text(
+              formatWholeEur(pick.suggestedEur),
+              style: text.titleLarge?.copyWith(
+                fontSize: Tokens.fontSize2xl,
+                fontWeight: Tokens.fontWeightBold,
+              ),
+            ),
+            const SizedBox(height: Tokens.space2),
+            Text(pick.ruleNote, style: text.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
 }

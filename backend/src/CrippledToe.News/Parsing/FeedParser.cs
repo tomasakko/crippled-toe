@@ -9,6 +9,7 @@ internal static class FeedParser
     private static readonly XNamespace Atom = "http://www.w3.org/2005/Atom";
     private static readonly XNamespace Content = "http://purl.org/rss/1.0/modules/content/";
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
+    private static readonly XNamespace Media = "http://search.yahoo.com/mrss/";
 
     private static readonly XmlReaderSettings Settings = new()
     {
@@ -85,7 +86,9 @@ internal static class FeedParser
         var link = links.FirstOrDefault(l => (string?)l.Attribute("rel") is null or "alternate") ?? links.FirstOrDefault();
         if (title.Length == 0 || !TryUrl((string?)link?.Attribute("href"), out var url)) return null;
 
-        var summary = (string?)entry.Element(Atom + "summary") ?? (string?)entry.Element(Atom + "content");
+        // YouTube puts the video description in media:group/media:description.
+        var summary = (string?)entry.Element(Atom + "summary") ?? (string?)entry.Element(Atom + "content")
+            ?? (string?)entry.Element(Media + "group")?.Element(Media + "description");
         var date = (string?)entry.Element(Atom + "published") ?? (string?)entry.Element(Atom + "updated");
         var categories = entry.Elements(Atom + "category")
             .Select(c => ((string?)c.Attribute("label") ?? (string?)c.Attribute("term") ?? "").Trim())

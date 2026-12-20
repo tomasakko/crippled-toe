@@ -2,7 +2,7 @@
 
 This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
 
-> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 20 Dec 2026 (phases 6 and 7).
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 20 Dec 2026 (phases 6, 7 and 8).
 
 ---
 
@@ -46,7 +46,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ## Open items
 
-- [x] News sources: free-first plan decided 17 Dec 2026 (RSS feeds + Google News RSS, optional NewsData.io free; see Decisions). Still open: terms of the Reddit and YouTube APIs (phase 8).
+- [x] News sources: free-first plan decided 17 Dec 2026 (RSS feeds + Google News RSS, optional NewsData.io free; see Decisions). Reddit and YouTube checked 20 Dec 2026 (phase 8): Reddit is out (RSS feeds stopped 13 Nov 2026, no new public API apps since 31 Oct 2026, public Data API ends March 2027); YouTube comes in through its free public channel feeds (no key, no quota), fine for a personal reader like any feed app. Before a public release, switch to the official YouTube Data API (free, 10,000 units a day with a key).
 - [x] Choose an LLM: **Claude Haiku 5.5** (`claude-haiku-5-5`, low effort), picked by Toma 18 Dec 2026 after the side-by-side test (see "LLM shortlist" under Decisions). About €1–2 a month for the MVP. Gemini 3.5 Flash-Lite (free tier) is the fallback.
 - [x] Define the money rules behind the suggested € amount. Decided 17 Dec 2026, see "Money rules" under Decisions.
 
@@ -56,7 +56,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ## Current status (20 Dec 2026)
 
-**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do. Phase 6 (Alerts) is done (20 Dec 2026, PR #12); push needs Toma's free Firebase project. Phase 7 (CD + login) is built (20 Dec 2026).**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do. Phase 6 (Alerts) is done (20 Dec 2026, PR #12); push needs Toma's free Firebase project. Phase 7 (CD + login) is done (20 Dec 2026, PR #13). Phase 8 (YouTube news + picks) is built (20 Dec 2026).**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
@@ -90,12 +90,17 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
   - App suite v0.4.0 (20 Dec): `SuiteSwitch`, `SuiteChoiceChips`, slider and progress themes, switch size tokens. The app pins `v0.4.0`.
   - CI gets an `android` job (`flutter build apk --debug`).
   - **Toma's step for push (free):** create a Firebase project, put `google-services.json` in `app/android/app/`, and set `Push:Fcm:ProjectId` + `Push:Fcm:CredentialsFile` in user secrets (steps in `backend/README.md`). Without it alerts still show in the open app.
-- **Phase 7 (CD + login): built 20 Dec 2026.**
+- **Phase 7 (CD + login): done 20 Dec 2026** via PR #13.
   - Login: one backend password (`Auth:Password` in user secrets). `POST /api/auth/login` gives a 90-day token (Data Protection, includes a password fingerprint, so a new password signs all devices out). Every endpoint and the hub need it (deny by default) except `/health`, `/api/info`, `/api/auth/*`. Without a password the backend is in setup mode: loopback only. CORS takes extra origins from `Cors:Origins`.
   - App: Settings › Backend (server address, sign in/out); the token lives in flutter_secure_storage, the address in shared_preferences; a 401 shows "sign in under Settings". Release APK now has the INTERNET permission and allows plain http (home network backend; open item: https once hosted).
   - `.github/workflows/release.yml`: on every main push, builds the release APK (obfuscated), the web version with Widgetbook under `/widgetbook/`, and the backend (win-x64, linux-x64), and publishes them as GitHub Release `v0.1.<run>`. Optional free extras by secret: push config, a fixed signing key, Firebase Hosting deploy (see README "Releases").
   - Not done on purpose: a hosted backend (no free host that fits; it runs on Toma's PC), Postgres (JSON files still enough for one user).
-- Next: **phase 8**. Still open from earlier: Toma's first run with an Anthropic key and the real Bitvavo key.
+- **Phase 8 (Expand): built 20 Dec 2026.**
+  - News: five YouTube channels (Coin Bureau, Benjamin Cowen, Bankless, The Defiant, Altcoin Daily) through their free channel feeds; downloaded feeds are reused for 5 minutes, so several coins in a row don't re-download every feed. Reddit is not possible (see Open items).
+  - Backend `src/CrippledToe.Picks`: money rules with the Starter and Risk taker presets (`GET`/`PUT /api/rules`, stored in `rules.json`), the picks engine (`GET /api/picks`) and the pick log (`GET /api/picks/history`, judged after 7 days). Amounts always stay inside the rules: positive news gets up to *max per suggestion* scaled by confidence, negative news means hold, steady buying buys Bitcoin and Ethereum whatever the news, then cool-down, max per coin, the big/small split and the smallest buy cap it; the total never passes the budget. Each pick has the take as reason, the rule that set the amount, a counterpoint and up to 3 sources. Details: `backend/README.md`.
+  - App: Picks screen to the approved design (budget, "For your coins", "Start with", confidence, sources, track record), the six-step money rules setup (welcome, profile, budget, spread, safety brakes, summary), money rules in Settings, and the suggested € amount in the coin news sheet. Demo mode shows sample picks. Screenshots: `/mnt/project-files/screenshots/phase8/`.
+  - Not done on purpose: buys from `/account/history` aren't subtracted from the budget yet (Toma's account has no trades to check the fields against), so "suggested of €100" assumes nothing was bought this month.
+- Next: phase 9 (iOS) only when Toma asks. Still open for Toma: a first run with an Anthropic key, the real Bitvavo key, a backend password (`Auth:Password`) and the free Firebase project for push.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan

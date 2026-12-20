@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CrippledToe.Core\CrippledToe.Core.csproj" />
+    <ProjectReference Include="..\CrippledToe.News\CrippledToe.News.csproj" />
+    <ProjectReference Include="..\CrippledToe.Portfolio\CrippledToe.Portfolio.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CrippledToe.Picks.Tests" />
+  </ItemGroup>
+
+</Project>

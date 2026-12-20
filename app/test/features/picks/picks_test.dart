@@ -1,0 +1,97 @@
+import 'package:crippled_toe/core/format/money.dart';
+import 'package:crippled_toe/features/picks/data/api_picks_repository.dart';
+import 'package:crippled_toe/features/picks/data/sample_picks.dart';
+import 'package:crippled_toe/features/picks/domain/money_rules.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/pump_app.dart';
+
+const phone = Size(390, 1400);
+
+Future<void> openTab(WidgetTester tester, String tab) async {
+  await tester.tap(find.text(tab).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('Picks shows the budget, your coins and new ideas with amounts', (tester) async {
+    await pumpApp(tester, phone);
+    await openTab(tester, 'Picks');
+
+    expect(find.text('BUDGET THIS MONTH'), findsOneWidget);
+    expect(find.text('€60 suggested of €100'), findsOneWidget);
+    expect(find.text('FOR YOUR COINS'), findsOneWidget);
+    expect(find.text('START WITH'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('pick-amount-SOL'))).data, '€20');
+    expect(find.text('▲ Add more'), findsOneWidget);
+    expect(find.text('▼ Hold, don’t add'), findsOneWidget);
+    expect(find.text('● Steady buy'), findsOneWidget);
+    expect(find.text('Counterpoint: The price already rose 9% this week.'), findsOneWidget);
+    expect(find.byKey(const Key('track-record')), findsOneWidget);
+  });
+
+  testWidgets('skipping setup saves the Starter rules and goes back to Picks', (tester) async {
+    final repository = SamplePicksRepository();
+    await pumpApp(tester, phone, picks: repository);
+    await openTab(tester, 'Picks');
+
+    await tester.tap(find.text('Set your money rules'));
+    await tester.pumpAndSettle();
+    expect(find.text('Let’s set your money rules.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('setup-skip')));
+    await tester.pumpAndSettle();
+    expect(find.text('Your money rules'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('setup-next')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PICKS'), findsOneWidget);
+    expect(find.byKey(const Key('set-rules')), findsNothing);
+    expect((await repository.fetchRules()).rules, SamplePicksRepository.starter);
+  });
+
+  testWidgets('changing a preset makes the rules custom', (tester) async {
+    final repository = SamplePicksRepository();
+    await pumpApp(tester, phone, picks: repository);
+    await openTab(tester, 'Settings');
+    expect(find.byKey(const Key('money-rules-panel')), findsOneWidget);
+    expect(find.text('Not set yet: picks use the Starter rules.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('change-rules')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('setup-next'))); // Start
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-riskTaker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('setup-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('€250'));
+    await tester.pumpAndSettle();
+    for (var step = 2; step <= 4; step++) {
+      await tester.tap(find.byKey(const Key('setup-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('€250 / month'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('setup-next'))); // Save and go
+    await tester.pumpAndSettle();
+
+    final saved = (await repository.fetchRules()).rules;
+    expect(
+      saved,
+      SamplePicksRepository.riskTaker.copyWith(profile: RulesProfile.custom, budgetEur: 250),
+    );
+    expect(find.text('Picks stay inside these rules.'), findsOneWidget);
+  });
+
+  test('rules survive a round trip through the backend JSON', () {
+    const rules = SamplePicksRepository.riskTaker;
+    expect(parseMoneyRules(moneyRulesToJson(rules)), rules);
+  });
+
+  test('formatWholeEur rounds and groups thousands', () {
+    expect(formatWholeEur(1250.4), '€1,250');
+    expect(formatWholeEur(0), '€0');
+  });
+}

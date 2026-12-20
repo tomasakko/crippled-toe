@@ -10,6 +10,8 @@ public sealed class NewsReaderOptions
 
     public GoogleNewsOptions GoogleNews { get; set; } = new();
 
+    public YouTubeOptions YouTube { get; set; } = new();
+
     /// <summary>Articles older than this are dropped.</summary>
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(3);
 
@@ -20,6 +22,9 @@ public sealed class NewsReaderOptions
     public double DuplicateTitleSimilarity { get; set; } = 0.8;
 
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long a downloaded feed is reused, e.g. while reading news for several coins in a row.</summary>
+    public TimeSpan FeedCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Requests at the same time, so we stay polite to the feeds.</summary>
     public int MaxParallelRequests { get; set; } = 4;
@@ -37,6 +42,7 @@ public sealed class NewsReaderOptions
     public void ApplyDefaults()
     {
         if (Feeds.Count == 0) Feeds = DefaultFeeds();
+        if (YouTube.Channels.Count == 0) YouTube.Channels = YouTubeOptions.DefaultChannels();
         if (BlockedTitlePatterns.Count == 0) BlockedTitlePatterns = DefaultBlockedTitlePatterns();
     }
 
@@ -92,4 +98,35 @@ public sealed class GoogleNewsOptions
     /// text, so without this a "Cardano" search also returns pages that only mention it in a sidebar.
     /// </summary>
     public bool RequireCoinInHeadline { get; set; } = true;
+}
+
+/// <summary>
+/// Video titles and descriptions from YouTube channels, through the free public channel feed (no API key,
+/// no quota). Reddit closed its RSS feeds on 13 Nov 2026 and its public API to new apps, so it is not a source.
+/// </summary>
+public sealed class YouTubeOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    public List<YouTubeChannel> Channels { get; set; } = [];
+
+    public static string FeedUrl(string channelId) =>
+        $"https://www.youtube.com/feeds/videos.xml?channel_id={Uri.EscapeDataString(channelId)}";
+
+    // Checked live 20 Dec 2026; a mix of analysis, news and one hype channel, so the take can weigh them.
+    public static List<YouTubeChannel> DefaultChannels() =>
+    [
+        new() { Name = "Coin Bureau", ChannelId = "UCqK_GSMbpiV8spgD3ZGloSw" },
+        new() { Name = "Benjamin Cowen", ChannelId = "UCRvqjQPSeaWn-uEx-w0XOIg" },
+        new() { Name = "Bankless", ChannelId = "UCAl9Ld79qaZxp9JzEOwd3aA" },
+        new() { Name = "The Defiant", ChannelId = "UCL0J4MLEdLP0-UyLu0hCktg" },
+        new() { Name = "Altcoin Daily", ChannelId = "UCbLhGKVY-bJPcawebgtNfbw" },
+    ];
+}
+
+public sealed class YouTubeChannel
+{
+    public string Name { get; set; } = "";
+    public string ChannelId { get; set; } = "";
+    public bool Enabled { get; set; } = true;
 }
