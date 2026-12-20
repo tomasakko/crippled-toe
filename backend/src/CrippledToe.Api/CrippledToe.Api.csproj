@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CrippledToe.Alerts\CrippledToe.Alerts.csproj" />
     <ProjectReference Include="..\CrippledToe.News\CrippledToe.News.csproj" />
+    <ProjectReference Include="..\CrippledToe.Picks\CrippledToe.Picks.csproj" />
     <ProjectReference Include="..\CrippledToe.Portfolio\CrippledToe.Portfolio.csproj" />
   </ItemGroup>
 

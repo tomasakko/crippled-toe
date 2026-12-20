@@ -1,25 +1,40 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../picks/presentation/picks_providers.dart';
+import '../../picks/presentation/widgets/rules_summary.dart';
 import 'widgets/backend_panel.dart';
 
-/// Settings: the backend connection and sign-in. Money rules join in phase 8.
-class SettingsScreen extends StatelessWidget {
+/// Settings: the backend connection and sign-in, and the money rules.
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('SETTINGS')),
-    body: ListView(
-      padding: const EdgeInsets.all(Tokens.space55),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
-            child: const BackendPanel(),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rules = ref.watch(rulesProvider).value;
+    return Scaffold(
+      appBar: AppBar(title: const Text('SETTINGS')),
+      body: ListView(
+        padding: const EdgeInsets.all(Tokens.space55),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (rules != null) ...[
+                    MoneyRulesPanel(rules: rules.rules, isSet: rules.isSet),
+                    const SizedBox(height: Tokens.space5),
+                  ],
+                  const BackendPanel(),
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

@@ -9,27 +9,9 @@ namespace CrippledToe.Api.Tests;
 
 public sealed class NewsEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private sealed class OneArticleReader : INewsReader
-    {
-        public Task<NewsReadResult> ReadAsync(IReadOnlyList<Coin> coins, CancellationToken ct = default)
-        {
-            var now = DateTimeOffset.UtcNow;
-            NewsArticle article = new()
-            {
-                Title = "Bitcoin rallies past a record",
-                Url = new Uri("https://example.com/btc"),
-                Source = "Decrypt",
-                PublishedAt = now.AddHours(-2),
-                Coins = ["BTC"],
-                FoundVia = ["rss:Decrypt"],
-            };
-            return Task.FromResult(new NewsReadResult(now, coins.ToDictionary(c => c.Symbol, _ => (IReadOnlyList<NewsArticle>)[article]), []));
-        }
-    }
-
     private WebApplicationFactory<Program> DemoApp() => factory.WithWebHostBuilder(b => b
         .UseSetting("Takes:Source", "Demo")
-        .ConfigureTestServices(s => s.AddSingleton<INewsReader, OneArticleReader>()));
+        .ConfigureTestServices(s => s.AddSingleton<INewsReader, TestApps.OneArticleReader>()));
 
     [Fact]
     public async Task Coin_news_has_articles_and_a_take()

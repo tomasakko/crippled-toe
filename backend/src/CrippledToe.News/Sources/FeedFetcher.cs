@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using CrippledToe.News.Parsing;
 using Microsoft.Extensions.Options;
@@ -14,7 +15,31 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
     /// <summary>Real feeds are well under 1 MB; anything far bigger is broken or hostile.</summary>
     internal const long MaxFeedBytes = 5 * 1024 * 1024;
 
+    private readonly ConcurrentDictionary<string, CachedFeed> _cache = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The feed's items, shared for <see cref="NewsReaderOptions.FeedCacheDuration"/>: reading news for several coins
+    /// would otherwise download every publisher feed once per coin.
+    /// </summary>
     public async Task<IReadOnlyList<FeedItem>> FetchAsync(string url, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        if (!_cache.TryGetValue(url, out var cached) || cached.ExpiresAt <= now || cached.Load.IsFaulted || cached.Load.IsCanceled)
+        {
+            // Callers share one download, so it must not stop when one of them gives up.
+            cached = new CachedFeed(DownloadAsync(url, CancellationToken.None), now + options.Value.FeedCacheDuration);
+            _cache[url] = cached;
+            foreach (var (key, entry) in _cache)
+            {
+                if (entry.ExpiresAt <= now) _cache.TryRemove(key, out _);
+            }
+        }
+        return await cached.Load.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    private sealed record CachedFeed(Task<IReadOnlyList<FeedItem>> Load, DateTimeOffset ExpiresAt);
+
+    private async Task<IReadOnlyList<FeedItem>> DownloadAsync(string url, CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient(ClientName);
         for (var attempt = 0; ; attempt++)

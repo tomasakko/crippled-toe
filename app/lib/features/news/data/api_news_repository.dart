@@ -56,11 +56,7 @@ CoinNews parseCoinNews(Map<String, dynamic> json) {
         ? null
         : CoinTake(
             summary: take['summary'] as String,
-            sentiment: switch (take['sentiment']) {
-              'positive' => Sentiment.positive,
-              'negative' => Sentiment.negative,
-              _ => Sentiment.mixed,
-            },
+            sentiment: parseSentiment(take['sentiment']) ?? Sentiment.mixed,
             disagreements: [
               for (final d in list(take['disagreements']))
                 Disagreement(
@@ -78,3 +74,11 @@ CoinNews parseCoinNews(Map<String, dynamic> json) {
 
 /// Links from feeds are untrusted: only http(s) links may be opened.
 bool _isWebLink(Uri url) => url.isScheme('https') || url.isScheme('http');
+
+/// The backend's camelCase sentiment, or null when there is none.
+Sentiment? parseSentiment(Object? json) => switch (json) {
+  'positive' => Sentiment.positive,
+  'mixed' => Sentiment.mixed,
+  'negative' => Sentiment.negative,
+  _ => null,
+};
