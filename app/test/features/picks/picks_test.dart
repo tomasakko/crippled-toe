@@ -132,7 +132,7 @@ void main() {
     expect(parseMoneyRules(moneyRulesToJson(rules)), rules);
   });
 
-  test('a new coin held back by this month\'s limits reads "Not this time"', () {
+  test('a new coin held back by this month\'s limits reads "Not now"', () {
     final sol = SamplePicksRepository.samplePicks.firstWhere((p) => p.symbol == 'SOL');
     Pick idea({required bool isHeld}) => Pick(
       symbol: sol.symbol,
@@ -148,7 +148,7 @@ void main() {
       counterpoint: sol.counterpoint,
       sources: sol.sources,
     );
-    expect(idea(isHeld: false).actionLabel, 'Not this time');
+    expect(idea(isHeld: false).actionLabel, 'Not now');
     expect(idea(isHeld: true).actionLabel, 'Hold, don’t add');
   });
 
