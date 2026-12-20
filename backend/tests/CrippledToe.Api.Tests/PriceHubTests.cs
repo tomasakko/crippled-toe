@@ -61,23 +61,7 @@ public sealed class PriceHubTests(WebApplicationFactory<Program> factory) : ICla
         Assert.Equal(42.5m, doc.RootElement.GetProperty("cashEur").GetDecimal());
     }
 
-    private WebApplicationFactory<Program> SimulatedApp() => factory.WithWebHostBuilder(b => b
-        .UseSetting("LivePrices:Source", "Simulated")
-        .UseSetting("LivePrices:SimulatedInterval", "00:00:00.050")
-        .ConfigureTestServices(s => s.AddSingleton<IPriceSource, FixedPrices>()));
+    private WebApplicationFactory<Program> SimulatedApp() => TestApps.Simulated(factory);
 
-    private static HubConnection Connect(WebApplicationFactory<Program> app) => new HubConnectionBuilder()
-        .WithUrl(new Uri(app.Server.BaseAddress, PriceHub.Path), o =>
-        {
-            o.HttpMessageHandlerFactory = _ => app.Server.CreateHandler();
-            o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
-        })
-        .Build();
-
-    private sealed class FixedPrices : IPriceSource
-    {
-        public Task<IReadOnlyDictionary<string, CoinQuote>> GetQuotesAsync(IReadOnlyCollection<string> symbols, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyDictionary<string, CoinQuote>>(
-                symbols.ToDictionary(s => s, s => new CoinQuote(s, s, 80_000m, 2m, null, null)));
-    }
+    private static HubConnection Connect(WebApplicationFactory<Program> app) => TestApps.ConnectHub(app);
 }

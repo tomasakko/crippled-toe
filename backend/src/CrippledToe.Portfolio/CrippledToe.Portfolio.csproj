@@ -8,6 +8,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CrippledToe.Core\CrippledToe.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="CrippledToe.Portfolio.Tests" />
   </ItemGroup>
 

@@ -1,0 +1,77 @@
+using CrippledToe.Alerts;
+using CrippledToe.Alerts.Push;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+
+namespace CrippledToe.Api;
+
+internal static class AlertEndpoints
+{
+    public static IEndpointRouteBuilder MapAlertEndpoints(this IEndpointRouteBuilder app)
+    {
+        var alerts = app.MapGroup("/api/alerts");
+
+        alerts.MapGet("", (IAlertService service) => service.List())
+            .WithName("ListAlerts")
+            .WithSummary("Every price alert, newest first: armed ones and ones that fired (with when and at what price).");
+
+        alerts.MapPost("", async Task<IResult> (NewPriceAlert body, IAlertService service, CancellationToken ct) =>
+            {
+                try
+                {
+                    var alert = await service.CreateAsync(body, ct).ConfigureAwait(false);
+                    return Results.Created($"/api/alerts/{alert.Id}", alert);
+                }
+                catch (AlertRequestException ex)
+                {
+                    return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+                }
+            })
+            .WithName("CreateAlert")
+            .WithSummary("Creates an armed alert. Refused when the price is already past the target.");
+
+        alerts.MapPut("/{id:guid}", (Guid id, AlertSwitch body, IAlertService service) =>
+                service.Switch(id, body.Enabled) is { } alert ? Results.Ok(alert) : Results.NotFound())
+            .WithName("SwitchAlert")
+            .WithSummary("Switches an alert on (re-arming one that fired) or off.");
+
+        alerts.MapDelete("/{id:guid}", (Guid id, IAlertService service) =>
+                service.Delete(id) ? Results.NoContent() : Results.NotFound())
+            .WithName("DeleteAlert");
+
+        var push = app.MapGroup("/api/push");
+
+        push.MapGet("", (IPushSender sender) => new PushStatus(sender.IsConfigured))
+            .WithName("GetPushStatus")
+            .WithSummary("Whether the backend can send push notifications (FCM set up).");
+
+        push.MapPut("/devices", (DeviceRegistration body, IDeviceRegistry devices) =>
+            {
+                try
+                {
+                    devices.Register(body);
+                    return Results.NoContent();
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+                }
+            })
+            .WithName("RegisterPushDevice")
+            .WithSummary("Registers this phone's FCM token so fired alerts reach it.");
+
+        push.MapDelete("/devices", ([FromBody] DeviceRegistration body, IDeviceRegistry devices) =>
+                devices.Remove(body.Token) ? Results.NoContent() : Results.NotFound())
+            .WithName("UnregisterPushDevice");
+
+        return app;
+    }
+}
+
+internal sealed record PushStatus(bool Configured);
+
+/// <summary>Tells every open app that an alert fired, so desktop users (no FCM there) see it too.</summary>
+internal sealed class HubAlertNotifier(IHubContext<PriceHub, IPriceClient> hub) : IAlertNotifier
+{
+    public Task NotifyAsync(PriceAlert alert, CancellationToken ct) => hub.Clients.All.AlertTriggered(alert);
+}

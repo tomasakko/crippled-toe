@@ -143,6 +143,58 @@ final coreFolder = wb.WidgetbookFolder(
         ),
       ],
     ),
+    wb.WidgetbookComponent(
+      name: 'SuiteSwitch',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Default',
+          builder: (context) => _top(
+            SuiteSwitch(
+              value: context.knobs.boolean(label: 'On', initialValue: true),
+              onChanged: context.knobs.boolean(label: 'Enabled', initialValue: true)
+                  ? (_) {}
+                  : null,
+              semanticLabel: 'Alert',
+            ),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'SuiteChoiceChips',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Coins',
+          builder: (context) => _top(
+            SuiteChoiceChips<String>(
+              semanticLabel: 'Coin',
+              choices: const [
+                SuiteChoice(value: 'BTC', label: 'BTC', tone: Tokens.colorCoinBtc),
+                SuiteChoice(value: 'ETH', label: 'ETH', tone: Tokens.colorCoinEth),
+                SuiteChoice(value: 'SOL', label: 'SOL', tone: Tokens.colorCoinSol),
+              ],
+              selected: 'SOL',
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+        wb.WidgetbookUseCase(
+          name: 'Amounts',
+          builder: (context) => _top(
+            SuiteChoiceChips<int>(
+              semanticLabel: 'Amount',
+              choices: const [
+                SuiteChoice(value: 25, label: '€25'),
+                SuiteChoice(value: 50, label: '€50'),
+                SuiteChoice(value: 100, label: '€100'),
+              ],
+              selected: 50,
+              onChanged: (_) {},
+            ),
+          ),
+        ),
+      ],
+    ),
   ],
 );
 
