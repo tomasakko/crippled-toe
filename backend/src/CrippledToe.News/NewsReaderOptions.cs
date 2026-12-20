@@ -67,6 +67,10 @@ public sealed class NewsReaderOptions
         new() { Name = "Bitcoin Magazine", Url = "https://bitcoinmagazine.com/feed" },
         // CoinDesk answered 429 to plain requests from a server (18 Dec 2026); its stories still arrive via Google News.
         new() { Name = "CoinDesk", Url = "https://www.coindesk.com/arc/outboundfeeds/rss/", Enabled = false },
+        // Reddit-like community talk, since Reddit closed its feeds and API (Nov 2026). lemmy.world asks for
+        // at most one request a minute; the 5-minute feed cache keeps well under that.
+        new() { Name = "Lemmy c/cryptocurrency", Url = "https://lemmy.world/feeds/c/cryptocurrency.xml?sort=New" },
+        new() { Name = "Lemmy c/bitcoin", Url = "https://lemmy.world/feeds/c/bitcoin.xml?sort=New" },
     ];
 }
 
