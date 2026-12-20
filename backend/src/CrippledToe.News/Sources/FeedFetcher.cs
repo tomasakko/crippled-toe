@@ -21,13 +21,17 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
     /// The feed's items, shared for <see cref="NewsReaderOptions.FeedCacheDuration"/>: reading news for several coins
     /// would otherwise download every publisher feed once per coin.
     /// </summary>
-    public async Task<IReadOnlyList<FeedItem>> FetchAsync(string url, CancellationToken ct)
+    public Task<IReadOnlyList<FeedItem>> FetchAsync(string url, CancellationToken ct) =>
+        FetchAsync(url, FeedParser.ParseAsync, ct);
+
+    /// <summary>Same, for a source whose answer isn't RSS or Atom, e.g. a JSON search API.</summary>
+    public async Task<IReadOnlyList<FeedItem>> FetchAsync(string url, ItemParser parse, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         if (!_cache.TryGetValue(url, out var cached) || cached.ExpiresAt <= now || cached.Load.IsFaulted || cached.Load.IsCanceled)
         {
             // Callers share one download, so it must not stop when one of them gives up.
-            cached = new CachedFeed(DownloadAsync(url, CancellationToken.None), now + options.Value.FeedCacheDuration);
+            cached = new CachedFeed(DownloadAsync(url, parse, CancellationToken.None), now + options.Value.FeedCacheDuration);
             _cache[url] = cached;
             foreach (var (key, entry) in _cache)
             {
@@ -37,9 +41,11 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
         return await cached.Load.WaitAsync(ct).ConfigureAwait(false);
     }
 
+    public delegate Task<IReadOnlyList<FeedItem>> ItemParser(Stream stream, CancellationToken ct);
+
     private sealed record CachedFeed(Task<IReadOnlyList<FeedItem>> Load, DateTimeOffset ExpiresAt);
 
-    private async Task<IReadOnlyList<FeedItem>> DownloadAsync(string url, CancellationToken ct)
+    private async Task<IReadOnlyList<FeedItem>> DownloadAsync(string url, ItemParser parse, CancellationToken ct)
     {
         var client = httpClientFactory.CreateClient(ClientName);
         for (var attempt = 0; ; attempt++)
@@ -50,7 +56,7 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
                 if (response.Content.Headers.ContentLength > MaxFeedBytes) throw TooBig();
                 await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 await using var limited = new LimitedStream(stream, MaxFeedBytes, TooBig);
-                return await FeedParser.ParseAsync(limited, ct).ConfigureAwait(false);
+                return await parse(limited, ct).ConfigureAwait(false);
             }
 
             var retryable = response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable;
@@ -87,7 +93,7 @@ internal sealed class FeedFetcher(IHttpClientFactory httpClientFactory, IOptions
                 var items = await job.Fetch(ct).ConfigureAwait(false);
                 return (Items: items, Status: new SourceStatus(job.Id, true, items.Count));
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or System.Xml.XmlException or FormatException
+            catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException or System.Xml.XmlException or System.Text.Json.JsonException or FormatException
                                        && !ct.IsCancellationRequested)
             {
                 var error = ex is TaskCanceledException ? "Timed out" : ex.Message;
