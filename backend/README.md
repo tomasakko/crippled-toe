@@ -1,7 +1,7 @@
 # backend/
 
 ASP.NET Core backend (.NET 10). Parts: Bitvavo read-only integration behind an exchange interface (phase 3),
-the news reader, and planned: LLM summaries (behind a model interface), SignalR for live prices, Postgres, and FCM for price alerts.
+the news reader with an LLM take per coin, live prices over SignalR and price alerts with FCM push (phase 6).
 
 | Project | What it is |
 |---|---|
@@ -12,6 +12,9 @@ the news reader, and planned: LLM summaries (behind a model interface), SignalR 
 | `tests/CrippledToe.News.Tests` | xUnit tests with fixture feeds (no network). |
 | `src/CrippledToe.Portfolio` | Exchange interface, the Bitvavo view-only connector and the portfolio service (class library). |
 | `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo (no network). |
+| `src/CrippledToe.Alerts` | Price alerts, the monitor that fires them on live prices, FCM push (class library). |
+| `tests/CrippledToe.Alerts.Tests` | xUnit tests with fake prices and notifiers. |
+| `src/CrippledToe.Core` | `JsonFile<T>`: small JSON files in the data folder (alerts, push devices). |
 
 ```sh
 dotnet test                                                      # from backend/
@@ -33,8 +36,14 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `PUT /api/exchanges/{id}/credentials` | Body `{ "apiKey", "apiSecret" }`. Checks the key with the exchange, then stores it encrypted. `204`, or `400` (malformed), `404` (unknown exchange), `422` (refused, with the exchange's reason), `429`, `502`. |
 | `DELETE /api/exchanges/{id}/credentials` | Forgets a key entered in the app (`204`). |
 | `GET /api/news/{symbol}` | Recent articles about one coin (newest first) and the AI take on them: `take.state` is `ready`, `notConfigured` (no Anthropic key), `noNews` or `error` (phase 5). `400` for anything that isn't a ticker; 30 reads a minute per client. |
+| `GET /api/alerts` | Every price alert, newest first: `{ id, symbol, direction (above/below), targetEur, enabled, createdAt, triggeredAt, triggeredPriceEur }` (phase 6). |
+| `POST /api/alerts` | Body `{ "symbol", "direction", "targetEur" }`. `201` with the alert, or `400` with a reason (not a ticker, price ≤ 0, no euro market, already past the target, more than 100 alerts). |
+| `PUT /api/alerts/{id}` | Body `{ "enabled" }`: switch off, or on (which re-arms an alert that fired). `404` when unknown. |
+| `DELETE /api/alerts/{id}` | `204`, or `404`. |
+| `GET /api/push` | `{ "configured" }`: whether FCM is set up. |
+| `PUT` / `DELETE /api/push/devices` | Body `{ "token", "platform" }`: (un)register a phone's FCM token. |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
-| SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. |
+| SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
 Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins only (the
 app's web build on this machine). Postgres comes when the first data needs storing.
@@ -141,6 +150,35 @@ Netherlands or the EU as relevant (`Takes:Country`).
 - **Demo:** `dotnet run --Takes:Source=Demo` writes a fake take from the headlines (it says so), to try the app without a key.
 - **First read is slow:** it fetches every feed (about 15 s), then waits for the LLM. A scheduled refresh with
   Postgres storage comes later.
+
+## Price alerts and push (phase 6)
+
+`AddPriceAlerts` (`CrippledToe.Alerts`): alerts are kept in `alerts.json` in the data folder (`Storage:DataDirectory`,
+default `%LOCALAPPDATA%\CrippledToe`). `AlertMonitor` (a hosted service) keeps the live price feed subscribed to every
+coin with an armed alert and checks them every 5 seconds (`Alerts:CheckInterval`). The first time a price crosses the
+target, the alert fires once: it switches itself off, keeps when and at what price it fired, and goes out through every
+`IAlertNotifier`: FCM push to registered phones, and `AlertTriggered` over the price hub to every open app (desktop has
+no FCM). Switching it on again re-arms it. A new alert whose price was already passed is refused, so it can't fire by
+accident.
+
+### Push notifications (Firebase Cloud Messaging, free)
+
+Push stays off until both sides are set up; alerts still show in the open app without it.
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com) (Spark plan, free; no
+   Analytics needed).
+2. **Android app:** add an Android app with package name `nl.crippledtoe.crippled_toe`, download
+   `google-services.json` and put it in `app/android/app/` (git-ignored). The next Android build picks it up.
+3. **Backend:** Project settings › Service accounts › Generate new private key. Save the JSON **outside the repo**,
+   e.g. `%LOCALAPPDATA%\CrippledToe\firebase-service-account.json`, then in `src/CrippledToe.Api`:
+   ```sh
+   dotnet user-secrets set "Push:Fcm:ProjectId" "<your-project-id>"
+   dotnet user-secrets set "Push:Fcm:CredentialsFile" "<path to the JSON>"
+   ```
+4. Open the app on the phone once: it asks for notification permission and registers its token
+   (`push-devices.json`). Tokens FCM rejects are dropped.
+
+The backend sends through the FCM HTTP v1 API with that service account (scope `firebase.messaging` only).
 
 ## News reader
 

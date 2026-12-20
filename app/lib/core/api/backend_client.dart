@@ -26,9 +26,17 @@ class BackendClient {
 
   static const defaultTimeout = Duration(seconds: 30);
   static const _json = {'Accept': 'application/json'};
+  static const _jsonBody = {..._json, 'Content-Type': 'application/json'};
 
   /// GETs [path] and decodes the JSON object, or throws [BackendUnavailableException].
-  Future<Map<String, dynamic>> getJson(String path, {Duration timeout = defaultTimeout}) async {
+  Future<Map<String, dynamic>> getJson(String path, {Duration timeout = defaultTimeout}) async =>
+      _decoded<Map<String, dynamic>>(await _getOk(path, timeout));
+
+  /// GETs [path] and decodes the JSON array, or throws [BackendUnavailableException].
+  Future<List<dynamic>> getJsonList(String path, {Duration timeout = defaultTimeout}) async =>
+      _decoded<List<dynamic>>(await _getOk(path, timeout));
+
+  Future<http.Response> _getOk(String path, Duration timeout) async {
     final response = await send(() => _client.get(baseUrl.resolve(path), headers: _json), timeout);
     if (response.statusCode != 200) {
       throw BackendUnavailableException(
@@ -37,20 +45,36 @@ class BackendClient {
         hint: 'Check the backend console for details.',
       );
     }
+    return response;
+  }
+
+  static T _decoded<T>(http.Response response) {
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return jsonDecode(utf8.decode(response.bodyBytes)) as T;
     } on Object {
       throw const BackendUnavailableException("The backend sent an answer the app can't read.");
     }
   }
 
+  /// POSTs [body] as JSON to [path]; the caller judges the status.
+  Future<http.Response> postJson(String path, Object body) => send(
+    () => _client.post(baseUrl.resolve(path), headers: _jsonBody, body: jsonEncode(body)),
+    defaultTimeout,
+  );
+
+  /// DELETEs [path], with an optional JSON [body]; the caller judges the status.
+  Future<http.Response> delete(String path, {Object? body}) => send(
+    () => _client.delete(
+      baseUrl.resolve(path),
+      headers: _jsonBody,
+      body: body == null ? null : jsonEncode(body),
+    ),
+    defaultTimeout,
+  );
+
   /// PUTs [body] as JSON to [path]; the caller judges the status.
   Future<http.Response> putJson(String path, Object body) => send(
-    () => _client.put(
-      baseUrl.resolve(path),
-      headers: {..._json, 'Content-Type': 'application/json'},
-      body: jsonEncode(body),
-    ),
+    () => _client.put(baseUrl.resolve(path), headers: _jsonBody, body: jsonEncode(body)),
     defaultTimeout,
   );
 

@@ -29,12 +29,22 @@ lib/
   features/
     portfolio/                  domain (Holding, Portfolio, PortfolioRepository), data (backend API + sample states), presentation
     news/                       per-coin news and AI take: domain (CoinNews), data (backend API + samples), the news sheet
+    alerts/                     price alerts: domain (PriceAlert), data (backend API, samples, fired alerts from the hub,
+                                push registration), the Alerts screen and AlertListener (in-app notice when one fires)
     core/config/app_config.dart API_BASE_URL and DEMO_DATA (--dart-define)
-    picks/ alerts/ settings/    placeholder screens until their phase
+    picks/ settings/            placeholder screens until their phase
 ```
 
 State is Riverpod 3 (plain providers, no code generation). Repositories are interfaces in `domain/` and are
 swapped with provider overrides, which is also how the tests inject fakes.
+
+## Push notifications (Android)
+
+`packages/android_push` is a small Android-only plugin that gives the app its FCM token. It replaces the official
+`firebase_messaging`, whose `firebase_core` dependency also builds for Windows and downloads the ~960 MB Firebase C++ SDK
+on every clean Windows build. Firebase starts from `android/app/google-services.json` (git-ignored; steps in
+`backend/README.md`, "Push notifications"). Without that file the app builds and runs as before, and alerts only show in
+the open app. Desktop gets fired alerts over the price hub instead.
 
 ## Design tokens and shared components: the app suite
 

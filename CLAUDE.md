@@ -2,7 +2,7 @@
 
 This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
 
-> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 19 Dec 2026 (phases 4 and 5).
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 20 Dec 2026 (phase 6).
 
 ---
 
@@ -54,9 +54,9 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ---
 
-## Current status (19 Dec 2026)
+## Current status (20 Dec 2026)
 
-**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do.**
+**Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do. Phase 6 (Alerts) is built (20 Dec 2026); push needs Toma's free Firebase project.**
 
 - **Portfolio overview: done**, in a sleek cyberpunk style that Toma approved.
   - Design canvas: https://claude.ai/artifact/93Joho6yxw4ExjUZBv9fW1
@@ -84,7 +84,13 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - **Code review (19 Dec 2026, Toma asked):** the `crippled-toe-code-review` skill ran over all code; fixes in PR #9 (rate limiting, security headers, AllowedHosts, feed size cap, tokens and suite components everywhere, shared formatting). It now runs before every push. Open: API and hub authentication (phase 7).
 - **Phase 4 (Real-time): done 19 Dec 2026** via PR #10. The backend keeps one connection to Bitvavo's public WebSocket (`ticker24h`) for exactly the coins any app watches, and pushes changes over SignalR (`/hubs/prices`). The app applies live prices at most every 500 ms and shows a LIVE badge. `LivePrices:Source=Simulated` gives a random walk; **demo wallet** (`Exchanges:Demo:Enabled=true`) shows sample coins at real prices, since Toma's Bitvavo account is empty.
 - **Phase 5 (News): built 19 Dec 2026** (PR #11). `GET /api/news/{symbol}` reads the free news reader, then Claude Haiku 5.5 (low effort, structured output) writes a take: summary, sentiment, where sources disagree; articles are untrusted input. Cached 15 min per coin, re-asked only when articles change. Key: `dotnet user-secrets set "Anthropic:ApiKey" "<key>"` in `backend/src/CrippledToe.Api`; without it the articles still show with setup steps. `Takes:Source=Demo` fakes the take. App: a news button per coin row opens a bottom sheet (phone) or side panel (desktop). Screenshots: `/mnt/project-files/screenshots/phase5/`. Not yet: the suggested € amount (phase 8, with the money rules), scheduled refresh and storage (with Postgres).
-- Next: Toma runs it with an Anthropic key and the real Bitvavo key; then **phase 6 (Alerts)**: price alerts with push notifications via FCM.
+- **Phase 6 (Alerts): built 20 Dec 2026** (Toma asked for phases 6, 7 and 8 on 20 Dec).
+  - Backend `src/CrippledToe.Alerts`: alerts in `alerts.json` in the data folder (`src/CrippledToe.Core`: `JsonFile<T>`, shared `Ticker`), `/api/alerts` (list, create, switch on/off, delete), `AlertMonitor` checks armed alerts against live prices every 5 s and fires each once (it then switches off; switching on re-arms). A target the price already passed is refused. Fired alerts go out by FCM push (HTTP v1 API with a service account, `/api/push/devices` for tokens) and by `AlertTriggered` on the price hub to every open app.
+  - App: Alerts screen to the approved design (Active / Triggered, coin-tinted rows with "Now €X · N% away", switches, new-alert form with coin chips, Above/Below and price; desktop puts the form beside the list); swipe to delete. An in-app notice shows when an alert fires. Push on Android through a small own plugin `app/packages/android_push`, because `firebase_core` makes every clean Windows build download the ~960 MB Firebase C++ SDK.
+  - App suite v0.4.0 (20 Dec): `SuiteSwitch`, `SuiteChoiceChips`, slider and progress themes, switch size tokens. The app pins `v0.4.0`.
+  - CI gets an `android` job (`flutter build apk --debug`).
+  - **Toma's step for push (free):** create a Firebase project, put `google-services.json` in `app/android/app/`, and set `Push:Fcm:ProjectId` + `Push:Fcm:CredentialsFile` in user secrets (steps in `backend/README.md`). Without it alerts still show in the open app.
+- Next: **phase 7 (CD)** with backend login, then **phase 8**. Still open from earlier: Toma's first run with an Anthropic key and the real Bitvavo key.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan
@@ -139,6 +145,6 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - Follow the phase order above. Don't start a later phase's work unless Toma asks for it.
 - Finish a screen's look and feel before moving to other screens.
 - Build designs on the design canvas first. Push to Figma only when Toma is fully happy, in as few calls as possible (Toma is on Figma's free Starter plan with limited MCP calls).
-- Never open a pull request without Toma's OK.
+- Work on a branch and merge through a pull request; PRs merge automatically once CI is green (Toma, 18 Dec 2026).
 - Communicate in English.
 - When a phase finishes, an open item is decided, or the plan changes, update this file.

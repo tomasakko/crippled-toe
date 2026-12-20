@@ -1,3 +1,4 @@
+using CrippledToe.Alerts;
 using CrippledToe.Api;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -31,6 +32,10 @@ builder.Services.AddSignalR().AddJsonProtocol(o =>
     o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHostedService<PriceBroadcaster>();
 
+// Price alerts: checked against live prices, sent by FCM push (Push:Fcm) and to the open app over SignalR.
+builder.Services.AddPriceAlerts(builder.Configuration);
+builder.Services.AddSingleton<IAlertNotifier, HubAlertNotifier>();
+
 // News per coin from free RSS feeds, with a Claude Haiku take (Takes:Source=Demo fakes it without a key).
 builder.Services.AddCoinNews(builder.Configuration);
 
@@ -51,6 +56,7 @@ app.MapInfoEndpoints();
 app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
 app.MapNewsEndpoints();
+app.MapAlertEndpoints();
 app.MapHub<PriceHub>(PriceHub.Path);
 
 await app.RunAsync();
