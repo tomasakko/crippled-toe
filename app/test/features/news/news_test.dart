@@ -172,7 +172,7 @@ void main() {
     final news = FakeNewsRepository(news: (symbol) => SampleNews.forCoin(symbol, 3, _now));
     final opened = await pumpAndOpenNews(tester, news);
 
-    expect(news.asked, ['BTC']);
+    expect(news.asked.where((s) => s == 'BTC'), ['BTC']);
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('BITCOIN NEWS'), findsOneWidget);
     expect(find.text('You hold €1,839.83 · 3 articles'), findsOneWidget);
@@ -252,6 +252,6 @@ void main() {
     expect(find.byKey(const Key('news-error')), findsOneWidget);
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(news.asked, ['BTC', 'BTC']);
+    expect(news.asked.where((s) => s == 'BTC'), ['BTC', 'BTC']);
   });
 }

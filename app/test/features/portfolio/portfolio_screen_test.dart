@@ -1,4 +1,7 @@
 import 'package:crippled_toe/core/api/backend_client.dart';
+import 'package:crippled_toe/core/widgets/max_rows_list.dart';
+import 'package:crippled_toe/features/news/data/sample_news.dart';
+import 'package:crippled_toe/features/news/presentation/news_providers.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/live_prices.dart';
@@ -25,6 +28,7 @@ Future<void> pumpScreen(
       overrides: [
         portfolioRepositoryProvider.overrideWithValue(repository),
         livePriceSourceProvider.overrideWithValue(livePrices ?? FakeLivePriceSource()),
+        newsRepositoryProvider.overrideWithValue(SampleNewsRepository()),
       ],
       child: MaterialApp(theme: SuiteTheme.cyber(), home: const PortfolioScreen()),
     ),
@@ -33,6 +37,62 @@ Future<void> pumpScreen(
 }
 
 void main() {
+  testWidgets('more than six rows scroll inside the height of six', (tester) async {
+    final many = Portfolio(
+      holdings: [
+        for (var i = 0; i < 8; i++)
+          Holding(symbol: 'C$i', name: 'Coin $i', amount: 1, priceEur: 100.0 - i),
+      ],
+      cashEur: 10,
+      exchanges: SamplePortfolios.full.exchanges,
+    );
+    await pumpScreen(tester, SamplePortfolioRepository(many), size: const Size(1440, 2400));
+
+    final list = find.byType(MaxRowsList);
+    final scroller = find.descendant(of: list, matching: find.byType(SingleChildScrollView));
+    expect(scroller, findsOneWidget);
+    final listBottom = tester.getBottomLeft(list).dy;
+    Finder row(String name) => find.descendant(of: list, matching: find.text(name));
+    expect(tester.getBottomLeft(row('Coin 5')).dy, lessThan(listBottom));
+    expect(tester.getTopLeft(row('Coin 6')).dy, greaterThan(listBottom));
+
+    await tester.drag(scroller, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('Euro cash').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('six rows or fewer show without an inner scroll', (tester) async {
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.full),
+      size: const Size(1440, 2400),
+    );
+
+    expect(
+      find.descendant(of: find.byType(MaxRowsList), matching: find.byType(SingleChildScrollView)),
+      findsNothing,
+    );
+  });
+
+  testWidgets('news on your coins sums up each coin and opens its news', (tester) async {
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.full),
+      size: const Size(1440, 2400),
+    );
+
+    expect(find.text('NEWS ON YOUR COINS'), findsOneWidget);
+    for (final h in SamplePortfolios.holdings) {
+      expect(find.byKey(Key('digest-${h.symbol}')), findsOneWidget);
+    }
+    final btc = find.byKey(const Key('digest-BTC'));
+    expect(find.descendant(of: btc, matching: find.textContaining('POSITIVE')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('digest-open-BTC')));
+    await tester.pumpAndSettle();
+    expect(find.text('BITCOIN NEWS'), findsOneWidget);
+  });
+
   testWidgets('live prices update the coin rows and show the LIVE badge', (tester) async {
     final live = FakeLivePriceSource();
     await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full), livePrices: live);

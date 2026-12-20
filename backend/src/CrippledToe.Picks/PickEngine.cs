@@ -24,16 +24,23 @@ internal static class PickEngine
     private const int WeeksPerMonth = 4;
     private static readonly CultureInfo Euro = CultureInfo.GetCultureInfo("nl-NL");
 
-    public static IReadOnlyList<Pick> Suggest(MoneyRules rules, decimal coinsValueEur, IReadOnlyList<CoinSignal> coins)
+    /// <param name="coinsValueEur">What all coins held are worth now.</param>
+    /// <param name="spentEur">Euros already spent per coin this budget period; it comes off the budget, its pools and steady buying.</param>
+    public static IReadOnlyList<Pick> Suggest(
+        MoneyRules rules, decimal coinsValueEur, IReadOnlyList<CoinSignal> coins, IReadOnlyDictionary<string, decimal>? spentEur = null)
     {
+        spentEur ??= new Dictionary<string, decimal>();
         var budget = rules.HasBudget ? rules.BudgetEur : (decimal?)null;
-        var pools = new Dictionary<bool, decimal?>
+        var spentBig = spentEur.Where(s => BigCoins.Contains(s.Key)).Sum(s => s.Value);
+        var spentSmall = spentEur.Values.Sum() - spentBig;
+        var pools = new Dictionary<bool, Pool>
         {
-            [true] = budget * rules.BigCoinSharePercent / 100m,
-            [false] = budget * (100 - rules.BigCoinSharePercent) / 100m,
+            [true] = new(budget * rules.BigCoinSharePercent / 100m, spentBig),
+            [false] = new(budget * (100 - rules.BigCoinSharePercent) / 100m, spentSmall),
         };
+        var budgetLeft = budget is { } b ? Math.Max(0, b - spentBig - spentSmall) : (decimal?)null;
 
-        var drafts = coins.Select(c => Draft(rules, budget, coinsValueEur, c))
+        var drafts = coins.Select(c => Draft(rules, budget, budgetLeft, coinsValueEur, spentEur.GetValueOrDefault(c.Symbol), c))
             .OrderByDescending(d => d.Wanted > 0)
             .ThenByDescending(d => d.Confidence)
             .ThenByDescending(d => d.Signal.IsHeld)
@@ -44,8 +51,9 @@ internal static class PickEngine
         foreach (var draft in drafts)
         {
             var isBig = BigCoins.Contains(draft.Signal.Symbol);
-            var amount = Allocate(rules, draft, pools[isBig], isBig);
-            if (pools[isBig] is { } left) pools[isBig] = left - amount;
+            var pool = pools[isBig];
+            var amount = Allocate(rules, draft, pool, isBig);
+            pool.Used += amount;
             if (amount == 0 && !draft.Signal.IsHeld) continue; // a "Start with" idea only shows when it suggests a buy
 
             picks.Add(new Pick(
@@ -65,10 +73,24 @@ internal static class PickEngine
         return [.. picks.OrderByDescending(p => p.IsHeld).ThenByDescending(p => p.SuggestedEur)];
     }
 
+    /// <summary>The share of the budget for big or small coins: <see cref="Size"/> is null without a budget.</summary>
+    private sealed class Pool(decimal? size, decimal spent)
+    {
+        public decimal? Size { get; } = size;
+
+        public decimal Spent { get; } = spent;
+
+        /// <summary>Suggested so far in this run.</summary>
+        public decimal Used { get; set; }
+
+        public decimal? Left => Size is { } s ? Math.Max(0, s - Spent - Used) : null;
+    }
+
     private sealed record DraftPick(
         CoinSignal Signal, CoinTake? Take, PickConfidence Confidence, decimal Wanted, bool IsSteady, decimal? Room, List<string> Notes);
 
-    private static DraftPick Draft(MoneyRules rules, decimal? budget, decimal coinsValueEur, CoinSignal coin)
+    private static DraftPick Draft(
+        MoneyRules rules, decimal? budget, decimal? budgetLeft, decimal coinsValueEur, decimal spentOnCoin, CoinSignal coin)
     {
         var take = coin.News?.Take is { State: TakeState.Ready, Take: { } t } ? t : null;
         var articleCount = coin.News?.Articles.Count ?? 0;
@@ -97,16 +119,22 @@ internal static class PickEngine
         if (rules.SteadyBuying && BigCoins.Contains(coin.Symbol))
         {
             var buys = rules is { BudgetPeriod: BudgetPeriod.Month, SteadyBuyingFrequency: BuyFrequency.Week } ? WeeksPerMonth : 1;
-            var steady = rules.MinBuyEur * buys;
+            var steadyPlan = rules.MinBuyEur * buys;
+            var steady = Math.Max(0, steadyPlan - spentOnCoin);
+            var every = rules.SteadyBuyingFrequency == BuyFrequency.Week ? "week" : "month";
+            var plan = buys > 1
+                ? $"Steady buying: {Money(rules.MinBuyEur)} every {every} ({Money(steadyPlan)} this month), whatever the news."
+                : $"Steady buying: {Money(steadyPlan)} every {every}, whatever the news.";
             if (steady > wanted)
             {
                 wanted = steady;
                 isSteady = true;
                 notes.Clear();
-                var every = rules.SteadyBuyingFrequency == BuyFrequency.Week ? "week" : "month";
-                notes.Add(buys > 1
-                    ? $"Steady buying: {Money(rules.MinBuyEur)} every {every} ({Money(steady)} this month), whatever the news."
-                    : $"Steady buying: {Money(steady)} every {every}, whatever the news.");
+                notes.Add(spentOnCoin > 0 ? $"{plan} You already bought {Money(spentOnCoin)}, so {Money(steady)} is left." : plan);
+            }
+            else if (spentOnCoin >= steadyPlan && wanted == 0)
+            {
+                notes.Add($"{plan} You already bought {Money(spentOnCoin)} this {PeriodWord(rules)}, so this one is done.");
             }
         }
 
@@ -117,8 +145,8 @@ internal static class PickEngine
             notes.Add($"Cool-down: up {dayChange:0}% in a day, and your rule says wait a day after +{rules.CoolDownJumpPercent}%.");
         }
 
-        // Max per coin, measured against the money in coins plus this period's budget.
-        var investedPlusBudget = coinsValueEur + (budget ?? 0);
+        // Max per coin, measured against the money in coins plus what is left of this period's budget.
+        var investedPlusBudget = coinsValueEur + (budgetLeft ?? 0);
         decimal? room = investedPlusBudget > 0 ? Math.Max(0, investedPlusBudget * rules.MaxPerCoinPercent / 100m - coin.HeldValueEur) : null;
         if (wanted > 0 && room is { } r && r < wanted)
         {
@@ -131,14 +159,19 @@ internal static class PickEngine
         return new DraftPick(coin, take, confidence, wanted, isSteady, room, notes);
     }
 
-    private static decimal Allocate(MoneyRules rules, DraftPick draft, decimal? poolLeft, bool isBig)
+    private static decimal Allocate(MoneyRules rules, DraftPick draft, Pool pool, bool isBig)
     {
         if (draft.Wanted <= 0) return 0;
         var amount = draft.Wanted;
-        if (poolLeft is { } pool && pool < amount)
+        var poolLeft = pool.Left;
+        if (poolLeft is { } left && left < amount)
         {
-            amount = Math.Max(0, pool);
-            draft.Notes.Add($"Limited by the {(isBig ? rules.BigCoinSharePercent : 100 - rules.BigCoinSharePercent)}% of your budget for {(isBig ? "big" : "small")} coins.");
+            amount = left;
+            var kind = isBig ? "big" : "small";
+            var share = isBig ? rules.BigCoinSharePercent : 100 - rules.BigCoinSharePercent;
+            draft.Notes.Add(pool.Spent > 0 && pool.Size is { } size
+                ? $"You already spent {Money(pool.Spent)} of the {Money(size)} for {kind} coins this {PeriodWord(rules)}."
+                : $"Limited by the {share}% of your budget for {kind} coins.");
         }
 
         amount = Math.Floor(amount);
@@ -200,5 +233,5 @@ internal static class PickEngine
 
     private static string PeriodWord(MoneyRules rules) => rules.BudgetPeriod == BudgetPeriod.Week ? "week" : "month";
 
-    private static string Money(decimal eur) => "€" + eur.ToString("#,0.##", Euro);
+    internal static string Money(decimal eur) => "€" + eur.ToString("#,0.##", Euro);
 }

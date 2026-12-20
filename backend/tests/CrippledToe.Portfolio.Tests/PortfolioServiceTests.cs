@@ -155,4 +155,42 @@ public sealed class PortfolioServiceTests
         Assert.Equal(1, paths.Count(p => p == "/v2/ticker/24h"));
         Assert.Equal(1, paths.Count(p => p == "/v2/BTC-EUR/candles"));
     }
+
+    [Fact]
+    public async Task Buys_count_euros_sent_plus_euro_fees_and_skip_the_rest()
+    {
+        var handler = Market().On("account/history", """
+            {"items":[
+              {"transactionId":"1","executedAt":"2026-12-10T09:00:00.000Z","type":"buy","priceCurrency":"EUR","priceAmount":"80000",
+               "sentCurrency":"EUR","sentAmount":"19.85","receivedCurrency":"BTC","receivedAmount":"0.00024812","feesCurrency":"EUR","feesAmount":"0.15","address":null},
+              {"transactionId":"2","executedAt":1765400000000,"type":"buy","sentCurrency":"EUR","sentAmount":20,"receivedCurrency":"eth",
+               "receivedAmount":"0.007","feesCurrency":"ETH","feesAmount":"0.00001"},
+              {"transactionId":"3","executedAt":"2026-12-11T09:00:00.000Z","type":"buy","sentCurrency":"USDC","sentAmount":"5",
+               "receivedCurrency":"KAS","receivedAmount":"50"}
+            ],"currentPage":1,"totalPages":1,"maxItems":100}
+            """);
+        await using var sp = FakeBitvavo.Services(handler);
+
+        var since = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        var history = await sp.GetRequiredService<IPortfolioService>().GetBuysAsync(since, CancellationToken.None);
+
+        Assert.Empty(history.Warnings);
+        Assert.Equal([("BTC", 20m), ("ETH", 20m)], history.Buys.Select(b => (b.Symbol, b.SpentEur)));
+        var query = handler.Requests.Single().RequestUri!.Query;
+        Assert.Contains("type=buy", query, StringComparison.Ordinal);
+        Assert.Contains($"fromDate={since.ToUnixTimeMilliseconds()}", query, StringComparison.Ordinal);
+        Assert.True(handler.Requests.Single().Headers.Contains("Bitvavo-Access-Signature"));
+    }
+
+    [Fact]
+    public async Task Unreadable_buys_give_a_warning_not_an_error()
+    {
+        var handler = Market().On("account/history", """{"errorCode":305,"error":"No active API key found."}""", System.Net.HttpStatusCode.Forbidden);
+        await using var sp = FakeBitvavo.Services(handler);
+
+        var history = await sp.GetRequiredService<IPortfolioService>().GetBuysAsync(FakeBitvavo.Now, CancellationToken.None);
+
+        Assert.Empty(history.Buys);
+        Assert.Contains("don't count against the budget", Assert.Single(history.Warnings), StringComparison.Ordinal);
+    }
 }

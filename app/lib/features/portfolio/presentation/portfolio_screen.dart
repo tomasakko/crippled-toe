@@ -7,7 +7,9 @@ import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/coin_colors.dart';
+import '../../../core/widgets/max_rows_list.dart';
 import '../../news/presentation/coin_news_sheet.dart';
+import '../../news/presentation/widgets/news_digest.dart';
 import '../domain/holding.dart';
 import 'portfolio_providers.dart';
 import 'widgets/allocation_panel.dart';
@@ -93,6 +95,9 @@ class _LivePortfolioBody extends ConsumerWidget {
     );
   }
 }
+
+/// Coin rows shown before the list scrolls, and coins in the news digest.
+const maxRowsShown = 6;
 
 class _PortfolioBody extends ConsumerWidget {
   const _PortfolioBody({required this.portfolio, required this.isLive, required this.onRefresh});
@@ -195,6 +200,13 @@ class _PortfolioBody extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final holdings = portfolio.holdings;
     final coinColors = coinColorsFor(holdings.map((h) => h.symbol));
+    void openNews(Holding h, Color color) => showCoinNews(
+      context,
+      symbol: h.symbol,
+      name: h.name,
+      color: color,
+      holdingText: h.valueEur == null ? null : 'You hold ${formatEur(h.valueEur!)}',
+    );
 
     final headline = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -252,22 +264,27 @@ class _PortfolioBody extends ConsumerWidget {
         ],
       ),
       const SizedBox(height: Tokens.space4),
-      for (final (i, h) in holdings.indexed) ...[
-        CoinRow(
-          holding: h,
-          color: coinColors[i],
-          period: period,
-          onOpenNews: () => showCoinNews(
-            context,
-            symbol: h.symbol,
-            name: h.name,
-            color: coinColors[i],
-            holdingText: h.valueEur == null ? null : 'You hold ${formatEur(h.valueEur!)}',
-          ),
-        ),
-        const SizedBox(height: Tokens.space3),
-      ],
-      if (portfolio.cashEur > 0) CashRow(cashEur: portfolio.cashEur),
+      MaxRowsList(
+        maxVisible: maxRowsShown,
+        children: [
+          for (final (i, h) in holdings.indexed)
+            CoinRow(
+              holding: h,
+              color: coinColors[i],
+              period: period,
+              onOpenNews: () => openNews(h, coinColors[i]),
+            ),
+          if (portfolio.cashEur > 0) CashRow(cashEur: portfolio.cashEur),
+        ],
+      ),
+      const SizedBox(height: Tokens.space7),
+      NewsDigest(
+        coins: [
+          for (final (i, h) in holdings.take(maxRowsShown).indexed)
+            (symbol: h.symbol, name: h.name, color: coinColors[i]),
+        ],
+        onOpen: (coin) => openNews(holdings.firstWhere((h) => h.symbol == coin.symbol), coin.color),
+      ),
     ];
   }
 

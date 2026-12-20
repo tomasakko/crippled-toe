@@ -95,6 +95,9 @@ PicksResult parsePicksResult(Map<String, dynamic> json) => PicksResult(
   rules: parseMoneyRules(json['rules'] as Map<String, dynamic>),
   isRulesSet: json['rulesSet'] as bool,
   suggestedTotalEur: _number(json['suggestedTotalEur']),
+  spentThisPeriodEur: _number(json['spentThisPeriodEur']),
+  budgetLeftEur: json['budgetLeftEur'] == null ? null : _number(json['budgetLeftEur']),
+  cashEur: _number(json['cashEur']),
   picks: [for (final p in json['picks'] as List<dynamic>) _parsePick(p as Map<String, dynamic>)],
   warnings: [for (final w in json['warnings'] as List<dynamic>? ?? const []) w as String],
 );

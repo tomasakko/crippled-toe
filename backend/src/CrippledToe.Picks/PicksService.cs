@@ -1,3 +1,4 @@
+using System.Globalization;
 using CrippledToe.News;
 using CrippledToe.News.Takes;
 using CrippledToe.Portfolio;
@@ -36,7 +37,7 @@ internal sealed partial class PicksService(
     private const int ParallelNewsReads = 2;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private (MoneyRules Rules, PicksResult Result)? _cached;
+    private (string Key, PicksResult Result)? _cached;
 
     public async Task<PicksResult> GetAsync(CancellationToken ct = default)
     {
@@ -45,12 +46,17 @@ internal sealed partial class PicksService(
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_cached is { } c && c.Rules == current && c.Result.MadeAt + CacheFor > clock.GetUtcNow())
+            // Wallet and buys are read every time, so a buy or deposit changes the picks at once.
+            var warnings = new List<string>();
+            var wallet = await WalletAsync(warnings, ct).ConfigureAwait(false);
+            var spent = await SpentAsync(current, warnings, ct).ConfigureAwait(false);
+            var key = CacheKey(current, wallet, spent);
+            if (_cached is { } c && c.Key == key && c.Result.MadeAt + CacheFor > clock.GetUtcNow())
             {
                 return c.Result with { RulesSet = saved is not null };
             }
-            var result = await MakeAsync(current, saved is not null, ct).ConfigureAwait(false);
-            _cached = (current, result);
+            var result = await MakeAsync(current, saved is not null, wallet, spent, warnings, ct).ConfigureAwait(false);
+            _cached = (key, result);
             return result;
         }
         finally
@@ -73,10 +79,10 @@ internal sealed partial class PicksService(
         return new PickHistory(judged.Count, judged.Count(o => o.WasRight == true), [.. outcomes.AsEnumerable().Reverse().Take(MaxRecentHistory)]);
     }
 
-    private async Task<PicksResult> MakeAsync(MoneyRules current, bool rulesSet, CancellationToken ct)
+    private async Task<PicksResult> MakeAsync(
+        MoneyRules current, bool rulesSet, Wallet wallet, Dictionary<string, decimal> spent, List<string> warnings, CancellationToken ct)
     {
-        var warnings = new List<string>();
-        var holdings = await HoldingsAsync(warnings, ct).ConfigureAwait(false);
+        var holdings = wallet.Holdings;
         var symbols = holdings.Keys
             .Concat(KnownCoins.All.Select(c => c.Symbol))
             .Distinct(StringComparer.Ordinal)
@@ -95,28 +101,77 @@ internal sealed partial class PicksService(
                 newsBySymbol.GetValueOrDefault(symbol)))
             .ToList();
 
-        var picks = PickEngine.Suggest(current, holdings.Values.Sum(), signals);
+        var picks = PickEngine.Suggest(current, holdings.Values.Sum(), signals, spent);
         log.Record(picks, quotes.ToDictionary(q => q.Key, q => q.Value.PriceEur, StringComparer.Ordinal));
-        return new PicksResult(clock.GetUtcNow(), current, rulesSet, picks.Sum(p => p.SuggestedEur), picks, warnings);
+        var spentTotal = spent.Values.Sum();
+        var suggested = picks.Sum(p => p.SuggestedEur);
+        if (suggested > wallet.CashEur)
+        {
+            warnings.Add($"These picks add up to {PickEngine.Money(suggested)} and you have {PickEngine.Money(wallet.CashEur)} in cash: deposit {PickEngine.Money(suggested - wallet.CashEur)} to follow them all.");
+        }
+        return new PicksResult(
+            clock.GetUtcNow(),
+            current,
+            rulesSet,
+            suggested,
+            spentTotal,
+            current.HasBudget ? Math.Max(0, current.BudgetEur - spentTotal) : null,
+            wallet.CashEur,
+            picks,
+            warnings);
     }
 
-    /// <summary>Value in euros per coin held. An unreachable exchange gives a warning and counts as empty.</summary>
-    private async Task<Dictionary<string, decimal>> HoldingsAsync(List<string> warnings, CancellationToken ct)
+    /// <summary>Value in euros per coin held, plus euro cash.</summary>
+    private sealed record Wallet(Dictionary<string, decimal> Holdings, decimal CashEur);
+
+    /// <summary>An unreachable exchange gives a warning and counts as empty.</summary>
+    private async Task<Wallet> WalletAsync(List<string> warnings, CancellationToken ct)
     {
         try
         {
             var snapshot = await portfolio.GetPortfolioAsync(ct).ConfigureAwait(false);
             warnings.AddRange(snapshot.Exchanges.Where(e => e.State == ExchangeState.Error).Select(e => $"{e.Name}: {e.Message}"));
-            return snapshot.Holdings
+            var holdings = snapshot.Holdings
                 .Where(h => h.Amount > 0)
                 .ToDictionary(h => h.Symbol, h => h.ValueEur ?? 0, StringComparer.Ordinal);
+            return new Wallet(holdings, snapshot.CashEur);
         }
         catch (ExchangeException ex)
         {
             warnings.Add($"Your holdings could not be read ({ex.Message}), so every coin counts as new.");
-            return new(StringComparer.Ordinal);
+            return new Wallet(new(StringComparer.Ordinal), 0);
         }
     }
+
+    /// <summary>Euros spent per coin since this budget period started, in the backend's own time zone.</summary>
+    private async Task<Dictionary<string, decimal>> SpentAsync(MoneyRules current, List<string> warnings, CancellationToken ct)
+    {
+        if (!current.HasBudget) return new(StringComparer.Ordinal);
+        var history = await portfolio.GetBuysAsync(PeriodStart(current.BudgetPeriod, clock), ct).ConfigureAwait(false);
+        warnings.AddRange(history.Warnings);
+        return history.Buys
+            .GroupBy(b => b.Symbol, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Sum(b => b.SpentEur), StringComparer.Ordinal);
+    }
+
+    /// <summary>Midnight on the first of the month, or on Monday for a weekly budget, local time.</summary>
+    internal static DateTimeOffset PeriodStart(BudgetPeriod period, TimeProvider clock)
+    {
+        var zone = clock.LocalTimeZone;
+        var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).Date;
+        var start = period == BudgetPeriod.Week
+            ? today.AddDays(-(((int)today.DayOfWeek + 6) % 7))
+            : new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        return new DateTimeOffset(start, zone.GetUtcOffset(start));
+    }
+
+    /// <summary>Changes when the rules, the coins held, the cash or this period's buys change; not on every price move.</summary>
+    private static string CacheKey(MoneyRules current, Wallet wallet, Dictionary<string, decimal> spent) => string.Join(
+        '|',
+        current.ToString(),
+        string.Join(',', wallet.Holdings.Keys.Order(StringComparer.Ordinal)),
+        wallet.CashEur.ToString(CultureInfo.InvariantCulture),
+        string.Join(',', spent.OrderBy(s => s.Key, StringComparer.Ordinal).Select(s => $"{s.Key}={s.Value.ToString(CultureInfo.InvariantCulture)}")));
 
     private async Task<IReadOnlyDictionary<string, CoinQuote>> QuotesAsync(List<string> symbols, List<string> warnings, CancellationToken ct)
     {
