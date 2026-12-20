@@ -56,7 +56,7 @@ class Pick {
   final List<PickSource> sources;
 
   String get actionLabel => switch (this) {
-    Pick(action: PickAction.hold, isHeld: false) => 'Not this time',
+    Pick(action: PickAction.hold, isHeld: false) => 'Not now',
     Pick(action: PickAction.hold) => 'Hold, don’t add',
     Pick(isSteadyBuy: true) => 'Steady buy',
     Pick(isHeld: true) => 'Add more',
