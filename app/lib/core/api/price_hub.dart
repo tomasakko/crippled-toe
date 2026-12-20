@@ -7,8 +7,12 @@ import 'package:signalr_netcore/signalr_client.dart';
 const priceHubPath = '/hubs/prices';
 
 /// A connection to the price hub that reconnects by itself; call `start()` to open it.
-HubConnection buildPriceHub(Uri baseUrl) => HubConnectionBuilder()
-    .withUrl(baseUrl.resolve(priceHubPath).toString())
+/// The [token] goes along as the hub's access token (a query parameter on WebSockets).
+HubConnection buildPriceHub(Uri baseUrl, {String? token}) => HubConnectionBuilder()
+    .withUrl(
+      baseUrl.resolve(priceHubPath).toString(),
+      options: HttpConnectionOptions(accessTokenFactory: token == null ? null : () async => token),
+    )
     .withAutomaticReconnect(reconnectPolicy: _KeepRetrying())
     .build();
 

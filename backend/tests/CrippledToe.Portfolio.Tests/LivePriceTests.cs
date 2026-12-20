@@ -101,7 +101,7 @@ public sealed class LivePriceTests
             {
                 BitvavoWebSocketUrl = server.Url,
                 MaxReconnectDelay = TimeSpan.FromMilliseconds(50),
-                IdleTimeout = TimeSpan.FromMilliseconds(500),
+                IdleTimeout = TimeSpan.FromSeconds(2), // long enough for a slow CI runner between steps
             }),
             TimeProvider.System,
             NullLogger<BitvavoTickerFeed>.Instance);

@@ -16,6 +16,7 @@ internal static class InfoEndpoints
                     ?? "0.0.0",
                 Environment: env.EnvironmentName,
                 ServerTime: clock.GetUtcNow()))
+            .AllowAnonymous()
             .WithName("GetInfo")
             .WithSummary("Name, version and server time of the API.");
         return app;

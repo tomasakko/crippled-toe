@@ -8,9 +8,27 @@ Personal use and portfolio project.
 
 ## Status
 
-Phase 1 (design) is done. Phase 2 (foundation) is in place: the Flutter app skeleton, the ASP.NET Core API and CI
-(format, analyze and test for the app, backend and design tokens on every push and pull request).
-See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current status.
+Phases 1 to 6 are done (design, foundation, portfolio, live prices, news, price alerts); phase 7 adds releases and a
+login. See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current status.
+
+## Releases
+
+Every change on `main` builds a [GitHub Release](../../releases) (`.github/workflows/release.yml`) with:
+
+| File | What |
+|---|---|
+| `crippled-toe.apk` | The Android app. Install it on the phone (allow "install unknown apps" once). |
+| `crippled-toe-web.zip` | The web version, with Widgetbook under `/widgetbook/`. |
+| `crippled-toe-backend-win-x64.zip` / `-linux-x64.zip` | The backend; needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run `CrippledToe.Api.exe --urls http://localhost:5080`. |
+
+Optional repository secrets turn on more, all free:
+
+| Secret / variable | Effect |
+|---|---|
+| `GOOGLE_SERVICES_JSON` (contents of `google-services.json`) | Push notifications in the APK. |
+| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | A fixed signing key, so a new APK installs over the old one. Without them each build is signed with that runner's debug key and the old app must be uninstalled first. Make one with `keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias crippled-toe`, then `base64 -w0 release.jks`. |
+| `FIREBASE_SERVICE_ACCOUNT` + variable `FIREBASE_PROJECT_ID` | Deploys the web version and Widgetbook to Firebase Hosting (`https://<project>.web.app`, Spark plan). |
+| Variable `API_BASE_URL` | The backend address the builds start with (default `http://localhost:5080`; changeable in the app). |
 
 ## Layout
 
@@ -18,7 +36,7 @@ See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current st
 |---|---|
 | `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the app suite |
 | `backend/` | ASP.NET Core API + the free RSS news reader |
-| `.github/workflows/` | CI: format, analyze, test |
+| `.github/workflows/` | CI (format, analyze, test, APK build) and the release workflow |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
 
 Design tokens and shared components live in the app suite, [`tomasakko/app-suite`](https://github.com/tomasakko/app-suite),

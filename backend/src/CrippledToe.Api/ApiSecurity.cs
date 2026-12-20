@@ -16,8 +16,15 @@ internal static class ApiSecurity
     private const int CredentialAttemptsPerMinute = 10;
     private const int NewsReadsPerMinute = 30;
 
-    public static IServiceCollection AddApiSecurity(this IServiceCollection services)
+    public static IServiceCollection AddApiSecurity(this IServiceCollection services, IConfiguration configuration)
     {
+        // Loopback origins (the web build on this machine) plus the deployed web app, from Cors:Origins.
+        var origins = configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
+        services.AddCors(o => o.AddDefaultPolicy(p => p
+            .SetIsOriginAllowed(origin => IsAllowedOrigin(origin, origins))
+            .WithMethods("GET", "POST", "PUT", "DELETE")
+            .AllowAnyHeader()));
+
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -55,6 +62,10 @@ internal static class ApiSecurity
         if (context.Request.Path.StartsWithSegments("/api")) headers.CacheControl = "no-store";
         return next();
     }
+
+    private static bool IsAllowedOrigin(string origin, string[] configured) =>
+        configured.Contains(origin, StringComparer.OrdinalIgnoreCase) ||
+        (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback);
 
     private static string ClientKey(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 

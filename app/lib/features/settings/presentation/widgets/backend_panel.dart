@@ -1,0 +1,139 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
+
+import '../../../../core/api/backend_providers.dart';
+import '../settings_providers.dart';
+
+/// Server address and sign-in. Needed once the backend has a password, e.g. on a phone or the web version.
+class BackendPanel extends ConsumerStatefulWidget {
+  const BackendPanel({super.key});
+
+  @override
+  ConsumerState<BackendPanel> createState() => _BackendPanelState();
+}
+
+class _BackendPanelState extends ConsumerState<BackendPanel> {
+  late final _url = TextEditingController(
+    text: ref.read(backendSettingsProvider).baseUrl.toString(),
+  );
+  final _password = TextEditingController();
+  var _isBusy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() {
+      _isBusy = true;
+      _error = null;
+    });
+    try {
+      await action();
+      _password.clear();
+      ref.invalidate(authStatusProvider);
+    } on Object catch (e) {
+      _error = e is LoginException ? e.message : '$e';
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _saveUrl() async {
+    final url = Uri.tryParse(_url.text.trim());
+    if (url == null || !(url.isScheme('http') || url.isScheme('https')) || url.host.isEmpty) {
+      setState(() => _error = 'Enter an address like http://192.168.1.20:5080.');
+      return;
+    }
+    await _run(() => ref.read(backendSettingsProvider.notifier).setBaseUrl(url));
+  }
+
+  Future<void> _signIn() =>
+      _run(() => ref.read(backendSettingsProvider.notifier).signIn(_password.text));
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = SuiteColors.of(context);
+    final settings = ref.watch(backendSettingsProvider);
+    final status = ref.watch(authStatusProvider);
+    final error = _error;
+
+    final statusText = switch (status) {
+      AsyncValue(value: AuthStatus(isSignedIn: true, hasPassword: false)) =>
+        'Setup mode: no password yet, so only this computer can use the backend.',
+      AsyncValue(value: AuthStatus(isSignedIn: true)) => 'Signed in.',
+      AsyncValue(value: AuthStatus(hasPassword: false)) =>
+        'The backend has no password yet. Set one on the computer that runs it.',
+      AsyncValue(value: AuthStatus()) => 'Not signed in.',
+      AsyncValue(:final error?) => '$error',
+      _ => 'Checking…',
+    };
+    final needsLogin = switch (status.value) {
+      AuthStatus(hasPassword: true, isSignedIn: false) => true,
+      _ => false,
+    };
+
+    return SuitePanel(
+      padding: const EdgeInsets.all(Tokens.space55),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'BACKEND',
+            style: text.headlineSmall?.copyWith(fontSize: Tokens.fontSizeLg, color: colors.accent),
+          ),
+          const SizedBox(height: Tokens.space3),
+          Text(statusText, key: const Key('auth-status'), style: text.bodyMedium),
+          const SizedBox(height: Tokens.space5),
+          TextField(
+            key: const Key('backend-url'),
+            controller: _url,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Server address'),
+            onSubmitted: (_) => _saveUrl(),
+          ),
+          const SizedBox(height: Tokens.space3),
+          OutlinedButton(
+            onPressed: _isBusy ? null : _saveUrl,
+            child: const Text('Use this address'),
+          ),
+          if (needsLogin) ...[
+            const SizedBox(height: Tokens.space5),
+            TextField(
+              key: const Key('backend-password'),
+              controller: _password,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(labelText: 'Backend password'),
+              onSubmitted: (_) => _signIn(),
+            ),
+            const SizedBox(height: Tokens.space3),
+            FilledButton(
+              key: const Key('sign-in'),
+              onPressed: _isBusy ? null : _signIn,
+              child: const Text('Sign in'),
+            ),
+          ],
+          if (settings.isSignedIn) ...[
+            const SizedBox(height: Tokens.space5),
+            OutlinedButton(
+              key: const Key('sign-out'),
+              onPressed: _isBusy
+                  ? null
+                  : () => _run(ref.read(backendSettingsProvider.notifier).signOut),
+              child: const Text('Sign out on this device'),
+            ),
+          ],
+          if (error != null) ...[const SizedBox(height: Tokens.space4), SuiteNotice(text: error)],
+        ],
+      ),
+    );
+  }
+}

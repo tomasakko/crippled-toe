@@ -30,6 +30,8 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 
 | Route | What |
 |---|---|
+| `POST /api/auth/login` | Body `{ "password" }`. `200 { token, expiresAt }` (90 days), `401` wrong password, `409` no password set yet; 10 tries a minute (phase 7). |
+| `GET /api/auth/status` | `{ passwordSet, signedIn }` for this request. |
 | `GET /health` | Health check (`Healthy`). |
 | `GET /api/info` | Name, version, environment and server time. |
 | `GET /api/portfolio` | Holdings from every connected exchange, valued in euros, plus each exchange's state (phase 3). |
@@ -45,8 +47,37 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
-Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins only (the
-app's web build on this machine). Postgres comes when the first data needs storing.
+Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins (the
+app's web build on this machine) and from the origins in `Cors:Origins` (the hosted web version). Postgres comes when the first data needs storing.
+
+## Login (phase 7)
+
+Every endpoint needs a login except `/health`, `/api/info` and `/api/auth/*` (deny by default). The backend has one
+password, its owner's:
+
+```sh
+cd src/CrippledToe.Api
+dotnet user-secrets set "Auth:Password" "<a long password>"     # on a server: env var Auth__Password
+```
+
+The app signs in under **Settings › Backend** and keeps the token in the platform's secure store; it is sent as
+`Authorization: Bearer <token>` (the price hub takes it as `access_token`). Tokens are Data Protection payloads that
+expire after 90 days (`Auth:SessionLifetime`) and carry a fingerprint of the password, so **changing the password signs
+every device out**.
+
+**Setup mode:** without a password, only calls from this machine (loopback) get in, without login, so the desktop app
+keeps working out of the box. Set a password before anything else can reach the backend, and always before putting it
+behind a reverse proxy (a proxy on the same machine looks like loopback).
+
+### Using the backend from a phone or the web version
+
+1. Set a password (above).
+2. Listen on the network and accept your PC's address, e.g. for `192.168.1.20`:
+   `dotnet run --project src/CrippledToe.Api --urls http://0.0.0.0:5080 --AllowedHosts "localhost;192.168.1.20"`.
+3. In the app: Settings › Backend › Server address `http://192.168.1.20:5080`, then sign in.
+4. For the hosted web version also allow its origin: `--Cors:Origins:0 https://<project>.web.app`.
+
+Plain http is fine on a home network for now; use https once the backend is hosted.
 
 ## Live prices (phase 4)
 

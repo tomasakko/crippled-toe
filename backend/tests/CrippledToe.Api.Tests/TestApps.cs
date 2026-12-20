@@ -11,7 +11,7 @@ namespace CrippledToe.Api.Tests;
 /// <summary>Test hosts: simulated prices at a fixed €80,000 and a fresh data folder.</summary>
 internal static class TestApps
 {
-    public static WebApplicationFactory<Program> Simulated(WebApplicationFactory<Program> factory) => factory.WithWebHostBuilder(b => b
+    public static WebApplicationFactory<Program> Simulated(ApiFactory factory) => factory.WithWebHostBuilder(b => b
         .UseSetting("LivePrices:Source", "Simulated")
         .UseSetting("LivePrices:SimulatedInterval", "00:00:00.050")
         .UseSetting("Storage:DataDirectory", Directory.CreateTempSubdirectory("crippled-toe-api-tests-").FullName)
@@ -22,6 +22,7 @@ internal static class TestApps
         {
             o.HttpMessageHandlerFactory = _ => app.Server.CreateHandler();
             o.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.LongPolling;
+            o.AccessTokenProvider = () => Task.FromResult<string?>(ApiFactory.SessionToken(app));
         })
         .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)))
         .Build();
