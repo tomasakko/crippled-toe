@@ -11,7 +11,7 @@ namespace CrippledToe.News;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="INewsReader"/> with publisher RSS feeds and Google News as sources.
+    /// Registers <see cref="INewsReader"/> with publisher RSS feeds, Google News and Hacker News as sources.
     /// Settings come from the "News" section when <paramref name="configuration"/> is given.
     /// </summary>
     public static IServiceCollection AddNewsReader(
@@ -40,6 +40,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<FeedFetcher>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INewsSource, RssFeedSource>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<INewsSource, GoogleNewsSource>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<INewsSource, HackerNewsSource>());
         services.TryAddSingleton<INewsReader, NewsReader>();
         return services;
     }

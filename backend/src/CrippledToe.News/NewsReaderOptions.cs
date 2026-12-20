@@ -12,6 +12,8 @@ public sealed class NewsReaderOptions
 
     public YouTubeOptions YouTube { get; set; } = new();
 
+    public HackerNewsOptions HackerNews { get; set; } = new();
+
     /// <summary>Articles older than this are dropped.</summary>
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(3);
 
@@ -71,7 +73,15 @@ public sealed class NewsReaderOptions
         // at most one request a minute; the 5-minute feed cache keeps well under that.
         new() { Name = "Lemmy c/cryptocurrency", Url = "https://lemmy.world/feeds/c/cryptocurrency.xml?sort=New" },
         new() { Name = "Lemmy c/bitcoin", Url = "https://lemmy.world/feeds/c/bitcoin.xml?sort=New" },
+        // Official coin forums (Discourse). Topics rarely name the coin, so each feed counts for its own coin,
+        // and only its newest topics, so a busy forum can't push the news out of the list.
+        new() { Name = "Delving Bitcoin", Url = "https://delvingbitcoin.org/latest.rss", Coin = "BTC", MaxItems = ForumMaxItems },
+        new() { Name = "Ethereum Research", Url = "https://ethresear.ch/latest.rss", Coin = "ETH", MaxItems = ForumMaxItems },
+        new() { Name = "Solana Forum", Url = "https://forum.solana.com/latest.rss", Coin = "SOL", MaxItems = ForumMaxItems },
+        new() { Name = "Cardano Forum", Url = "https://forum.cardano.org/latest.rss", Coin = "ADA", MaxItems = ForumMaxItems },
     ];
+
+    private const int ForumMaxItems = 5;
 }
 
 public sealed class FeedOptions
@@ -79,6 +89,31 @@ public sealed class FeedOptions
     public string Name { get; set; } = "";
     public string Url { get; set; } = "";
     public bool Enabled { get; set; } = true;
+
+    /// <summary>Ticker every item counts for, for a feed about one coin (e.g. its forum). Null: tag by mentions.</summary>
+    public string? Coin { get; set; }
+
+    /// <summary>Keep only this many newest items of the feed. Null: keep all.</summary>
+    public int? MaxItems { get; set; }
+}
+
+/// <summary>
+/// Hacker News stories per coin through the free, official Algolia search API (no key). Only stories whose
+/// headline names the coin count, and only those with some votes, so throwaway posts stay out.
+/// </summary>
+public sealed class HackerNewsOptions
+{
+    public bool Enabled { get; set; } = true;
+
+    public int MinPoints { get; set; } = 5;
+
+    public int MaxResults { get; set; } = 20;
+
+    public static string SearchUrl(Coin coin, HackerNewsOptions o) =>
+        "https://hn.algolia.com/api/v1/search_by_date?tags=story"
+        + $"&query={Uri.EscapeDataString(coin.Name)}"
+        + $"&numericFilters={Uri.EscapeDataString($"points>={o.MinPoints}")}"
+        + $"&hitsPerPage={o.MaxResults}";
 }
 
 public sealed class GoogleNewsOptions
