@@ -11,6 +11,16 @@ Personal use and portfolio project.
 Phases 1 to 6 are done (design, foundation, portfolio, live prices, news, price alerts); phase 7 adds releases and a
 login. See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current status.
 
+## Start it on your PC
+
+Double-click **`start.bat`** in the repo folder (Windows). It updates the code from `main` (skipped when you have local
+changes or are on another branch), starts the backend in its own window, waits until it answers on
+`http://localhost:5080`, then runs the desktop app. Closing the app stops the backend too. Needs Git, the .NET 10 SDK and
+Flutter on your PATH.
+
+From a terminal, `start.bat -Demo` uses the demo wallet (sample coins at real prices) and `start.bat -NoPull` skips the
+update. The script itself is `tools/start/start.ps1`.
+
 ## Releases
 
 Every change on `main` builds a [GitHub Release](../../releases) (`.github/workflows/release.yml`) with:
@@ -37,6 +47,7 @@ Optional repository secrets turn on more, all free:
 | `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the app suite |
 | `backend/` | ASP.NET Core API + the free RSS news reader |
 | `.github/workflows/` | CI (format, analyze, test, APK build) and the release workflow |
+| `tools/start/` | The script behind `start.bat` |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
 
 Design tokens and shared components live in the app suite, [`tomasakko/app-suite`](https://github.com/tomasakko/app-suite),
