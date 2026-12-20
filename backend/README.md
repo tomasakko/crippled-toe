@@ -280,7 +280,11 @@ Settings (`appsettings.json`, every key optional; lists replace the defaults):
 ```
 
 Reddit is not a source: it stopped its RSS feeds on 13 Nov 2026, stopped taking new public API apps on
-31 Oct 2026 and ends the public Data API in March 2027.
+31 Oct 2026 and ends the public Data API in March 2027. For community talk the reader follows two **Lemmy**
+communities instead (lemmy.world `c/cryptocurrency` and `c/bitcoin`): Lemmy is an open, Reddit-like forum with free
+RSS per community. They are quiet (a few posts a week), so most reads get nothing from them; add busier communities to
+`News:Feeds` when you find them. Checked 20 Dec 2026: Bluesky's public search answers 403 to servers, hnrss was down,
+and Mastodon hashtag feeds were mostly spam, so none of those are used.
 
 More sources (such as the NewsData.io free plan) plug in by implementing `INewsSource`
 and registering it; the reader merges every registered source.
