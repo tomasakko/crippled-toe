@@ -25,6 +25,15 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
     public Task<List<StakingBalanceDto>> GetStakingBalanceAsync(ExchangeCredentials credentials, CancellationToken ct) =>
         SendAsync<List<StakingBalanceDto>>("stakingBalance", credentials, ct);
 
+    public const int HistoryPageSize = 100;
+
+    /// <summary>One page of the account's buys since <paramref name="since"/>, newest first.</summary>
+    public Task<AccountHistoryDto> GetBuyHistoryAsync(ExchangeCredentials credentials, DateTimeOffset since, int page, CancellationToken ct) =>
+        SendAsync<AccountHistoryDto>(
+            string.Create(CultureInfo.InvariantCulture, $"account/history?type=buy&fromDate={since.ToUnixTimeMilliseconds()}&maxItems={HistoryPageSize}&page={page}"),
+            credentials,
+            ct);
+
     // Public market data.
     public Task<List<Ticker24hDto>> GetTickers24hAsync(CancellationToken ct) => SendAsync<List<Ticker24hDto>>("ticker/24h", null, ct);
 
@@ -125,6 +134,12 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         _ => null,
     };
 
+    /// <summary>Bitvavo documents ISO 8601 text; accept Unix milliseconds too.</summary>
+    internal static DateTimeOffset? ReadTime(JsonElement value) =>
+        TryReadInt64(value, out var ms) ? DateTimeOffset.FromUnixTimeMilliseconds(ms)
+        : DateTimeOffset.TryParse(ReadText(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at
+        : null;
+
     private static bool TryReadInt64(JsonElement value, out long result)
     {
         result = 0;
@@ -146,6 +161,18 @@ internal sealed record StakingBalanceDto(string Symbol, string? Amount);
 internal sealed record Ticker24hDto(string Market, string? Open, string? Last);
 
 internal sealed record AssetDto(string Symbol, string? Name);
+
+internal sealed record AccountHistoryDto(List<TransactionDto>? Items, int CurrentPage, int TotalPages);
+
+/// <summary>A buy sends euros (<c>sentCurrency</c> EUR) and receives the coin; fees are separate.</summary>
+internal sealed record TransactionDto(
+    string? Type,
+    JsonElement ExecutedAt,
+    string? SentCurrency,
+    JsonElement SentAmount,
+    string? ReceivedCurrency,
+    string? FeesCurrency,
+    JsonElement FeesAmount);
 
 internal sealed record ErrorDto(int ErrorCode, string? Error);
 

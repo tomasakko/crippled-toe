@@ -22,10 +22,12 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
         store.Find(ExchangeId)
         ?? (options.Value.IsConfigured ? new ExchangeCredentials(options.Value.ApiKey, options.Value.ApiSecret) : null);
 
+    /// <summary>Enough pages for any month of personal buying; older pages are never needed for one period.</summary>
+    public const int MaxHistoryPages = 5;
+
     public async Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct)
     {
-        var credentials = Credentials
-            ?? throw new ExchangeException(ExchangeErrorKind.Unauthorized, "Bitvavo is not connected: no API key is set.");
+        var credentials = RequireCredentials();
 
         var balanceTask = client.GetBalanceAsync(credentials, ct);
         var stakingTask = client.GetStakingBalanceAsync(credentials, ct);
@@ -52,6 +54,37 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
 
         return [.. bySymbol.Values.Where(b => b.Total > 0)];
     }
+
+    public async Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct)
+    {
+        var credentials = RequireCredentials();
+        var buys = new List<ExchangeBuy>();
+        for (var page = 1; page <= MaxHistoryPages; page++)
+        {
+            var history = await client.GetBuyHistoryAsync(credentials, since, page, ct).ConfigureAwait(false);
+            buys.AddRange((history.Items ?? []).Select(ToBuy).OfType<ExchangeBuy>());
+            if (page >= history.TotalPages) break;
+        }
+        return buys;
+    }
+
+    private static ExchangeBuy? ToBuy(TransactionDto t)
+    {
+        if (!string.Equals(t.Type, "buy", StringComparison.OrdinalIgnoreCase)
+            || !IsEuro(t.SentCurrency)
+            || t.ReceivedCurrency is not { Length: > 0 } coin
+            || BitvavoClient.ReadTime(t.ExecutedAt) is not { } at)
+        {
+            return null;
+        }
+        var fees = IsEuro(t.FeesCurrency) ? BitvavoClient.ParseDecimal(BitvavoClient.ReadText(t.FeesAmount)) : 0;
+        return new ExchangeBuy(coin.ToUpperInvariant(), BitvavoClient.ParseDecimal(BitvavoClient.ReadText(t.SentAmount)) + fees, at);
+    }
+
+    private static bool IsEuro(string? currency) => string.Equals(currency, "EUR", StringComparison.OrdinalIgnoreCase);
+
+    private ExchangeCredentials RequireCredentials() => Credentials
+        ?? throw new ExchangeException(ExchangeErrorKind.Unauthorized, "Bitvavo is not connected: no API key is set.");
 
     public Task VerifyCredentialsAsync(ExchangeCredentials credentials, CancellationToken ct) =>
         client.GetBalanceAsync(credentials, ct);

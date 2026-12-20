@@ -32,7 +32,8 @@ class TakePanel extends StatelessWidget {
               Expanded(
                 child: Text('AI TAKE', style: text.labelSmall?.copyWith(color: colors.accentAlt)),
               ),
-              if (take != null) _SentimentBadge(sentiment: take.sentiment),
+              if (take != null)
+                SentimentBadge(key: const Key('sentiment'), sentiment: take.sentiment),
             ],
           ),
           const SizedBox(height: Tokens.space5),
@@ -78,8 +79,9 @@ class TakePanel extends StatelessWidget {
   }
 }
 
-class _SentimentBadge extends StatelessWidget {
-  const _SentimentBadge({required this.sentiment});
+/// ▲ POSITIVE, ● MIXED or ▼ NEGATIVE in the matching colour.
+class SentimentBadge extends StatelessWidget {
+  const SentimentBadge({super.key, required this.sentiment});
 
   final Sentiment sentiment;
 
@@ -91,6 +93,6 @@ class _SentimentBadge extends StatelessWidget {
       Sentiment.mixed => ('● MIXED', colors.warning),
       Sentiment.negative => ('▼ NEGATIVE', colors.loss),
     };
-    return SuiteBadge(key: const Key('sentiment'), label: label, color: color);
+    return SuiteBadge(label: label, color: color);
   }
 }

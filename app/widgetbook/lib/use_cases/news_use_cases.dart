@@ -4,6 +4,7 @@ import 'package:crippled_toe/features/news/data/sample_news.dart';
 import 'package:crippled_toe/features/news/domain/coin_news.dart';
 import 'package:crippled_toe/features/news/presentation/coin_news_sheet.dart';
 import 'package:crippled_toe/features/news/presentation/news_providers.dart';
+import 'package:crippled_toe/features/news/presentation/widgets/news_digest.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:crippled_toe/features/picks/data/sample_picks.dart';
 import 'package:crippled_toe/features/picks/presentation/picks_providers.dart';
@@ -82,6 +83,37 @@ final newsFolder = wb.WidgetbookFolder(
                       holdingText: 'You hold €499.80',
                     ),
                   ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'NewsDigest',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'All states',
+          builder: (context) {
+            final state = context.knobs.object.dropdown<_NewsState>(
+              label: 'State',
+              options: _NewsState.values,
+              labelBuilder: (s) => s.label,
+            );
+            const symbols = ['BTC', 'ETH', 'KAS'];
+            final colors = coinColorsFor(symbols);
+            return ProviderScope(
+              key: ValueKey(state),
+              overrides: [newsRepositoryProvider.overrideWithValue(_NewsForState(state))],
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(Tokens.space55),
+                child: NewsDigest(
+                  coins: [
+                    for (final (i, symbol) in symbols.indexed)
+                      (symbol: symbol, name: symbol, color: colors[i]),
+                  ],
+                  onOpen: (_) {},
                 ),
               ),
             );

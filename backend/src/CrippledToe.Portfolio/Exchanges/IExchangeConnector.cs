@@ -22,6 +22,13 @@ public interface IExchangeConnector
     /// </summary>
     Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct);
 
+    /// <summary>
+    /// Coins bought with euros since <paramref name="since"/>, so picks know how much of this period's budget is spent.
+    /// Sources without a trade history return none. Throws <see cref="ExchangeException"/> like <see cref="GetBalancesAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ExchangeBuy>>([]);
+
     /// <summary>Checks that the source accepts <paramref name="credentials"/>; throws <see cref="ExchangeException"/> when not.</summary>
     Task VerifyCredentialsAsync(ExchangeCredentials credentials, CancellationToken ct);
 }

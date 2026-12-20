@@ -1,6 +1,10 @@
 import '../../news/domain/coin_news.dart';
+import '../../portfolio/data/sample_portfolios.dart';
 import '../domain/money_rules.dart';
 import '../domain/pick.dart';
+
+/// What the sample wallet bought this month.
+const sampleSpentEur = 40.0;
 
 /// Rules and picks kept in memory, for demo mode, Widgetbook and tests.
 class SamplePicksRepository implements PicksRepository {
@@ -130,11 +134,15 @@ class SamplePicksRepository implements PicksRepository {
   @override
   Future<PicksResult> fetchPicks() async {
     final shown = picks ?? samplePicks;
+    final rules = _rules ?? starter;
     return PicksResult(
       madeAt: DateTime(2026, 12, 20, 9),
-      rules: _rules ?? starter,
+      rules: rules,
       isRulesSet: _rules != null,
       suggestedTotalEur: shown.fold(0, (sum, p) => sum + p.suggestedEur),
+      spentThisPeriodEur: sampleSpentEur,
+      budgetLeftEur: rules.hasBudget ? rules.budgetEur - sampleSpentEur : null,
+      cashEur: SamplePortfolios.full.cashEur,
       picks: shown,
       warnings: const [],
     );

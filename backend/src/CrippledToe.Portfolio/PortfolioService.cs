@@ -7,7 +7,13 @@ namespace CrippledToe.Portfolio;
 public interface IPortfolioService
 {
     Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct);
+
+    /// <summary>Buys with euros since <paramref name="since"/> on every connected source.</summary>
+    Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct);
 }
+
+/// <param name="Warnings">Sources whose history could not be read; their buys are missing.</param>
+public sealed record BuyHistory(IReadOnlyList<ExchangeBuy> Buys, IReadOnlyList<string> Warnings);
 
 internal sealed partial class PortfolioService(
     IEnumerable<IExchangeConnector> connectors,
@@ -74,6 +80,26 @@ internal sealed partial class PortfolioService(
 
         var total = holdings.Sum(h => h.ValueEur ?? 0) + cash;
         return new PortfolioSnapshot("EUR", clock.GetUtcNow(), Math.Round(total, 2), Math.Round(cash, 2), holdings, statuses, warnings);
+    }
+
+    public async Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct)
+    {
+        var warnings = new List<string>();
+        var reads = connectors.Where(c => c.IsConfigured).Select(async c =>
+        {
+            try
+            {
+                return await c.GetBuysAsync(since, ct).ConfigureAwait(false);
+            }
+            catch (ExchangeException ex)
+            {
+                LogSourceFailed(logger, c.Id, ex.Kind, ex.Message);
+                lock (warnings) warnings.Add($"Your {c.DisplayName} buys could not be read ({ex.Message}), so they don't count against the budget.");
+                return [];
+            }
+        });
+        var buys = await Task.WhenAll(reads).ConfigureAwait(false);
+        return new BuyHistory([.. buys.SelectMany(b => b)], warnings);
     }
 
     /// <summary>Balances of one source, read alongside the others so a slow exchange doesn't hold up the rest.</summary>

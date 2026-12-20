@@ -6,6 +6,7 @@ import 'package:suite_ui/suite_ui.dart';
 import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/split_wrap.dart';
 import '../domain/pick.dart';
 import 'picks_providers.dart';
 import 'widgets/pick_card.dart';
@@ -173,13 +174,25 @@ class _BudgetPanel extends StatelessWidget {
           ),
           const SizedBox(height: Tokens.space2),
           Text(
-            rules.hasBudget
-                ? '${formatWholeEur(result.suggestedTotalEur)} suggested of ${formatWholeEur(rules.budgetEur)}'
-                : '${formatWholeEur(result.suggestedTotalEur)} suggested',
+            switch (result.budgetLeftEur) {
+              final left? when rules.hasBudget =>
+                '${formatWholeEur(result.suggestedTotalEur)} suggested of ${formatWholeEur(left)} left',
+              _ => '${formatWholeEur(result.suggestedTotalEur)} suggested',
+            },
             style: text.titleLarge?.copyWith(
               fontSize: Tokens.fontSizeXl,
               fontWeight: Tokens.fontWeightBold,
             ),
+          ),
+          const SizedBox(height: Tokens.space2),
+          Text(
+            [
+              if (rules.hasBudget)
+                'Bought ${formatWholeEur(result.spentThisPeriodEur)} of ${formatWholeEur(rules.budgetEur)} this ${rules.periodWord}',
+              '${formatEur(result.cashEur)} cash ready',
+            ].join(' · '),
+            key: const Key('budget-spent'),
+            style: text.bodyMedium,
           ),
           const SizedBox(height: Tokens.space2),
           Text(
@@ -206,23 +219,7 @@ class _Section extends StatelessWidget {
       const SizedBox(height: Tokens.space6),
       Text(title, style: Theme.of(context).textTheme.labelSmall),
       const SizedBox(height: Tokens.space4),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= Tokens.breakpointSplit ? 2 : 1;
-          final width = (constraints.maxWidth - Tokens.space5 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: Tokens.space5,
-            runSpacing: Tokens.space5,
-            children: [
-              for (final pick in picks)
-                SizedBox(
-                  width: width,
-                  child: PickCard(pick: pick),
-                ),
-            ],
-          );
-        },
-      ),
+      SplitWrap(children: [for (final pick in picks) PickCard(pick: pick)]),
     ],
   );
 }

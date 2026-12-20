@@ -43,11 +43,17 @@ public sealed record Pick(
 
 /// <summary>What <c>GET /api/picks</c> returns.</summary>
 /// <param name="RulesSet">False until the user saved rules; picks then use the Starter rules.</param>
-/// <param name="SuggestedTotalEur">Sum of all suggested amounts, never more than the budget.</param>
+/// <param name="SuggestedTotalEur">Sum of all suggested amounts, never more than what is left of the budget.</param>
+/// <param name="SpentThisPeriodEur">Euros spent on buys since this budget period started.</param>
+/// <param name="BudgetLeftEur">Budget minus what was spent; null without a fixed budget.</param>
+/// <param name="CashEur">Euros in the accounts, ready to buy with.</param>
 public sealed record PicksResult(
     DateTimeOffset MadeAt,
     MoneyRules Rules,
     bool RulesSet,
     decimal SuggestedTotalEur,
+    decimal SpentThisPeriodEur,
+    decimal? BudgetLeftEur,
+    decimal CashEur,
     IReadOnlyList<Pick> Picks,
     IReadOnlyList<string> Warnings);
