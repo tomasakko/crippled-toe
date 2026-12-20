@@ -51,13 +51,23 @@ public class PickEngineTests
     }
 
     [Fact]
-    public void Negative_news_holds_a_coin_you_own_and_hides_one_you_dont()
+    public void Negative_news_holds_a_coin_you_own_and_says_not_now_for_one_you_dont()
     {
         var picks = PickEngine.Suggest(NoBrakes, 50, [Coin("ADA", Sentiment.Negative, held: 50), Coin("KAS", Sentiment.Negative)]);
 
-        var ada = Assert.Single(picks);
-        Assert.Equal(("ADA", PickAction.Hold, 0m), (ada.Symbol, ada.Action, ada.SuggestedEur));
-        Assert.Contains("negative", ada.RuleNote, StringComparison.Ordinal);
+        Assert.All(picks, p => Assert.Equal((PickAction.Hold, 0m), (p.Action, p.SuggestedEur)));
+        Assert.All(picks, p => Assert.Contains("negative", p.RuleNote, StringComparison.Ordinal));
+        Assert.Equal([("ADA", true), ("KAS", false)], picks.Select(p => (p.Symbol, p.IsHeld)));
+    }
+
+    [Fact]
+    public void A_coin_you_dont_hold_always_shows_with_why_it_is_not_a_buy_now()
+    {
+        var picks = PickEngine.Suggest(NoBrakes, 0, [Coin("SOL", Sentiment.Mixed), Coin("ADA", null)]);
+
+        Assert.Equal("Mixed news, no clear reason to start now.", picks.Single(p => p.Symbol == "SOL").RuleNote);
+        Assert.Equal("No news take, so no reason to start now.", picks.Single(p => p.Symbol == "ADA").RuleNote);
+        Assert.All(picks, p => Assert.Equal((false, PickAction.Hold), (p.IsHeld, p.Action)));
     }
 
     [Fact]

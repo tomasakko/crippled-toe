@@ -54,8 +54,6 @@ internal static class PickEngine
             var pool = pools[isBig];
             var amount = Allocate(rules, draft, pool, isBig);
             pool.Used += amount;
-            // A new coin shows when the news says buy, even if this period's limits leave no money for it now.
-            if (amount == 0 && !draft.Signal.IsHeld && draft.Wanted <= 0) continue;
 
             picks.Add(new Pick(
                 draft.Signal.Symbol,
@@ -112,9 +110,10 @@ internal static class PickEngine
         {
             notes.Add("Your rules say not to add while the news is negative.");
         }
-        else if (coin.IsHeld)
+        else
         {
-            notes.Add(take is null ? "No news take, so no reason to add." : "Mixed news, no clear reason to add.");
+            var verb = coin.IsHeld ? "add" : "start now";
+            notes.Add(take is null ? $"No news take, so no reason to {verb}." : $"Mixed news, no clear reason to {verb}.");
         }
 
         if (rules.SteadyBuying && BigCoins.Contains(coin.Symbol))

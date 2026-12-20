@@ -33,6 +33,10 @@ public static class KnownCoins
         new("XRP", "XRP", ["Ripple"], "\"XRP\""),
         new("KAS", "Kaspa"),
         new("DOGE", "Dogecoin"),
+        new("LINK", "Chainlink"),
+        new("HBAR", "Hedera"),
+        new("LTC", "Litecoin"),
+        new("SUI", "Sui", GoogleNewsQuery: "\"Sui\" crypto"),
     ];
 
     /// <summary>The known coin for a ticker, or a bare coin named after the ticker.</summary>
