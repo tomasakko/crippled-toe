@@ -7,8 +7,8 @@ import 'api_alerts_repository.dart';
 
 /// Alerts as they fire, from the price hub's `AlertTriggered` message. Desktop
 /// has no FCM, so this is how an open app hears about them.
-Stream<PriceAlert> watchFiredAlerts(Uri baseUrl) {
-  final hub = buildPriceHub(baseUrl);
+Stream<PriceAlert> watchFiredAlerts(Uri baseUrl, {String? token}) {
+  final hub = buildPriceHub(baseUrl, token: token);
   var isCancelled = false;
   late final StreamController<PriceAlert> controller;
   controller = StreamController<PriceAlert>(

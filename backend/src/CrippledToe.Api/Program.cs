@@ -9,17 +9,12 @@ using Microsoft.AspNetCore.DataProtection;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddApiSecurity();
+builder.Services.AddApiSecurity(builder.Configuration);
+builder.Services.AddApiAuth(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
-
-// The app runs on the same machine for now (desktop, or the web build in a local browser).
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
-    .WithMethods("GET", "POST", "PUT", "DELETE")
-    .AllowAnyHeader()));
 
 // Exchange keys: entered in the app (stored encrypted, see backend/README.md) or set with dotnet user-secrets.
 // A fixed application name keeps the Data Protection key ring, and so the stored keys, readable across runs.
@@ -45,14 +40,17 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseApiSecurity();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi(); // /openapi/v1.json
 }
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapInfoEndpoints();
+app.MapAuthEndpoints();
 app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
 app.MapNewsEndpoints();

@@ -43,7 +43,8 @@ final livePriceSourceProvider = Provider<LivePriceSource>((ref) {
       },
     );
   }
-  return SignalRLivePriceSource(baseUrl: Uri.parse(AppConfig.apiBaseUrl));
+  final backend = ref.watch(backendSettingsProvider);
+  return SignalRLivePriceSource(baseUrl: backend.baseUrl, token: backend.token);
 });
 
 /// The tickers on screen, sorted and joined, so the live stream restarts only

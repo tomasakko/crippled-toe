@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Api.Tests;
 
-public sealed class PriceHubTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class PriceHubTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
     private static readonly string[] Bitcoin = ["btc"];

@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Api.Tests;
 
-public sealed class AlertEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class AlertEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static readonly Uri Alerts = new("/api/alerts", UriKind.Relative);
 

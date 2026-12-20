@@ -17,16 +17,31 @@ class BackendUnavailableException implements Exception {
   String toString() => hint == null ? message : '$message $hint';
 }
 
+/// The backend wants a login (no token, or it expired).
+class BackendLoginRequiredException extends BackendUnavailableException {
+  const BackendLoginRequiredException()
+    : super('The backend needs you to sign in.', hint: 'Sign in under Settings › Backend.');
+}
+
 /// Talks to the Crippled Toe backend, which holds every key; the app never sees one.
 class BackendClient {
-  BackendClient({required this.baseUrl, http.Client? client}) : _client = client ?? http.Client();
+  BackendClient({required this.baseUrl, this.token, http.Client? client})
+    : _client = client ?? http.Client();
 
   final Uri baseUrl;
+
+  /// Session token sent as `Authorization: Bearer`; null when signed out.
+  final String? token;
   final http.Client _client;
 
   static const defaultTimeout = Duration(seconds: 30);
   static const _json = {'Accept': 'application/json'};
-  static const _jsonBody = {..._json, 'Content-Type': 'application/json'};
+
+  Map<String, String> get _headers => {
+    ..._json,
+    if (token case final token?) 'Authorization': 'Bearer $token',
+  };
+  Map<String, String> get _jsonBody => {..._headers, 'Content-Type': 'application/json'};
 
   /// GETs [path] and decodes the JSON object, or throws [BackendUnavailableException].
   Future<Map<String, dynamic>> getJson(String path, {Duration timeout = defaultTimeout}) async =>
@@ -37,7 +52,10 @@ class BackendClient {
       _decoded<List<dynamic>>(await _getOk(path, timeout));
 
   Future<http.Response> _getOk(String path, Duration timeout) async {
-    final response = await send(() => _client.get(baseUrl.resolve(path), headers: _json), timeout);
+    final response = await send(
+      () => _client.get(baseUrl.resolve(path), headers: _headers),
+      timeout,
+    );
     if (response.statusCode != 200) {
       throw BackendUnavailableException(
         problemDetail(response) ??
@@ -78,10 +96,13 @@ class BackendClient {
     defaultTimeout,
   );
 
-  /// Runs a request, turning "backend not running" into [BackendUnavailableException].
+  /// Runs a request, turning "backend not running" into [BackendUnavailableException]
+  /// and "not signed in" into [BackendLoginRequiredException].
   Future<http.Response> send(Future<http.Response> Function() request, Duration timeout) async {
     try {
-      return await request().timeout(timeout);
+      final response = await request().timeout(timeout);
+      if (response.statusCode == _unauthorized) throw const BackendLoginRequiredException();
+      return response;
     } on TimeoutException {
       throw BackendUnavailableException(
         'The backend at $baseUrl took too long to answer.',
@@ -107,5 +128,5 @@ class BackendClient {
     }
   }
 
-  void close() => _client.close();
+  static const _unauthorized = 401;
 }
