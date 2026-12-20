@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The backend runs on the user's own PC, reached over the home network without a certificate.
+     Plain http is allowed for that; a hosted backend should use https. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

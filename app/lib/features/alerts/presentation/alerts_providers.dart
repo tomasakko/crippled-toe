@@ -67,7 +67,8 @@ class AlertsNotifier extends AsyncNotifier<List<PriceAlert>> {
 /// Alerts as they fire while the app is open. Silent in demo mode.
 final firedAlertsProvider = StreamProvider<PriceAlert>((ref) {
   if (AppConfig.demoData) return const Stream.empty();
-  return watchFiredAlerts(Uri.parse(AppConfig.apiBaseUrl));
+  final backend = ref.watch(backendSettingsProvider);
+  return watchFiredAlerts(backend.baseUrl, token: backend.token);
 });
 
 /// Registers for push once per app start; true when this phone will get pushes.

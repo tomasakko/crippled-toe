@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Api.Tests;
 
-public sealed class NewsEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class NewsEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private sealed class OneArticleReader : INewsReader
     {

@@ -6,14 +6,15 @@ import '../domain/live_prices.dart';
 /// Live prices from the backend's SignalR hub (`/hubs/prices`): calls
 /// `Watch(symbols)`, then receives `PriceChanged` for every update.
 class SignalRLivePriceSource implements LivePriceSource {
-  SignalRLivePriceSource({required this.baseUrl});
+  SignalRLivePriceSource({required this.baseUrl, this.token});
 
   final Uri baseUrl;
+  final String? token;
 
   @override
   Stream<PriceTick> watch(Set<String> symbols) {
     late final StreamController<PriceTick> controller;
-    final hub = buildPriceHub(baseUrl);
+    final hub = buildPriceHub(baseUrl, token: token);
 
     Future<void> sendWatchList() async {
       final latest = await hub.invoke('Watch', args: [symbols.toList()]);

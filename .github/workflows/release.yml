@@ -1,0 +1,161 @@
+# Builds and publishes every change that lands on main: the Android APK, the web version, Widgetbook and the
+# backend, as one GitHub Release. Optional, free deploy of the web version and Widgetbook to Firebase Hosting.
+# Secrets (all optional): GOOGLE_SERVICES_JSON (push), ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD +
+# ANDROID_KEY_ALIAS + ANDROID_KEY_PASSWORD (stable signing), FIREBASE_SERVICE_ACCOUNT + vars.FIREBASE_PROJECT_ID (hosting).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', 'backend/**', 'firebase.json', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  # The address the builds start with; users can change it in Settings › Backend.
+  API_BASE_URL: ${{ vars.API_BASE_URL || 'http://localhost:5080' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Firebase config for push
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        if: env.KEYSTORE != ''
+        run: |
+          printf '%s' "$KEYSTORE" | base64 --decode > android/app/release.jks
+          printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+      - name: Build APK
+        run: >
+          flutter build apk --release --obfuscate --split-debug-info=build/symbols
+          --build-number=${{ github.run_number }} --dart-define=API_BASE_URL="$API_BASE_URL"
+      - run: cp build/app/outputs/flutter-apk/app-release.apk build/crippled-toe.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/crippled-toe.apk
+          retention-days: 7
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Build web version
+        run: flutter build web --release --dart-define=API_BASE_URL="$API_BASE_URL"
+      - name: Build Widgetbook
+        working-directory: app/widgetbook
+        run: flutter build web --release --base-href /widgetbook/
+      - name: Put both in one site
+        run: |
+          mkdir -p ../build/site
+          cp -r build/web/. ../build/site/
+          cp -r widgetbook/build/web ../build/site/widgetbook
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: build/site
+          retention-days: 7
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish for Windows and Linux (needs the .NET 10 runtime)
+        run: |
+          for rid in win-x64 linux-x64; do
+            dotnet publish src/CrippledToe.Api -c Release -r "$rid" --self-contained false -o "out/$rid"
+            (cd "out/$rid" && zip -qr "../../crippled-toe-backend-$rid.zip" .)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend
+          path: backend/crippled-toe-backend-*.zip
+          retention-days: 7
+
+  release:
+    needs: [apk, web, backend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Zip the site
+        run: (cd dist/site && zip -qr ../crippled-toe-web.zip .)
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.1.${{ github.run_number }}
+        run: >
+          gh release create "$TAG" --repo "${{ github.repository }}" --target "${{ github.sha }}"
+          --title "Crippled Toe $TAG" --generate-notes
+          dist/apk/crippled-toe.apk dist/crippled-toe-web.zip dist/backend/*.zip
+
+  hosting:
+    needs: web
+    runs-on: ubuntu-latest
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+      - uses: actions/download-artifact@v4
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with:
+          name: site
+          path: build/site
+      - name: Deploy to Firebase Hosting (free Spark plan)
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
