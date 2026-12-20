@@ -37,7 +37,7 @@ public class NewsReaderTests
         }
     }
 
-    private static Func<HttpResponseMessage> Xml(string fixture) =>
+    private static Func<HttpResponseMessage> Body(string fixture) =>
         () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Fixture.Read(fixture)) };
 
     private static Func<HttpResponseMessage> Status(HttpStatusCode code) => () =>
@@ -47,13 +47,13 @@ public class NewsReaderTests
         return response;
     };
 
-    private static INewsReader Build(FakeHandler handler)
+    private static INewsReader Build(FakeHandler handler, List<FeedOptions>? feeds = null)
     {
         var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(new FixedClock())
             .AddNewsReader(configure: o =>
             {
-                o.Feeds =
+                o.Feeds = feeds ??
                 [
                     new() { Name = "Example", Url = "https://example.com/rss" },
                     new() { Name = "Broken", Url = "https://broken.example/rss" },
@@ -69,9 +69,9 @@ public class NewsReaderTests
     public async Task Merges_feeds_and_google_into_news_per_coin()
     {
         var handler = new FakeHandler();
-        handler.Add("https://example.com/rss", Xml("publisher-rss.xml"));
+        handler.Add("https://example.com/rss", Body("publisher-rss.xml"));
         handler.Add("https://broken.example/rss", Status(HttpStatusCode.InternalServerError));
-        handler.Add("https://news.google.com/rss/search?q=%22Bitcoin%22", Xml("google-news.xml"));
+        handler.Add("https://news.google.com/rss/search?q=%22Bitcoin%22", Body("google-news.xml"));
         handler.Add("https://news.google.com/rss/search?q=%22Solana%22",
             () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<rss><channel/></rss>") });
 
@@ -101,7 +101,7 @@ public class NewsReaderTests
     public async Task Reads_youtube_channels_as_a_source()
     {
         var handler = new FakeHandler();
-        handler.Add("https://www.youtube.com/feeds/videos.xml?channel_id=UCexample", Xml("youtube.xml"));
+        handler.Add("https://www.youtube.com/feeds/videos.xml?channel_id=UCexample", Body("youtube.xml"));
 
         var result = await Build(handler).ReadAsync([KnownCoins.Find("BTC")]);
 
@@ -111,10 +111,61 @@ public class NewsReaderTests
     }
 
     [Fact]
+    public async Task A_coin_forum_feed_counts_its_newest_topics_for_its_coin()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://forum.example/latest.rss", Body("publisher-rss.xml"));
+        var forum = new FeedOptions { Name = "Forum", Url = "https://forum.example/latest.rss", Coin = "ADA", MaxItems = 2 };
+
+        var result = await Build(handler, [forum]).ReadAsync([KnownCoins.Find("ADA")]);
+
+        // The two newest topics, though neither names Cardano.
+        Assert.Equal(
+            ["Canada passes new stablecoin rules", "Bitcoin's rally stalls near $45K"],
+            result.ByCoin["ADA"].Select(a => a.Title));
+    }
+
+    [Fact]
+    public async Task Reads_hacker_news_stories_that_name_the_coin()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://hn.algolia.com/api/v1/search_by_date?tags=story&query=Bitcoin", Body("hackernews.json"));
+
+        var result = await Build(handler).ReadAsync([KnownCoins.Find("BTC")]);
+
+        var story = Assert.Single(result.ByCoin["BTC"], a => a.Source == HackerNewsSource.SourceName);
+        Assert.Equal("Bitcoin Core 31.0 released", story.Title);
+        Assert.Equal(new Uri("https://news.ycombinator.com/item?id=46001"), story.Url);
+        Assert.Contains(result.Sources, s => s is { Id: "hackernews:BTC", Ok: true, ItemCount: 2 });
+    }
+
+    [Fact]
+    public async Task Broken_hacker_news_json_fails_alone()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://hn.algolia.com/", () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{not json") });
+        handler.Add("https://example.com/rss", Body("publisher-rss.xml"));
+
+        var result = await Build(handler).ReadAsync([KnownCoins.Find("SOL")]);
+
+        Assert.Contains(result.Sources, s => s is { Id: "hackernews:SOL", Ok: false });
+        Assert.NotEmpty(result.ByCoin["SOL"]);
+    }
+
+    [Fact]
+    public void Hacker_news_search_url_asks_for_voted_stories()
+    {
+        var url = HackerNewsOptions.SearchUrl(KnownCoins.Find("KAS"), new HackerNewsOptions());
+        Assert.Equal(
+            "https://hn.algolia.com/api/v1/search_by_date?tags=story&query=Kaspa&numericFilters=points%3E%3D5&hitsPerPage=20",
+            url);
+    }
+
+    [Fact]
     public async Task Reuses_a_feed_downloaded_moments_ago()
     {
         var handler = new FakeHandler();
-        handler.Add("https://example.com/rss", Xml("publisher-rss.xml"));
+        handler.Add("https://example.com/rss", Body("publisher-rss.xml"));
         var reader = Build(handler);
 
         await reader.ReadAsync([KnownCoins.Find("SOL")]);
@@ -127,7 +178,7 @@ public class NewsReaderTests
     public async Task Retries_after_429()
     {
         var handler = new FakeHandler();
-        handler.Add("https://example.com/rss", Status(HttpStatusCode.TooManyRequests), Xml("publisher-rss.xml"));
+        handler.Add("https://example.com/rss", Status(HttpStatusCode.TooManyRequests), Body("publisher-rss.xml"));
 
         var result = await Build(handler).ReadAsync([KnownCoins.Find("SOL")]);
 
@@ -156,7 +207,7 @@ public class NewsReaderTests
         {
             Content = new StringContent("<rss><channel>" + huge + "</channel></rss>"),
         });
-        handler.Add("https://broken.example/rss", Xml("publisher-rss.xml"));
+        handler.Add("https://broken.example/rss", Body("publisher-rss.xml"));
 
         var result = await Build(handler).ReadAsync([new Coin("BTC", "Bitcoin")]);
 
