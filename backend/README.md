@@ -37,6 +37,7 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /health` | Health check (`Healthy`). |
 | `GET /api/info` | Name, version, environment and server time. |
 | `GET /api/portfolio` | Holdings from every connected exchange, valued in euros, plus each exchange's state (phase 3). |
+| `GET /api/prices/history?symbols=BTC,ETH&range=1W` | Price charts `{ range, coins: { BTC: [{ time, priceEur }] } }`, oldest first, for 1 to 25 coins over `1D`, `1W`, `1M` or `1Y`, from Bitvavo's public candles (15m, 1h, 4h, 1d; cached 1, 5, 15 and 30 minutes). Coins without a euro market are left out; `400` for a bad ticker or range. |
 | `PUT /api/exchanges/{id}/credentials` | Body `{ "apiKey", "apiSecret" }`. Checks the key with the exchange, then stores it encrypted. `204`, or `400` (malformed), `404` (unknown exchange), `422` (refused, with the exchange's reason), `429`, `502`. |
 | `DELETE /api/exchanges/{id}/credentials` | Forgets a key entered in the app (`204`). |
 | `GET /api/news/{symbol}` | Recent articles about one coin (newest first) and the AI take on them: `take.state` is `ready`, `notConfigured` (no Anthropic key), `noNews` or `error` (phase 5). `400` for anything that isn't a ticker; 30 reads a minute per client. |

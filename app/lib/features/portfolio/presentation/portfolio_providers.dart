@@ -10,6 +10,7 @@ import '../data/simulated_live_price_source.dart';
 import '../domain/holding.dart';
 import '../domain/live_prices.dart';
 import '../domain/portfolio_repository.dart';
+import '../domain/price_history.dart';
 
 /// The backend in normal runs, sample data in demo mode. Tests and Widgetbook
 /// swap it with an override.
@@ -68,4 +69,24 @@ final livePricesProvider = StreamProvider<Map<String, PriceTick>>((ref) {
     keyOf: (tick) => tick.symbol,
     window: livePriceRefresh,
   );
+});
+
+/// Price charts for a comma-separated set of tickers over one range. Read
+/// again when the screen refreshes (the backend caches Bitvavo's candles).
+/// No automatic retry: a chart that can't load offers "Try again".
+final priceHistoryProvider = FutureProvider.autoDispose
+    .family<PriceHistory, ({String symbols, HistoryRange range})>(
+      (ref, key) => ref
+          .watch(portfolioRepositoryProvider)
+          .fetchPriceHistory(key.symbols.split(','), key.range),
+      retry: (_, _) => null,
+    );
+
+/// The price line in each coin row: the coins on screen over the selected
+/// period. Empty while loading or when the charts can't be read.
+final rowPriceHistoryProvider = Provider.autoDispose<PriceHistory>((ref) {
+  final symbols = ref.watch(_watchedSymbolsProvider);
+  if (symbols.isEmpty) return const {};
+  final range = ref.watch(changePeriodProvider).historyRange;
+  return ref.watch(priceHistoryProvider((symbols: symbols, range: range))).value ?? const {};
 });
