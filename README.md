@@ -18,6 +18,10 @@ changes or are on another branch), starts the backend in its own window, waits u
 `http://localhost:5080`, then runs the desktop app. Closing the app stops the backend too. Needs Git, the .NET 10 SDK and
 Flutter on your PATH.
 
+**With your phone:** double-click **`start-phone.bat`** instead. It does the same, but the backend also listens on your
+home network, and it prints the server address for the app's Settings › Backend. Set a backend password first
+(`Auth:Password`, see [backend/README.md](backend/README.md)); without one the backend refuses other devices.
+
 From a terminal, `start.bat -Demo` uses the demo wallet (sample coins at real prices) and `start.bat -NoPull` skips the
 update. The script itself is `tools/start/start.ps1`.
 
