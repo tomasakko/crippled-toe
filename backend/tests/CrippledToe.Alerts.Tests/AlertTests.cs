@@ -9,7 +9,7 @@ public sealed class AlertTests
 {
     private readonly FakePrices _prices = new() { Now = { ["SOL"] = 147m, ["BTC"] = 83_000m } };
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
-    private readonly IOptions<Core.StorageOptions> _storage = TestStorage.TempDirectory();
+    private readonly Core.Storage.IValueStore _storage = TestStorage.TempDirectory();
 
     private AlertService Service() => new(_prices, _storage, _clock);
 

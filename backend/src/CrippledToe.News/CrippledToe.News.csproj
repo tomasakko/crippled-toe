@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="CrippledToe.News.Tests" />
+    <InternalsVisibleTo Include="CrippledToe.Database.Tests" />
   </ItemGroup>
 
 </Project>

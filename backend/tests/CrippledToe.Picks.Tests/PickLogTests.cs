@@ -1,5 +1,4 @@
-using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 using Microsoft.Extensions.Time.Testing;
 
 namespace CrippledToe.Picks.Tests;
@@ -11,7 +10,7 @@ public sealed class PickLogTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private PickLog Log() => new(Options.Create(new StorageOptions { DataDirectory = _dir }), _clock);
+    private PickLog Log() => new(new FileValueStore(new StorageOptions { DataDirectory = _dir }), _clock);
 
     private static Pick Buy(string symbol, decimal eur) =>
         new(symbol, symbol, false, PickAction.Buy, false, eur, null, PickConfidence.High, "", "", "", [], [], []);

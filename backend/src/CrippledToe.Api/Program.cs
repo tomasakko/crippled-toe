@@ -1,6 +1,8 @@
 using CrippledToe.Picks;
 using CrippledToe.Alerts;
 using CrippledToe.Api;
+using CrippledToe.Core;
+using CrippledToe.Core.Storage;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CrippledToe.News;
@@ -20,6 +22,9 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 // Exchange keys: entered in the app (stored encrypted, see backend/README.md) or set with dotnet user-secrets.
 // A fixed application name keeps the Data Protection key ring, and so the stored keys, readable across runs.
 builder.Services.AddDataProtection().SetApplicationName("CrippledToe");
+
+// Data: a built-in Postgres by default (Database:Mode), started below before anything reads it.
+builder.Services.AddStorage(builder.Configuration);
 builder.Services.AddPortfolio(builder.Configuration);
 
 // Live prices: Bitvavo's public WebSocket (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
@@ -32,11 +37,13 @@ builder.Services.AddHostedService<PriceBroadcaster>();
 builder.Services.AddPriceAlerts(builder.Configuration);
 builder.Services.AddSingleton<IAlertNotifier, HubAlertNotifier>();
 
-// News per coin from free RSS feeds, with a Claude Haiku take (Takes:Source=Demo fakes it without a key).
+// News per coin from free RSS feeds, with a Claude Haiku take (Takes:Source=Demo fakes it without a key),
+// refreshed in the background (NewsRefresh) for your coins and the ones picks look at.
 builder.Services.AddCoinNews(builder.Configuration);
 builder.Services.AddPicks(builder.Configuration);
 
 var app = builder.Build();
+await app.Services.GetRequiredService<Database>().StartAsync(app.Lifetime.ApplicationStopping);
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
