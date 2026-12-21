@@ -11,7 +11,12 @@ import 'fake_live_prices.dart';
 import 'pick_overrides.dart';
 
 /// The whole app on sample data at [size], without a backend.
-Future<void> pumpApp(WidgetTester tester, Size size, {PicksRepository? picks}) async {
+Future<void> pumpApp(
+  WidgetTester tester,
+  Size size, {
+  PicksRepository? picks,
+  bool recommendations = true,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -21,7 +26,7 @@ Future<void> pumpApp(WidgetTester tester, Size size, {PicksRepository? picks}) a
         portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository()),
         livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
         ...alertOverrides(),
-        ...pickOverrides(repository: picks),
+        ...pickOverrides(repository: picks, recommendations: recommendations),
       ],
       child: const CrippledToeApp(),
     ),

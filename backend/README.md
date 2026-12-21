@@ -244,8 +244,15 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
 - Every pick is logged in `picks-log.json` (first per coin per day); `/api/picks/history` judges each after 7 days:
   a buy was right when the price rose, a hold when it didn't.
 
-Rules live in `rules.json` in the data folder. Not financial advice: under MiCA a public release needs a mode
-without amounts (see CLAUDE.md).
+Rules live in `rules.json` in the data folder. Not financial advice.
+
+### Information-only mode (public release)
+
+Under MiCA, concrete buy amounts count as licensed investment advice, so a public release runs without them. Set
+`Recommendations:Enabled=false` (appsettings, user secrets, or the env var `Recommendations__Enabled=false`): the
+picks and rules endpoints are not mapped (404), nothing is logged, and `/api/info` reports `"recommendations": false`,
+so the app hides the Picks tab, the money rules and the suggested amount. News, takes, prices and alerts stay. The
+app can also be built information-only, whatever backend it talks to: `--dart-define=RECOMMENDATIONS=false`.
 
 ## News reader
 
