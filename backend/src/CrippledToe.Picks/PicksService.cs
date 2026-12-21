@@ -83,11 +83,7 @@ internal sealed partial class PicksService(
         MoneyRules current, bool rulesSet, Wallet wallet, Dictionary<string, decimal> spent, List<string> warnings, CancellationToken ct)
     {
         var holdings = wallet.Holdings;
-        var symbols = holdings.Keys
-            .Concat(KnownCoins.All.Select(c => c.Symbol))
-            .Distinct(StringComparer.Ordinal)
-            .Take(MaxCoins)
-            .ToList();
+        var symbols = CoinsToRead(holdings.Keys);
 
         var quotes = await QuotesAsync(symbols, warnings, ct).ConfigureAwait(false);
         var newsBySymbol = await NewsAsync(symbols, warnings, ct).ConfigureAwait(false);
@@ -125,6 +121,10 @@ internal sealed partial class PicksService(
             picks,
             warnings);
     }
+
+    /// <summary>Your coins first, then the well-known ones, up to <see cref="MaxCoins"/>.</summary>
+    internal static List<string> CoinsToRead(IEnumerable<string> held) =>
+        [.. held.Concat(KnownCoins.All.Select(c => c.Symbol)).Distinct(StringComparer.Ordinal).Take(MaxCoins)];
 
     /// <summary>Value in euros per coin held, plus euro cash.</summary>
     private sealed record Wallet(Dictionary<string, decimal> Holdings, decimal CashEur);

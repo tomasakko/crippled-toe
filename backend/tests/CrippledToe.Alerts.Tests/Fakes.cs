@@ -1,8 +1,7 @@
 using System.Threading.Channels;
 using CrippledToe.Portfolio.Exchanges;
 using CrippledToe.Portfolio.Live;
-using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 
 namespace CrippledToe.Alerts.Tests;
 
@@ -36,6 +35,6 @@ internal sealed class FakePrices : IPriceSource, ILivePrices
 
 internal static class TestStorage
 {
-    public static IOptions<StorageOptions> TempDirectory() =>
-        Options.Create(new StorageOptions { DataDirectory = Directory.CreateTempSubdirectory("crippled-toe-alerts-").FullName });
+    public static IValueStore TempDirectory() =>
+        new FileValueStore(new StorageOptions { DataDirectory = Directory.CreateTempSubdirectory("crippled-toe-alerts-").FullName });
 }

@@ -9,12 +9,12 @@ namespace CrippledToe.Alerts;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers price alerts (stored under <c>Storage:DataDirectory</c>), the monitor that fires them on live
+    /// Registers price alerts (kept by <c>AddStorage</c>), the monitor that fires them on live
     /// prices and push through FCM (<c>Push:Fcm</c>). Needs <c>AddPortfolio</c> and <c>AddLivePrices</c>.
     /// </summary>
     public static IServiceCollection AddPriceAlerts(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<StorageOptions>().Bind(configuration.GetSection(StorageOptions.SectionName));
+        services.AddStorage(configuration);
         services.AddOptions<AlertOptions>()
             .Bind(configuration.GetSection(AlertOptions.SectionName))
             .Validate(o => o.CheckInterval >= TimeSpan.FromSeconds(1), "Alerts:CheckInterval must be at least one second.");

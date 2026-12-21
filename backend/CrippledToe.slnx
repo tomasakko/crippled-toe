@@ -11,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/CrippledToe.Alerts.Tests/CrippledToe.Alerts.Tests.csproj" />
     <Project Path="tests/CrippledToe.Api.Tests/CrippledToe.Api.Tests.csproj" />
+    <Project Path="tests/CrippledToe.Database.Tests/CrippledToe.Database.Tests.csproj" />
     <Project Path="tests/CrippledToe.News.Tests/CrippledToe.News.Tests.csproj" />
     <Project Path="tests/CrippledToe.Picks.Tests/CrippledToe.Picks.Tests.csproj" />
     <Project Path="tests/CrippledToe.Portfolio.Tests/CrippledToe.Portfolio.Tests.csproj" />

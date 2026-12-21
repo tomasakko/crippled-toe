@@ -1,6 +1,6 @@
-namespace CrippledToe.Core;
+namespace CrippledToe.Core.Storage;
 
-/// <summary>Where the backend keeps its own data (alerts, devices, money rules), bound from <c>Storage</c>.</summary>
+/// <summary>Where the backend keeps its own data (database, or files), bound from <c>Storage</c>.</summary>
 public sealed class StorageOptions
 {
     public const string SectionName = "Storage";
@@ -10,4 +10,7 @@ public sealed class StorageOptions
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrippledToe");
 
     public string PathFor(string fileName) => Path.Combine(DataDirectory, fileName);
+
+    /// <summary>The JSON file of a stored value, e.g. <c>alerts.json</c>.</summary>
+    public string FileFor(string valueName) => PathFor(valueName + ".json");
 }
