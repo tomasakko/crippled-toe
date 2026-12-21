@@ -13,12 +13,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../support/fake_live_prices.dart';
+import '../../support/pick_overrides.dart';
 
 Future<void> pumpScreen(
   WidgetTester tester,
   SamplePortfolioRepository repository, {
   Size size = const Size(390, 844),
   LivePriceSource? livePrices,
+  bool recommendations = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -29,6 +31,7 @@ Future<void> pumpScreen(
         portfolioRepositoryProvider.overrideWithValue(repository),
         livePriceSourceProvider.overrideWithValue(livePrices ?? FakeLivePriceSource()),
         newsRepositoryProvider.overrideWithValue(SampleNewsRepository()),
+        ...pickOverrides(recommendations: recommendations),
       ],
       child: MaterialApp(theme: SuiteTheme.cyber(), home: const PortfolioScreen()),
     ),
@@ -144,6 +147,17 @@ void main() {
     expect(find.text('YOUR WALLET IS EMPTY'), findsOneWidget);
     expect(find.text('See where to start'), findsOneWidget);
     expect(find.text('PROFIT & LOSS · TODAY'), findsNothing);
+  });
+
+  testWidgets('information-only: the empty wallet panel has no link to Picks', (tester) async {
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.empty),
+      recommendations: false,
+    );
+
+    expect(find.byKey(const Key('empty-wallet')), findsOneWidget);
+    expect(find.text('See where to start'), findsNothing);
   });
 
   testWidgets('cash only: total and ready-to-invest panel', (tester) async {
