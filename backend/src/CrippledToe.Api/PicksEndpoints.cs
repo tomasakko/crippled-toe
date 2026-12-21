@@ -1,4 +1,5 @@
 using CrippledToe.Picks;
+using Microsoft.Extensions.Options;
 
 namespace CrippledToe.Api;
 
@@ -7,8 +8,14 @@ internal sealed record RulesView(MoneyRules Rules, bool IsSet, MoneyRules Starte
 
 internal static class PicksEndpoints
 {
+    /// <summary>Maps nothing when recommendations are off, so the routes answer 404.</summary>
     public static IEndpointRouteBuilder MapPicksEndpoints(this IEndpointRouteBuilder app)
     {
+        if (!app.ServiceProvider.GetRequiredService<IOptions<RecommendationsOptions>>().Value.Enabled)
+        {
+            return app;
+        }
+
         app.MapGet("/api/rules", (IRulesStore store) =>
                 store.Read() is { } saved
                     ? new RulesView(saved, true, MoneyRules.Starter, MoneyRules.RiskTaker)

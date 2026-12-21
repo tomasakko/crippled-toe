@@ -18,6 +18,21 @@ public sealed class PicksEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         .ConfigureTestServices(s => s.AddSingleton<INewsReader, TestApps.OneArticleReader>()));
 
     [Fact]
+    public async Task Information_only_mode_has_no_picks_or_rules()
+    {
+        await using var app = App().WithWebHostBuilder(b => b.UseSetting("Recommendations:Enabled", "false"));
+        using var client = app.CreateClient();
+
+        var info = await client.GetFromJsonAsync<ApiInfo>(new Uri("/api/info", UriKind.Relative));
+        Assert.False(info!.Recommendations);
+        foreach (var path in new[] { "/api/picks", "/api/picks/history", "/api/rules" })
+        {
+            using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Rules_start_as_starter_and_save()
     {
         await using var app = App();

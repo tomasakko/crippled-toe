@@ -43,6 +43,7 @@ Future<List<Uri>> pumpAndOpenNews(
   WidgetTester tester,
   NewsRepository news, {
   Size size = const Size(390, 844),
+  bool recommendations = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -56,7 +57,7 @@ Future<List<Uri>> pumpAndOpenNews(
         ),
         livePriceSourceProvider.overrideWithValue(FakeLivePriceSource()),
         newsRepositoryProvider.overrideWithValue(news),
-        ...pickOverrides(),
+        ...pickOverrides(recommendations: recommendations),
         openLinkProvider.overrideWithValue((url) async {
           opened.add(url);
           return true;
@@ -217,6 +218,17 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('BITCOIN NEWS'), findsNothing);
+  });
+
+  testWidgets('information-only: the news sheet has the take but no euro amount', (tester) async {
+    await pumpAndOpenNews(
+      tester,
+      FakeNewsRepository(news: (symbol) => SampleNews.forCoin(symbol, 3, _now)),
+      recommendations: false,
+    );
+
+    expect(find.text('▲ POSITIVE'), findsOneWidget);
+    expect(find.byKey(const Key('suggested-amount')), findsNothing);
   });
 
   testWidgets('claims in the take link to their article, with the good and bad news', (

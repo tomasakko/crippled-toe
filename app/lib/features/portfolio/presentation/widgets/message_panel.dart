@@ -9,7 +9,8 @@ class EmptyWalletPanel extends StatelessWidget {
 
   final double cashEur;
 
-  /// Opens Picks, where "Start with" suggests first coins within the budget.
+  /// Opens Picks, where "Start with" suggests first coins within the budget;
+  /// null hides the button (no picks in the information-only app).
   final VoidCallback? onFindStart;
 
   @override
@@ -24,7 +25,7 @@ class EmptyWalletPanel extends StatelessWidget {
                 'Once you do, they show up here with their value and how they move.'
           : "Bitvavo is connected, but there's nothing in your account yet. "
                 'Deposit euros or buy your first coin on Bitvavo, then pull down to refresh.',
-      primaryLabel: 'See where to start',
+      primaryLabel: onFindStart == null ? null : 'See where to start',
       onPrimary: onFindStart,
     );
   }

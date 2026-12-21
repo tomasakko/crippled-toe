@@ -7,6 +7,7 @@ Flutter 3.50 (stable). Material comes from the `material_ui` package (decoupled 
 flutter pub get
 flutter run -d windows        # or: -d linux, -d macos, -d chrome, an Android device
 flutter run -d windows --dart-define=DEMO_DATA=true   # sample holdings, no backend needed
+flutter run -d windows --dart-define=RECOMMENDATIONS=false   # information-only: no Picks tab or euro amounts
 flutter test
 flutter analyze
 dart format lib test
@@ -31,7 +32,7 @@ lib/
     news/                       per-coin news and AI take: domain (CoinNews), data (backend API + samples), the news sheet
     alerts/                     price alerts: domain (PriceAlert), data (backend API, samples, fired alerts from the hub,
                                 push registration), the Alerts screen and AlertListener (in-app notice when one fires)
-    core/config/app_config.dart API_BASE_URL and DEMO_DATA (--dart-define)
+    core/config/app_config.dart API_BASE_URL, DEMO_DATA and RECOMMENDATIONS (--dart-define)
     picks/ settings/            placeholder screens until their phase
 ```
 
