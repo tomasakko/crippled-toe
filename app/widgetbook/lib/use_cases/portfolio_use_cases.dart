@@ -5,6 +5,7 @@ import 'package:crippled_toe/features/portfolio/data/simulated_live_price_source
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/live_prices.dart';
 import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart';
+import 'package:crippled_toe/features/portfolio/domain/price_history.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/allocation_panel.dart';
@@ -12,6 +13,7 @@ import 'package:crippled_toe/features/portfolio/presentation/widgets/coin_row.da
 import 'package:crippled_toe/features/portfolio/presentation/widgets/message_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/period_toggle.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/pnl_headline.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/price_chart.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/sync_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,7 +185,13 @@ final portfolioFolder = wb.WidgetbookFolder(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final (i, h) in holdings.indexed) ...[
-                    CoinRow(holding: h, color: colors[i], period: period),
+                    CoinRow(
+                      holding: h,
+                      color: colors[i],
+                      period: period,
+                      history: SamplePortfolios.history(h, period.historyRange, _chartEnd),
+                      onOpenChart: () {},
+                    ),
                     const SizedBox(height: Tokens.space3),
                   ],
                   const CashRow(cashEur: 42.5),
@@ -202,6 +210,22 @@ final portfolioFolder = wb.WidgetbookFolder(
             ),
           ),
         ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'PriceChart',
+      useCases: [
+        for (final range in HistoryRange.values)
+          wb.WidgetbookUseCase(
+            name: 'Bitcoin ${range.label}',
+            builder: (context) => _padded(
+              PriceChart(
+                points: SamplePortfolios.history(SamplePortfolios.holdings.first, range, _chartEnd),
+                color: coinColorsFor(const ['BTC']).single,
+                range: range,
+              ),
+            ),
+          ),
       ],
     ),
     wb.WidgetbookComponent(
@@ -286,3 +310,6 @@ class _TogglePlaygroundState extends State<_TogglePlayground> {
   Widget build(BuildContext context) =>
       PeriodToggle(selected: _period, onChanged: (p) => setState(() => _period = p));
 }
+
+/// Fixed, so the sample charts look the same on every run.
+final _chartEnd = DateTime.utc(2026, 12, 18, 12);

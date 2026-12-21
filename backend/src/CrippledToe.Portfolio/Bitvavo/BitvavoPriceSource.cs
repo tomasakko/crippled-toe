@@ -5,10 +5,11 @@ namespace CrippledToe.Portfolio.Bitvavo;
 
 /// <summary>
 /// Euro prices from Bitvavo's public market data (no key needed): <c>/ticker/24h</c> for the price and
-/// the 1D change, daily candles for 1W and 1Y, <c>/assets</c> for full coin names.
-/// About 25 weight points for the tickers plus 1 per coin, out of 1,000 a minute.
+/// the 1D change, daily candles for 1W and 1Y, <c>/assets</c> for full coin names, and candles for the price charts.
+/// About 25 weight points for the tickers plus 1 per coin and chart, out of 1,000 a minute.
 /// </summary>
-internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoOptions> options, TimeProvider clock) : IPriceSource
+internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoOptions> options, TimeProvider clock)
+    : IPriceSource, IPriceHistory
 {
     private const int MaxParallelCandleRequests = 4;
 
@@ -22,10 +23,7 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
         var result = new Dictionary<string, CoinQuote>(StringComparer.OrdinalIgnoreCase);
         if (symbols.Count == 0) return result;
 
-        var o = options.Value;
-        var tickers = await _cache.GetOrAddAsync("tickers", o.TickerCacheDuration, async () =>
-            (await client.GetTickers24hAsync(ct).ConfigureAwait(false))
-                .ToDictionary(t => t.Market, StringComparer.OrdinalIgnoreCase)).ConfigureAwait(false);
+        var tickers = await GetTickersAsync(ct).ConfigureAwait(false);
         var names = await GetNamesAsync(ct).ConfigureAwait(false);
 
         using var gate = new SemaphoreSlim(MaxParallelCandleRequests);
@@ -40,8 +38,7 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
             IReadOnlyList<Candle> candles;
             try
             {
-                candles = await _cache.GetOrAddAsync($"candles:{market}", o.CandleCacheDuration,
-                    () => client.GetDailyCandlesAsync(market, CandleLimit, ct)).ConfigureAwait(false);
+                candles = await GetCandlesAsync(market, DailyCandles, ct).ConfigureAwait(false);
             }
             catch (ExchangeException)
             {
@@ -68,6 +65,46 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
         }
         return result;
     }
+
+    public async Task<IReadOnlyList<PricePoint>> GetHistoryAsync(string symbol, HistoryRange range, CancellationToken ct)
+    {
+        var market = $"{symbol.ToUpperInvariant()}-EUR";
+        var tickers = await GetTickersAsync(ct).ConfigureAwait(false);
+        if (!tickers.ContainsKey(market)) return [];
+
+        var plan = range switch
+        {
+            HistoryRange.Day => DayCandles,
+            HistoryRange.Week => WeekCandles,
+            HistoryRange.Month => MonthCandles,
+            _ => DailyCandles,
+        };
+        var candles = await GetCandlesAsync(market, plan, ct).ConfigureAwait(false);
+        var from = clock.GetUtcNow() - plan.Span;
+        return [.. candles
+            .Where(c => c.Start >= from && c.Close > 0)
+            .OrderBy(c => c.Start)
+            .Select(c => new PricePoint(c.Start, c.Close))];
+    }
+
+    /// <summary>Which candles to ask Bitvavo for, how far back they're shown, and how long they're reused.</summary>
+    private sealed record CandlePlan(string Interval, int Limit, TimeSpan Span, Func<BitvavoOptions, TimeSpan> CacheDuration);
+
+    private static readonly CandlePlan DayCandles = new("15m", 96, TimeSpan.FromDays(1), _ => TimeSpan.FromMinutes(1));
+    private static readonly CandlePlan WeekCandles = new("1h", 168, TimeSpan.FromDays(7), _ => TimeSpan.FromMinutes(5));
+    private static readonly CandlePlan MonthCandles = new("4h", 180, TimeSpan.FromDays(30), _ => TimeSpan.FromMinutes(15));
+
+    // Also behind the 1W and 1Y change, so the year chart costs no extra request.
+    private static readonly CandlePlan DailyCandles = new("1d", CandleLimit, TimeSpan.FromDays(365), o => o.CandleCacheDuration);
+
+    private Task<IReadOnlyList<Candle>> GetCandlesAsync(string market, CandlePlan plan, CancellationToken ct) =>
+        _cache.GetOrAddAsync($"candles:{market}:{plan.Interval}", plan.CacheDuration(options.Value),
+            () => client.GetCandlesAsync(market, plan.Interval, plan.Limit, ct));
+
+    private Task<Dictionary<string, Ticker24hDto>> GetTickersAsync(CancellationToken ct) =>
+        _cache.GetOrAddAsync("tickers", options.Value.TickerCacheDuration, async () =>
+            (await client.GetTickers24hAsync(ct).ConfigureAwait(false))
+                .ToDictionary(t => t.Market, StringComparer.OrdinalIgnoreCase));
 
     private async Task<Dictionary<string, string>> GetNamesAsync(CancellationToken ct)
     {

@@ -4,21 +4,32 @@ import 'package:suite_ui/suite_ui.dart';
 import '../../../../core/format/money.dart';
 import '../../../../core/widgets/coin_badge.dart';
 import '../../domain/holding.dart';
+import '../../domain/price_history.dart';
+import 'price_chart.dart';
 
 /// One coin in "Your coins": tinted in the coin's colour, amount on the left,
-/// euro value and change for the selected period on the right.
+/// its price line for the period, euro value and change on the right.
+/// Tapping the row opens its price chart.
 class CoinRow extends StatelessWidget {
   const CoinRow({
     super.key,
     required this.holding,
     required this.color,
     required this.period,
+    this.history = const [],
+    this.onOpenChart,
     this.onOpenNews,
   });
 
   final Holding holding;
   final Color color;
   final ChangePeriod period;
+
+  /// The price over [period], oldest first; no line with fewer than two points.
+  final List<PricePoint> history;
+
+  /// Opens the coin's price chart; the row isn't tappable when null.
+  final VoidCallback? onOpenChart;
 
   /// Opens the coin's news and AI take; no news button when null.
   final VoidCallback? onOpenNews;
@@ -39,6 +50,11 @@ class CoinRow extends StatelessWidget {
       subtitle: '$amount$staked',
       value: value == null ? 'No € price' : formatEur(value),
       valueStyle: value == null ? text.bodySmall : null,
+      chart: holding.hasPrice
+          ? (width) => PriceSparkline(points: history, color: color, width: width)
+          : null,
+      onTap: onOpenChart,
+      tapHint: 'Price chart',
       action: onOpenNews == null
           ? null
           : SuiteIconButton(
@@ -84,6 +100,9 @@ class CashRow extends StatelessWidget {
   }
 }
 
+/// Room for badge, name, price line and value side by side.
+const _inlineChartMinWidth = 5 * Tokens.sizeSparklineWidth;
+
 class _RowFrame extends StatelessWidget {
   const _RowFrame({
     required this.tint,
@@ -94,6 +113,9 @@ class _RowFrame extends StatelessWidget {
     required this.trailing,
     this.badgeColor,
     this.valueStyle,
+    this.chart,
+    this.onTap,
+    this.tapHint,
     this.action,
   });
 
@@ -106,6 +128,14 @@ class _RowFrame extends StatelessWidget {
   final TextStyle? valueStyle;
   final Widget trailing;
 
+  /// A price line of the given width: between the title and the value, or
+  /// across the row under them when the row is too narrow for that.
+  final Widget Function(double width)? chart;
+  final VoidCallback? onTap;
+
+  /// What tapping does, for screen readers.
+  final String? tapHint;
+
   /// A button at the far end, outside the row's merged semantics.
   final Widget? action;
 
@@ -114,47 +144,81 @@ class _RowFrame extends StatelessWidget {
     final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final action = this.action;
-    return SuitePanel(
+    final chart = this.chart;
+    final onTap = this.onTap;
+    final panel = SuitePanel(
       tint: tint,
       cut: Tokens.cutMd,
       padding: const EdgeInsets.symmetric(horizontal: Tokens.space5, vertical: Tokens.space4),
       child: Row(
         children: [
           Expanded(
-            child: MergeSemantics(
-              child: Row(
-                children: [
-                  CoinBadge(label: badge, color: badgeColor ?? tint ?? colors.accent),
-                  const SizedBox(width: Tokens.space5),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final inlineChart = constraints.maxWidth >= _inlineChartMinWidth;
+                final row = Row(
+                  children: [
+                    CoinBadge(label: badge, color: badgeColor ?? tint ?? colors.accent),
+                    const SizedBox(width: Tokens.space5),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(fontSize: Tokens.fontSizeMdPlus),
+                          ),
+                          const SizedBox(height: Tokens.space1),
+                          Text(subtitle, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+                        ],
+                      ),
+                    ),
+                    if (chart != null && inlineChart) ...[
+                      const SizedBox(width: Tokens.space4),
+                      chart(Tokens.sizeSparklineWidth),
+                    ],
+                    const SizedBox(width: Tokens.space4),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          title,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleMedium?.copyWith(fontSize: Tokens.fontSizeMdPlus),
-                        ),
+                        Text(value, style: valueStyle ?? text.titleMedium),
                         const SizedBox(height: Tokens.space1),
-                        Text(subtitle, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+                        trailing,
                       ],
                     ),
-                  ),
-                  const SizedBox(width: Tokens.space4),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(value, style: valueStyle ?? text.titleMedium),
-                      const SizedBox(height: Tokens.space1),
-                      trailing,
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                );
+                return MergeSemantics(
+                  child: chart == null || inlineChart
+                      ? row
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            row,
+                            const SizedBox(height: Tokens.space4),
+                            chart(constraints.maxWidth),
+                          ],
+                        ),
+                );
+              },
             ),
           ),
           if (action != null) ...[const SizedBox(width: Tokens.space5), action],
         ],
+      ),
+    );
+    if (onTap == null) return panel;
+    return Semantics(
+      button: true,
+      hint: tapHint,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: SuiteStyle.of(context).panelShape(cut: Tokens.cutMd),
+          onTap: onTap,
+          child: panel,
+        ),
       ),
     );
   }

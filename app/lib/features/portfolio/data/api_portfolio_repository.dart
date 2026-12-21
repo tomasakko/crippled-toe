@@ -1,6 +1,7 @@
 import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
+import '../domain/price_history.dart';
 
 /// Reads `GET /api/portfolio` from the backend, which holds the exchange keys.
 class ApiPortfolioRepository implements PortfolioRepository {
@@ -13,6 +14,17 @@ class ApiPortfolioRepository implements PortfolioRepository {
     final json = await _backend.getJson('/api/portfolio');
     try {
       return parsePortfolio(json);
+    } on Object {
+      throw const BackendUnavailableException("The backend sent an answer the app can't read.");
+    }
+  }
+
+  @override
+  Future<PriceHistory> fetchPriceHistory(List<String> symbols, HistoryRange range) async {
+    final query = Uri(queryParameters: {'symbols': symbols.join(','), 'range': range.label}).query;
+    final json = await _backend.getJson('/api/prices/history?$query');
+    try {
+      return parsePriceHistory(json);
     } on Object {
       throw const BackendUnavailableException("The backend sent an answer the app can't read.");
     }
@@ -75,3 +87,12 @@ Portfolio parsePortfolio(Map<String, dynamic> json) {
     ],
   );
 }
+
+/// Turns `GET /api/prices/history` (see backend `PriceHistoryView`) into a [PriceHistory].
+PriceHistory parsePriceHistory(Map<String, dynamic> json) => {
+  for (final MapEntry(:key, :value) in (json['coins'] as Map<String, dynamic>).entries)
+    key: [
+      for (final p in (value as List<dynamic>).cast<Map<String, dynamic>>())
+        PricePoint(DateTime.parse(p['time'] as String), (p['priceEur'] as num).toDouble()),
+    ],
+};
