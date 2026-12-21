@@ -81,7 +81,8 @@ behind a reverse proxy (a proxy on the same machine looks like loopback).
 ### Using the backend from a phone or the web version
 
 1. Set a password (above).
-2. Listen on the network and accept your PC's address, e.g. for `192.168.1.20`:
+2. Run `start-phone.bat` in the repo folder. Or by hand: listen on the network and accept your PC's address, e.g. for
+   `192.168.1.20`:
    `dotnet run --project src/CrippledToe.Api --urls http://0.0.0.0:5080 --AllowedHosts "localhost;192.168.1.20"`.
 3. In the app: Settings › Backend › Server address `http://192.168.1.20:5080`, then sign in.
 4. For the hosted web version also allow its origin: `--Cors:Origins:0 https://<project>.web.app`.
@@ -245,6 +246,7 @@ Push stays off until both sides are set up; alerts still show in the open app wi
    dotnet user-secrets set "Push:Fcm:ProjectId" "<your-project-id>"
    dotnet user-secrets set "Push:Fcm:CredentialsFile" "<path to the JSON>"
    ```
+   Use the full path (`C:\Users\...`): `%LOCALAPPDATA%` and `$env:LOCALAPPDATA` inside the setting are not expanded.
 4. Open the app on the phone once: it asks for notification permission and registers its token
    (kept in the database). Tokens FCM rejects are dropped.
 
