@@ -39,11 +39,11 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
 
     public Task<List<AssetDto>> GetAssetsAsync(CancellationToken ct) => SendAsync<List<AssetDto>>("assets", null, ct);
 
-    /// <summary>Daily candles, newest first: [timestamp, open, high, low, close, volume].</summary>
-    public async Task<IReadOnlyList<Candle>> GetDailyCandlesAsync(string market, int limit, CancellationToken ct)
+    /// <summary>Candles of <paramref name="interval"/> (e.g. <c>15m</c>, <c>1d</c>), newest first: [timestamp, open, high, low, close, volume].</summary>
+    public async Task<IReadOnlyList<Candle>> GetCandlesAsync(string market, string interval, int limit, CancellationToken ct)
     {
         var rows = await SendAsync<List<List<JsonElement>>>(
-            $"{Uri.EscapeDataString(market)}/candles?interval=1d&limit={limit.ToString(CultureInfo.InvariantCulture)}", null, ct)
+            string.Create(CultureInfo.InvariantCulture, $"{Uri.EscapeDataString(market)}/candles?interval={Uri.EscapeDataString(interval)}&limit={limit}"), null, ct)
             .ConfigureAwait(false);
         var candles = new List<Candle>(rows.Count);
         foreach (var row in rows)

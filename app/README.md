@@ -75,6 +75,8 @@ Other address: `--dart-define=API_BASE_URL=http://10.0.2.2:5080` (Android emulat
 it yet: the backend only answers on this machine until it gets authentication (phase 7).
 The screen covers every state: holdings, empty account, cash only, no key yet (setup steps and a form to paste the key), key rejected (form for a new key)
 and backend not running. P&L for 1D / 1W / 1Y is the value change of what you hold now.
+Each coin row has a price line for the selected period, and a tap opens the coin's price chart with 1D / 1W / 1M / 1Y
+(`GET /api/prices/history`, `priceHistoryProvider`, `price_chart_sheet.dart`).
 
 **Live prices (phase 4):** `livePricesProvider` watches the coins on screen through the backend's SignalR hub
 (`SignalRLivePriceSource`, `/hubs/prices`, retries forever) and applies them to the fetched portfolio at most every
