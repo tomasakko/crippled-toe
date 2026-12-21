@@ -27,6 +27,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.NotNull(info);
         Assert.Equal("Crippled Toe API", info.Name);
         Assert.False(string.IsNullOrWhiteSpace(info.Version));
+        Assert.True(info.Recommendations);
     }
 
     [Fact]

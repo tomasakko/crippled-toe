@@ -8,6 +8,20 @@ import '../data/sample_picks.dart';
 import '../domain/money_rules.dart';
 import '../domain/pick.dart';
 
+/// Whether picks, money rules and euro amounts show. Off in an information-only
+/// build, or when the backend says so (`Recommendations:Enabled=false`). Until the
+/// backend answers, or when it can't, the build setting decides.
+final recommendationsEnabledProvider = Provider<bool>((ref) {
+  if (!AppConfig.recommendations) return false;
+  if (AppConfig.demoData) return true;
+  return ref.watch(_backendRecommendationsProvider).value ?? true;
+});
+
+final _backendRecommendationsProvider = FutureProvider<bool>((ref) async {
+  final info = await ref.watch(backendClientProvider).getJson('/api/info');
+  return info['recommendations'] as bool? ?? true;
+});
+
 /// The backend in normal runs, samples in demo mode. Tests and Widgetbook override it.
 final picksRepositoryProvider = Provider<PicksRepository>((ref) {
   if (AppConfig.demoData) return SamplePicksRepository();
@@ -40,7 +54,9 @@ final pickTrackRecordProvider = FutureProvider<PickTrackRecord>(
   (ref) => ref.watch(picksRepositoryProvider).fetchTrackRecord(),
 );
 
-/// The pick for one coin once picks are loaded, for the news sheet.
+/// The pick for one coin once picks are loaded, for the news sheet; null when recommendations are off.
 final pickForCoinProvider = Provider.family<Pick?, String>(
-  (ref, symbol) => ref.watch(picksProvider.select((p) => p.value?.forCoin(symbol))),
+  (ref, symbol) => ref.watch(recommendationsEnabledProvider)
+      ? ref.watch(picksProvider.select((p) => p.value?.forCoin(symbol)))
+      : null,
 );
