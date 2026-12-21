@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-/// The four top-level tabs, in nav order.
+import '../../features/picks/presentation/picks_providers.dart';
+
+/// The four top-level tabs, in nav order; the position is the router's shell branch.
 const appDestinations = [
   (label: 'Portfolio', icon: Icons.donut_large_outlined, selected: Icons.donut_large),
   (label: 'Picks', icon: Icons.auto_awesome_outlined, selected: Icons.auto_awesome),
@@ -10,19 +13,32 @@ const appDestinations = [
   (label: 'Settings', icon: Icons.tune_outlined, selected: Icons.tune),
 ];
 
-/// Wraps every tab: cyber background plus adaptive navigation.
-class AppShell extends StatelessWidget {
+/// Picks' position in [appDestinations], hidden when recommendations are off.
+const _picksBranch = 1;
+
+/// Wraps every tab: cyber background plus adaptive navigation. Picks is left
+/// out when recommendations are off.
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
-  void _openTab(int index) =>
-      navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isDesktop = MediaQuery.sizeOf(context).width >= Tokens.breakpointDesktop;
-    final index = navigationShell.currentIndex;
+    final showPicks = ref.watch(recommendationsEnabledProvider);
+    final destinations = [
+      for (final (branch, destination) in appDestinations.indexed)
+        if (showPicks || branch != _picksBranch) (branch: branch, destination: destination),
+    ];
+    final index = destinations
+        .indexWhere((d) => d.branch == navigationShell.currentIndex)
+        .clamp(0, destinations.length - 1);
+
+    void openTab(int i) {
+      final branch = destinations[i].branch;
+      navigationShell.goBranch(branch, initialLocation: branch == navigationShell.currentIndex);
+    }
 
     if (isDesktop) {
       return SuiteBackground(
@@ -33,9 +49,9 @@ class AppShell extends StatelessWidget {
               extended: true,
               minExtendedWidth: Tokens.sizeNavWidth,
               selectedIndex: index,
-              onDestinationSelected: _openTab,
+              onDestinationSelected: openTab,
               destinations: [
-                for (final destination in appDestinations)
+                for (final (:destination, branch: _) in destinations)
                   NavigationRailDestination(
                     icon: Icon(destination.icon),
                     selectedIcon: Icon(destination.selected),
@@ -55,9 +71,9 @@ class AppShell extends StatelessWidget {
         bottomNavigationBar: NavigationBar(
           key: const Key('bottom-nav'),
           selectedIndex: index,
-          onDestinationSelected: _openTab,
+          onDestinationSelected: openTab,
           destinations: [
-            for (final destination in appDestinations)
+            for (final (:destination, branch: _) in destinations)
               NavigationDestination(
                 icon: Icon(destination.icon),
                 selectedIcon: Icon(destination.selected),

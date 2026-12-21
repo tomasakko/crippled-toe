@@ -11,4 +11,9 @@ abstract final class AppConfig {
   /// `--dart-define=DEMO_DATA=true` shows fixed sample holdings instead of
   /// calling the backend, e.g. for screenshots.
   static const demoData = bool.fromEnvironment('DEMO_DATA');
+
+  /// `--dart-define=RECOMMENDATIONS=false` builds the information-only app:
+  /// no Picks tab, money rules or euro amounts, whatever the backend says.
+  /// Needed for a public release, where buy amounts count as advice under MiCA.
+  static const recommendations = bool.fromEnvironment('RECOMMENDATIONS', defaultValue: true);
 }

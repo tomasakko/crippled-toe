@@ -12,7 +12,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rules = ref.watch(rulesProvider).value;
+    final rules = ref.watch(recommendationsEnabledProvider) ? ref.watch(rulesProvider).value : null;
     return Scaffold(
       appBar: AppBar(title: const Text('SETTINGS')),
       body: ListView(

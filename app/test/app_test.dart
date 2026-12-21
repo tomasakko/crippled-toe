@@ -38,4 +38,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ALERTS'), findsOneWidget);
   });
+
+  testWidgets('information-only: no Picks tab or money rules', (tester) async {
+    await pumpApp(tester, const Size(390, 844), recommendations: false);
+
+    expect(find.text('Picks'), findsNothing);
+    for (final (tab, title) in [
+      ('Alerts', 'ALERTS'),
+      ('Settings', 'SETTINGS'),
+      ('Portfolio', 'PORTFOLIO'),
+    ]) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget, reason: 'after tapping $tab');
+    }
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('MONEY RULES'), findsNothing);
+  });
 }
