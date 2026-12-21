@@ -11,7 +11,9 @@ import '../../../core/widgets/max_rows_list.dart';
 import '../../news/presentation/coin_news_sheet.dart';
 import '../../news/presentation/widgets/news_digest.dart';
 import '../domain/holding.dart';
+import '../domain/price_history.dart';
 import 'portfolio_providers.dart';
+import 'price_chart_sheet.dart';
 import 'widgets/allocation_panel.dart';
 import 'widgets/coin_row.dart';
 import 'widgets/message_panel.dart';
@@ -29,7 +31,10 @@ class PortfolioScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final portfolio = ref.watch(portfolioProvider);
-    Future<void> refresh() => ref.refresh(portfolioProvider.future).then((_) {}, onError: (_) {});
+    Future<void> refresh() {
+      ref.invalidate(priceHistoryProvider);
+      return ref.refresh(portfolioProvider.future).then((_) {}, onError: (_) {});
+    }
 
     final Widget body;
     if (portfolio.hasValue) {
@@ -200,6 +205,8 @@ class _PortfolioBody extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final holdings = portfolio.holdings;
     final coinColors = coinColorsFor(holdings.map((h) => h.symbol));
+    final history = ref.watch(rowPriceHistoryProvider);
+    final now = DateTime.now();
     void openNews(Holding h, Color color) => showCoinNews(
       context,
       symbol: h.symbol,
@@ -269,9 +276,17 @@ class _PortfolioBody extends ConsumerWidget {
         children: [
           for (final (i, h) in holdings.indexed)
             CoinRow(
+              key: Key('coin-${h.symbol}'),
               holding: h,
               color: coinColors[i],
               period: period,
+              history: endingAtLivePrice(history[h.symbol] ?? const [], h.priceEur, now),
+              onOpenChart: () => showPriceChart(
+                context,
+                holding: h,
+                color: coinColors[i],
+                range: period.historyRange,
+              ),
               onOpenNews: () => openNews(h, coinColors[i]),
             ),
           if (portfolio.cashEur > 0) CashRow(cashEur: portfolio.cashEur),

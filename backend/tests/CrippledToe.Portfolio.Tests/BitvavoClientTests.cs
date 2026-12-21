@@ -61,7 +61,7 @@ public sealed class BitvavoClientTests
         var handler = new FakeBitvavoHandler().On("BTC-EUR/candles", FakeBitvavo.Candles((FakeBitvavo.Now - day, 42915m), (FakeBitvavo.Now - 2 * day, 42845m)));
         await using var sp = FakeBitvavo.Services(handler);
 
-        var candles = await sp.GetRequiredService<BitvavoClient>().GetDailyCandlesAsync("BTC-EUR", 2, CancellationToken.None);
+        var candles = await sp.GetRequiredService<BitvavoClient>().GetCandlesAsync("BTC-EUR", "1d", 2, CancellationToken.None);
 
         Assert.Equal([42915m, 42845m], candles.Select(c => c.Close));
         Assert.Contains("interval=1d", handler.Requests[0].RequestUri!.Query, StringComparison.Ordinal);
@@ -75,7 +75,7 @@ public sealed class BitvavoClientTests
         var handler = new FakeBitvavoHandler().On("BTC-EUR/candles", body);
         await using var sp = FakeBitvavo.Services(handler);
 
-        var candles = await sp.GetRequiredService<BitvavoClient>().GetDailyCandlesAsync("BTC-EUR", 3, CancellationToken.None);
+        var candles = await sp.GetRequiredService<BitvavoClient>().GetCandlesAsync("BTC-EUR", "1d", 3, CancellationToken.None);
 
         Assert.Equal([42915.5m], candles.Select(c => c.Close));
     }

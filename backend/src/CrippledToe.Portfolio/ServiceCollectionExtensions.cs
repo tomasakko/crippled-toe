@@ -44,7 +44,9 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IExchangeConnections, ExchangeConnections>();
         services.TryAddSingleton<BitvavoClient>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, BitvavoConnector>());
-        services.TryAddSingleton<IPriceSource, BitvavoPriceSource>();
+        services.TryAddSingleton<BitvavoPriceSource>();
+        services.TryAddSingleton<IPriceSource>(sp => sp.GetRequiredService<BitvavoPriceSource>());
+        services.TryAddSingleton<IPriceHistory>(sp => sp.GetRequiredService<BitvavoPriceSource>());
         services.TryAddSingleton<IPortfolioService, PortfolioService>();
         if (configuration?.GetValue<bool>(DemoWalletConnector.EnabledSetting) == true)
         {

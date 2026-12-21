@@ -23,7 +23,7 @@ dependencies:
     git:
       url: https://github.com/tomasakko/app-suite.git
       path: packages/flutter/suite_ui
-      ref: v0.4.0
+      ref: v0.5.0
   url_launcher: ^6.3.3
 
 dev_dependencies:

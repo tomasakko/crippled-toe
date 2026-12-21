@@ -1,4 +1,5 @@
 import 'holding.dart';
+import 'price_history.dart';
 
 /// Where holdings come from. The app asks the backend, which merges every
 /// connected exchange (Bitvavo now; Kraken, Coinbase and public wallet
@@ -6,6 +7,10 @@ import 'holding.dart';
 abstract interface class PortfolioRepository {
   /// Throws [BackendUnavailableException] when the backend can't be reached.
   Future<Portfolio> fetchPortfolio();
+
+  /// Price charts for [symbols] over [range]. Coins without a euro market are
+  /// left out. Throws [BackendUnavailableException] when the backend can't be reached.
+  Future<PriceHistory> fetchPriceHistory(List<String> symbols, HistoryRange range);
 
   /// Hands an API key to the backend, which checks it with the exchange and
   /// stores it encrypted. Throws [ExchangeConnectException] when it's refused.

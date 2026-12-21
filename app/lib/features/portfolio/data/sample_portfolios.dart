@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
+import '../domain/price_history.dart';
 
 /// Fixed portfolios for demo mode (`--dart-define=DEMO_DATA=true`), tests and
 /// Widgetbook. One per state the portfolio screen handles.
@@ -107,6 +110,50 @@ abstract final class SamplePortfolios {
     ],
     updatedAt: _synced,
   );
+
+  /// A made-up but steady chart for [holding] that ends at its price at [end]
+  /// and starts where its change for [range] says (1M follows twice the 1W change).
+  static List<PricePoint> history(Holding holding, HistoryRange range, DateTime end) {
+    final price = holding.priceEur;
+    if (price == null) return const [];
+    final (count, step) = switch (range) {
+      HistoryRange.day => (96, const Duration(minutes: 15)),
+      HistoryRange.week => (168, const Duration(hours: 1)),
+      HistoryRange.month => (180, const Duration(hours: 4)),
+      HistoryRange.year => (365, const Duration(days: 1)),
+    };
+    final week = holding.change1wPercent;
+    final percent =
+        switch (range) {
+          HistoryRange.day => holding.change1dPercent,
+          HistoryRange.week => holding.change1wPercent,
+          HistoryRange.month => week == null ? null : week * 2,
+          HistoryRange.year => holding.change1yPercent,
+        } ??
+        0;
+
+    // A random walk pinned to both ends, on a log scale so prices stay positive.
+    final seed = holding.symbol.codeUnits.fold(range.index, (sum, unit) => sum * 31 + unit);
+    final random = Random(seed);
+    final walk = [0.0];
+    for (var i = 1; i < count; i++) {
+      walk.add(walk.last + random.nextDouble() - 0.5);
+    }
+    final logStart = log(price / (1 + percent / 100));
+    final logEnd = log(price);
+    const wiggle = 0.008;
+    return [
+      for (var i = 0; i < count; i++)
+        PricePoint(
+          end.subtract(step * (count - 1 - i)),
+          exp(
+            logStart +
+                (logEnd - logStart) * i / (count - 1) +
+                (walk[i] - walk.last * i / (count - 1)) * wiggle,
+          ),
+        ),
+    ];
+  }
 }
 
 /// Serves a fixed portfolio, or throws when given an error. Connecting
@@ -122,6 +169,17 @@ class SamplePortfolioRepository implements PortfolioRepository {
   Future<Portfolio> fetchPortfolio() async {
     if (error != null) throw error!;
     return portfolio;
+  }
+
+  @override
+  Future<PriceHistory> fetchPriceHistory(List<String> symbols, HistoryRange range) async {
+    if (error != null) throw error!;
+    final now = DateTime.now();
+    return {
+      for (final holding in portfolio.holdings)
+        if (symbols.contains(holding.symbol) && holding.hasPrice)
+          holding.symbol: SamplePortfolios.history(holding, range, now),
+    };
   }
 
   @override
