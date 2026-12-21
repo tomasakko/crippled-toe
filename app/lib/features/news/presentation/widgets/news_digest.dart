@@ -6,6 +6,7 @@ import '../../../../core/widgets/coin_badge.dart';
 import '../../../../core/widgets/split_wrap.dart';
 import '../../domain/coin_news.dart';
 import '../news_providers.dart';
+import 'linked_text.dart';
 import 'take_panel.dart';
 
 /// A coin in the digest.
@@ -69,6 +70,11 @@ class _DigestCard extends ConsumerWidget {
         ? const AsyncLoading<CoinNews>()
         : ref.watch(coinNewsProvider(coin.symbol));
     final take = news.value?.take;
+    final (summary, links) = switch (news) {
+      AsyncValue(:final value?) => _summary(value),
+      AsyncValue(hasError: true) => ("Couldn't read the news right now.", const <SummaryLink>[]),
+      _ => ('Reading the latest news…', const <SummaryLink>[]),
+    };
 
     return SuitePanel(
       key: Key('digest-${coin.symbol}'),
@@ -93,14 +99,10 @@ class _DigestCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: Tokens.space4),
-          Text(
-            switch (news) {
-              AsyncValue(:final value?) => _summary(value),
-              AsyncValue(hasError: true) => "Couldn't read the news right now.",
-              _ => 'Reading the latest news…',
-            },
+          LinkedText(
+            text: summary,
+            links: links,
             maxLines: NewsDigest.summaryMaxLines,
-            overflow: TextOverflow.ellipsis,
             style: text.bodyMedium?.copyWith(height: Tokens.fontLineHeightRelaxed),
           ),
           Align(
@@ -120,9 +122,12 @@ class _DigestCard extends ConsumerWidget {
     );
   }
 
-  static String _summary(CoinNews news) => switch (news) {
-    CoinNews(takeState: TakeState.ready, take: final take?) => take.summary,
-    CoinNews(articles: [final newest, ...]) => 'Latest: ${newest.title} (${newest.source})',
-    _ => 'No news about ${news.name} in the last few days.',
+  static (String, List<SummaryLink>) _summary(CoinNews news) => switch (news) {
+    CoinNews(takeState: TakeState.ready, take: final take?) => (take.summary, take.links),
+    CoinNews(articles: [final newest, ...]) => (
+      'Latest: ${newest.title} (${newest.source})',
+      [SummaryLink(quote: newest.title, url: newest.url)],
+    ),
+    _ => ('No news about ${news.name} in the last few days.', const <SummaryLink>[]),
   };
 }

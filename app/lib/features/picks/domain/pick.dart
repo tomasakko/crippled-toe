@@ -32,6 +32,8 @@ class Pick {
     required this.ruleNote,
     required this.counterpoint,
     required this.sources,
+    this.goodNews = const [],
+    this.badNews = const [],
   });
 
   final String symbol;
@@ -54,6 +56,10 @@ class Pick {
   final String ruleNote;
   final String counterpoint;
   final List<PickSource> sources;
+
+  /// Good and bad points in the news (LLM text), so the user can weigh both.
+  final List<NewsPoint> goodNews;
+  final List<NewsPoint> badNews;
 
   String get actionLabel => switch (this) {
     Pick(action: PickAction.hold, isHeld: false) => 'Not now',

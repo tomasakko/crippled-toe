@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart';
+
 import 'dart:convert';
 
 import 'package:crippled_toe/core/api/backend_client.dart';
@@ -96,6 +98,22 @@ void main() {
         'take': {
           'summary': 'Upbeat.',
           'sentiment': 'negative',
+          'links': [
+            {'quote': 'Upbeat', 'articleNumber': 1},
+            {'quote': 'Sneaky', 'articleNumber': 2},
+          ],
+          'upsides': [
+            {
+              'point': 'Rally.',
+              'articleNumbers': [1],
+            },
+          ],
+          'downsides': [
+            {
+              'point': 'Bad link.',
+              'articleNumbers': [2],
+            },
+          ],
           'disagreements': [
             {
               'point': 'A vs B',
@@ -117,6 +135,10 @@ void main() {
       expect(news.takeState, TakeState.ready);
       expect(news.take!.sentiment, Sentiment.negative);
       expect(news.take!.disagreements.single.articleNumbers, [1, 2]);
+      // Article numbers count the dropped article too, and never link to it.
+      expect(news.take!.links.single.url, Uri.parse('https://example.com/a'));
+      expect(news.take!.upsides.single.url, Uri.parse('https://example.com/a'));
+      expect(news.take!.downsides.single.url, isNull);
     });
 
     test('reads take states without a take', () {
@@ -187,12 +209,41 @@ void main() {
       200,
       scrollable: find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable)),
     );
+    await tester.ensureVisible(find.byKey(const Key('article-2')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('article-2')));
     expect(opened, [Uri.https('example.com', '/news/btc/5')]);
 
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('BITCOIN NEWS'), findsNothing);
+  });
+
+  testWidgets('claims in the take link to their article, with the good and bad news', (
+    tester,
+  ) async {
+    final news = FakeNewsRepository(news: (symbol) => SampleNews.forCoin(symbol, 3, _now));
+    final opened = await pumpAndOpenNews(tester, news);
+
+    expect(find.text('▲ GOOD NEWS'), findsOneWidget);
+    expect(find.text('▼ BAD NEWS'), findsOneWidget);
+    final summary = find.byKey(const Key('take-summary'));
+    final linked =
+        tester.widget<RichText>(find.descendant(of: summary, matching: find.byType(RichText))).text
+            as TextSpan;
+    final spans = <TextSpan>[];
+    linked.visitChildren((span) {
+      if (span is TextSpan && span.recognizer != null) spans.add(span);
+      return true;
+    });
+    expect(spans.map((s) => s.text), [
+      'more use of the network',
+      'a new payment partner',
+      'one analyst expects the rally to cool off',
+    ]);
+
+    (spans[1].recognizer! as TapGestureRecognizer).onTap!();
+    expect(opened, [Uri.https('example.com', '/news/btc/5')]);
   });
 
   testWidgets('on desktop the news opens as a side panel', (tester) async {

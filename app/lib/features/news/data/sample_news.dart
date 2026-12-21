@@ -59,6 +59,28 @@ abstract final class SampleNews {
                   'Sample take: most recent coverage of $name is upbeat, with more use of the '
                   'network and a new payment partner, but one analyst expects the rally to cool off.',
               sentiment: Sentiment.positive,
+              links: [
+                if (articles.isNotEmpty)
+                  SummaryLink(quote: 'more use of the network', url: articles.first.url),
+                if (articles.length > 1)
+                  SummaryLink(quote: 'a new payment partner', url: articles[1].url),
+                if (articles.length > 2)
+                  SummaryLink(
+                    quote: 'one analyst expects the rally to cool off',
+                    url: articles[2].url,
+                  ),
+              ],
+              upsides: [
+                if (articles.isNotEmpty)
+                  NewsPoint(
+                    point: '$name network use is at a yearly high.',
+                    url: articles.first.url,
+                  ),
+              ],
+              downsides: [
+                if (articles.length > 2)
+                  NewsPoint(point: 'The rally may cool off.', url: articles[2].url),
+              ],
               disagreements: const [
                 Disagreement(
                   point:
