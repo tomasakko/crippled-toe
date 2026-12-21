@@ -71,6 +71,9 @@ void main() {
     expect(find.text('● Steady buy'), findsOneWidget);
     expect(find.text('Counterpoint: The price already rose 9% this week.'), findsOneWidget);
     expect(find.byKey(const Key('track-record')), findsOneWidget);
+    final btc = find.byKey(const Key('pick-BTC'));
+    expect(find.descendant(of: btc, matching: find.text('▲ GOOD NEWS')), findsOneWidget);
+    expect(find.descendant(of: btc, matching: find.text('▼ BAD NEWS')), findsOneWidget);
   });
 
   testWidgets('skipping setup saves the Starter rules and goes back to Picks', (tester) async {

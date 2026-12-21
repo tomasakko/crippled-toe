@@ -14,7 +14,7 @@ public sealed class PickLogTests : IDisposable
     private PickLog Log() => new(Options.Create(new StorageOptions { DataDirectory = _dir }), _clock);
 
     private static Pick Buy(string symbol, decimal eur) =>
-        new(symbol, symbol, false, PickAction.Buy, false, eur, null, PickConfidence.High, "", "", "", []);
+        new(symbol, symbol, false, PickAction.Buy, false, eur, null, PickConfidence.High, "", "", "", [], [], []);
 
     [Fact]
     public void Logs_the_first_pick_per_coin_per_day()

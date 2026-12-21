@@ -31,8 +31,18 @@ internal sealed partial class DemoCoinSummarizer(TimeProvider clock) : ICoinSumm
             ? [new Disagreement($"Article {onlyUpbeat} sounds upbeat about {coin.Name}, article {onlyGloomy} sounds gloomy.", [onlyUpbeat, onlyGloomy])]
             : [];
 
-        return Task.FromResult(new CoinTake(summary, sentiment, disagreements, ModelName, clock.GetUtcNow()));
+        IReadOnlyList<SummaryLink> links = [new($"\"{newest.Title}\"", 1)];
+        return Task.FromResult(new CoinTake(
+            summary, sentiment, disagreements, ModelName, clock.GetUtcNow(), links,
+            HeadlinePoints(articles, OnlyIn(upbeat, gloomy)), HeadlinePoints(articles, OnlyIn(gloomy, upbeat))));
     }
+
+    private const int MaxPoints = 3;
+
+    private static IEnumerable<int> OnlyIn(List<int> these, List<int> others) => these.Except(others);
+
+    private static List<NewsPoint> HeadlinePoints(IReadOnlyList<NewsArticle> articles, IEnumerable<int> numbers) =>
+        [.. numbers.Take(MaxPoints).Select(n => new NewsPoint(articles[n - 1].Title, [n]))];
 
     private static List<int> IndexesMatching(IReadOnlyList<NewsArticle> articles, Regex words) =>
         [.. articles.Select((a, i) => (a, number: i + 1)).Where(x => words.IsMatch(x.a.Title)).Select(x => x.number)];

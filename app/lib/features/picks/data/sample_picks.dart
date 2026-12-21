@@ -97,6 +97,8 @@ class SamplePicksRepository implements PicksRepository {
       ruleNote: 'Steady buying: €10 every week (€40 this month), whatever the news. Kept under your max of 30% in one coin.',
       counterpoint: 'No clear signal either way.',
       sources: [],
+      goodNews: [NewsPoint(point: '[Sample] Big funds kept buying this week.')],
+      badNews: [NewsPoint(point: '[Sample] ETF outflows hit a two-month high.')],
     ),
     const Pick(
       symbol: 'XRP',

@@ -127,6 +127,24 @@ public class TakeTests
     }
 
     [Fact]
+    public async Task Claude_links_keep_only_words_that_are_in_the_summary_and_real_articles()
+    {
+        var fake = new FakeClaude("""
+            {"summary":"Bitcoin hit a record high. ETF money left.","sentiment":"mixed","disagreements":[],
+             "links":[{"quote":"Bitcoin hit a record high","article":1},{"quote":"ETF money left","article":9},{"quote":"not in the summary","article":2}],
+             "upsides":[{"point":"Record high.","articles":[1]}],"downsides":[{"point":"ETF outflows.","articles":[2,5]},{"point":" ","articles":[2]}]}
+            """);
+        using var summarizer = Claude(fake);
+
+        var take = await summarizer.SummarizeAsync(Bitcoin, TwoArticles);
+
+        Assert.Equal(new SummaryLink("Bitcoin hit a record high", 1), Assert.Single(take.Links));
+        Assert.Equal("Record high.", Assert.Single(take.Upsides).Point);
+        var downside = Assert.Single(take.Downsides);
+        Assert.Equal([2], downside.ArticleNumbers);
+    }
+
+    [Fact]
     public async Task Claude_refusal_is_a_summarizer_error()
     {
         using var summarizer = Claude(new FakeClaude("", stopReason: "refusal"));
