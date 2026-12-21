@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../../core/api/backend_client.dart';
 import '../../news/data/api_news_repository.dart';
+import '../../news/domain/coin_news.dart';
 import '../domain/money_rules.dart';
 import '../domain/pick.dart';
 
@@ -102,6 +103,20 @@ PicksResult parsePicksResult(Map<String, dynamic> json) => PicksResult(
   warnings: [for (final w in json['warnings'] as List<dynamic>? ?? const []) w as String],
 );
 
+List<NewsPoint> _parsePoints(Object? json) => [
+  for (final p in (json as List<dynamic>? ?? const []).cast<Map<String, dynamic>>())
+    NewsPoint(
+      point: p['point'] as String,
+      url: switch ((p['source'] as Map<String, dynamic>?)?['url']) {
+        final String url => switch (Uri.tryParse(url)) {
+          final uri? when isWebLink(uri) => uri,
+          _ => null,
+        },
+        _ => null,
+      },
+    ),
+];
+
 Pick _parsePick(Map<String, dynamic> json) => Pick(
   symbol: json['symbol'] as String,
   name: json['name'] as String,
@@ -116,7 +131,10 @@ Pick _parsePick(Map<String, dynamic> json) => Pick(
   counterpoint: json['counterpoint'] as String,
   sources: [
     for (final s in json['sources'] as List<dynamic>? ?? const [])
-      if (Uri.tryParse((s as Map<String, dynamic>)['url'] as String) case final url?)
+      if (Uri.tryParse((s as Map<String, dynamic>)['url'] as String) case final url?
+          when isWebLink(url))
         PickSource(title: s['title'] as String, source: s['source'] as String, url: url),
   ],
+  goodNews: _parsePoints(json['goodNews']),
+  badNews: _parsePoints(json['badNews']),
 );

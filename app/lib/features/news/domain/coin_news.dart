@@ -20,6 +20,23 @@ class Disagreement {
   final List<int> articleNumbers;
 }
 
+/// Words of a summary that come from one article; tapping them opens it.
+class SummaryLink {
+  const SummaryLink({required this.quote, required this.url});
+
+  /// Copied exactly from the summary.
+  final String quote;
+  final Uri url;
+}
+
+/// A good or bad point in the news, with the article it comes from when known.
+class NewsPoint {
+  const NewsPoint({required this.point, this.url});
+
+  final String point;
+  final Uri? url;
+}
+
 /// The LLM's short read of a coin's recent news.
 class CoinTake {
   const CoinTake({
@@ -28,9 +45,17 @@ class CoinTake {
     this.disagreements = const [],
     required this.model,
     required this.madeAt,
+    this.links = const [],
+    this.upsides = const [],
+    this.downsides = const [],
   });
 
   final String summary;
+
+  /// Claims in [summary] that link to their article.
+  final List<SummaryLink> links;
+  final List<NewsPoint> upsides;
+  final List<NewsPoint> downsides;
   final Sentiment sentiment;
   final List<Disagreement> disagreements;
   final String model;
