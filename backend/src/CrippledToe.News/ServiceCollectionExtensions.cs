@@ -1,4 +1,7 @@
 using System.Net;
+using CrippledToe.Core;
+using CrippledToe.Core.Storage;
+using CrippledToe.News.Archive;
 using CrippledToe.News.Sources;
 using CrippledToe.News.Takes;
 using Microsoft.Extensions.Configuration;
@@ -47,7 +50,8 @@ public static class ServiceCollectionExtensions
 
     /// <summary>
     /// Registers <see cref="ICoinNews"/>: the news reader plus an LLM take per coin, from the "Takes" section.
-    /// The Anthropic key comes from <c>Anthropic:ApiKey</c> (user secrets) or ANTHROPIC_API_KEY.
+    /// The Anthropic key comes from <c>Anthropic:ApiKey</c> (user secrets) or ANTHROPIC_API_KEY. With a database,
+    /// news and takes are saved, so a restart starts from them.
     /// </summary>
     public static IServiceCollection AddCoinNews(this IServiceCollection services, IConfiguration configuration)
     {
@@ -59,6 +63,11 @@ public static class ServiceCollectionExtensions
         var source = configuration.GetSection(TakeOptions.SectionName).GetValue<TakeSource?>(nameof(TakeOptions.Source));
         if (source == TakeSource.Demo) services.TryAddSingleton<ICoinSummarizer, DemoCoinSummarizer>();
         else services.TryAddSingleton<ICoinSummarizer, ClaudeCoinSummarizer>();
+        services.AddStorage(configuration);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDatabaseSchema, PostgresNewsArchive.Schema>());
+        services.TryAddSingleton<INewsArchive>(sp => sp.GetRequiredService<Database>().DataSource is null
+            ? new NoNewsArchive()
+            : new PostgresNewsArchive(sp.GetRequiredService<Database>(), sp.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<ICoinNews, CoinNewsService>();
         return services;
     }

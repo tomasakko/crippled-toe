@@ -1,7 +1,8 @@
 # backend/
 
 ASP.NET Core backend (.NET 10). Parts: Bitvavo read-only integration behind an exchange interface (phase 3),
-the news reader with an LLM take per coin, live prices over SignalR and price alerts with FCM push (phase 6).
+the news reader with an LLM take per coin refreshed in the background, live prices over SignalR, price alerts with
+FCM push (phase 6) and picks (phase 8), all stored in a built-in Postgres.
 
 | Project | What it is |
 |---|---|
@@ -16,7 +17,8 @@ the news reader with an LLM take per coin, live prices over SignalR and price al
 | `tests/CrippledToe.Alerts.Tests` | xUnit tests with fake prices and notifiers. |
 | `src/CrippledToe.Picks` | Money rules, the picks engine (euro amounts inside the rules) and the pick log (class library). |
 | `tests/CrippledToe.Picks.Tests` | xUnit tests for every rule in the engine and the log. |
-| `src/CrippledToe.Core` | `JsonFile<T>`: small JSON files in the data folder (alerts, push devices). |
+| `src/CrippledToe.Core` | Storage: the built-in Postgres (or your own, or JSON files) and the shared `Ticker`. |
+| `tests/CrippledToe.Database.Tests` | xUnit tests against a real Postgres (stored values, news archive). |
 
 ```sh
 dotnet test                                                      # from backend/
@@ -54,7 +56,7 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
 Errors come back as RFC 7807 problem details. CORS allows GET, POST (SignalR), PUT and DELETE from loopback origins (the
-app's web build on this machine) and from the origins in `Cors:Origins` (the hosted web version). Postgres comes when the first data needs storing.
+app's web build on this machine) and from the origins in `Cors:Origins` (the hosted web version).
 
 ## Login (phase 7)
 
@@ -171,6 +173,33 @@ The key endpoints have no login: anything that can reach the backend can replace
 read it back). That's fine while the backend listens on localhost only. Before binding it to your LAN (phone
 testing) or a server, add authentication (phase 7).
 
+## Storage (Postgres)
+
+The backend keeps its data in Postgres. **There is nothing to install:** on the first start it downloads a small
+Postgres 17 (about 25 MB, from Maven Central, checked against its SHA-256) and runs it itself, with the data in
+`%LOCALAPPDATA%\CrippledToe\postgres` (`Storage:DataDirectory`). That first start takes a minute; later ones about
+a second. Postgres stops with the backend; if the backend was killed, Postgres keeps running and the next start uses it.
+
+| `Database:Mode` | What it does |
+|---|---|
+| `Embedded` (default) | The built-in Postgres above. Listens on localhost only, on a free port. |
+| `External` | Your own Postgres at `Database:ConnectionString` (user secrets), e.g. a hosted one later. |
+| `Files` | No database: JSON files in the data folder, news only in memory (the tests use this). |
+
+What is stored:
+
+- `stored_values`: alerts, push devices, money rules and the pick log, one JSON row each. On the first start with
+  Postgres, the old `alerts.json`, `push-devices.json`, `rules.json` and `picks-log.json` are moved in (the files
+  stay as a backup, and are no longer read).
+- `news_articles` (every article seen, kept a year), `coin_news` (each coin's latest news and take, so a restart
+  starts from them) and `coin_takes` (every take made, to check them against prices later).
+- Exchange keys stay in their own encrypted file (see Bitvavo below), not in the database.
+
+If the built-in Postgres can't start the very first time (e.g. a missing Visual C++ runtime on Windows), the backend
+logs why and goes on with JSON files, so it still starts. Once Postgres has run, a failure stops the backend instead,
+so data is never split. Tests: `tests/CrippledToe.Database.Tests` start their own throwaway Postgres (Postgres refuses
+to run as root), or use the server in `CRIPPLED_TOE_TEST_POSTGRES` (a connection string).
+
 ## News and AI take per coin (phase 5)
 
 `GET /api/news/{symbol}` (`ICoinNews`, registered with `AddCoinNews`) reads the coin's news with the news reader below,
@@ -182,16 +211,19 @@ Netherlands or the EU as relevant (`Takes:Country`).
 
 - **Key:** `dotnet user-secrets set "Anthropic:ApiKey" "<key>"` in `src/CrippledToe.Api` (or `ANTHROPIC_API_KEY`).
   Without one the articles still come back, with `take.state = notConfigured`. The key never reaches the app.
-- **Cost:** news is cached per coin for 15 minutes (`Takes:NewsCacheDuration`), and the take is only asked again
-  when the coin's article list changed, so repeat views are free. A failed take is retried after a minute.
+- **Background refresh:** every 30 minutes (`NewsRefresh:Interval`, first run a minute after start) the backend reads
+  the news of your coins and the well-known ones picks look at, one coin at a time, and saves it. Opening a coin or
+  the picks then shows saved news at once. News older than 45 minutes (`Takes:NewsCacheDuration`) is read again on
+  opening. `NewsRefresh:Enabled=false` turns the refresh off.
+- **Cost:** a new take is asked only when the coin's articles changed **and** the last take is 6 hours old
+  (`Takes:TakeRefreshAfter`); until then the last take stays, with its article numbers moved to the new list. That
+  is at most 4 takes a day per coin, about €1–2 a month for 12 coins. A failed take is retried after a minute.
 - **Demo:** `dotnet run --Takes:Source=Demo` writes a fake take from the headlines (it says so), to try the app without a key.
-- **First read is slow:** it fetches every feed (about 15 s), then waits for the LLM. A scheduled refresh with
-  Postgres storage comes later.
+- **First read is slow:** without saved news it fetches every feed (about 15 s), then waits for the LLM.
 
 ## Price alerts and push (phase 6)
 
-`AddPriceAlerts` (`CrippledToe.Alerts`): alerts are kept in `alerts.json` in the data folder (`Storage:DataDirectory`,
-default `%LOCALAPPDATA%\CrippledToe`). `AlertMonitor` (a hosted service) keeps the live price feed subscribed to every
+`AddPriceAlerts` (`CrippledToe.Alerts`): alerts are kept in the database (see Storage). `AlertMonitor` (a hosted service) keeps the live price feed subscribed to every
 coin with an armed alert and checks them every 5 seconds (`Alerts:CheckInterval`). The first time a price crosses the
 target, the alert fires once: it switches itself off, keeps when and at what price it fired, and goes out through every
 `IAlertNotifier`: FCM push to registered phones, and `AlertTriggered` over the price hub to every open app (desktop has
@@ -213,7 +245,7 @@ Push stays off until both sides are set up; alerts still show in the open app wi
    dotnet user-secrets set "Push:Fcm:CredentialsFile" "<path to the JSON>"
    ```
 4. Open the app on the phone once: it asks for notification permission and registers its token
-   (`push-devices.json`). Tokens FCM rejects are dropped.
+   (kept in the database). Tokens FCM rejects are dropped.
 
 The backend sends through the FCM HTTP v1 API with that service account (scope `firebase.messaging` only).
 
@@ -240,10 +272,10 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
   thin signal) and up to 3 sources.
 - The result also has what was spent this period, the budget left and the euro cash, with a warning when the
   picks add up to more than the cash. Picks are cached 15 minutes, but a new coin, a buy or a deposit resets them.
-- Every pick is logged in `picks-log.json` (first per coin per day); `/api/picks/history` judges each after 7 days:
+- Every pick is logged (first per coin per day); `/api/picks/history` judges each after 7 days:
   a buy was right when the price rose, a hold when it didn't.
 
-Rules live in `rules.json` in the data folder. Not financial advice: under MiCA a public release needs a mode
+Rules and the log live in the database (see Storage). Not financial advice: under MiCA a public release needs a mode
 without amounts (see CLAUDE.md).
 
 ## News reader
@@ -317,4 +349,4 @@ and registering it; the reader merges every registered source.
 - Small coins get little news: Kaspa had 1 real article in 2 days. Publisher feeds rarely cover it, so Google News does the work.
 - Google News RSS is not an official API, and its terms allow personal, non-commercial feed readers only.
   Fine for the MVP; recheck before any public release.
-- Not done yet: storing articles in Postgres and refreshing on a schedule. Those belong with the API in phase 2/5.
+- Articles are stored in Postgres and refreshed every 30 minutes (see Storage and News above).

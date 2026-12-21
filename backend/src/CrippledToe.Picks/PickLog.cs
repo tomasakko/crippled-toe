@@ -1,5 +1,4 @@
-using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 
 namespace CrippledToe.Picks;
 
@@ -10,7 +9,7 @@ public sealed record LoggedPick(DateOnly Day, string Symbol, PickAction Action, 
 /// <param name="WasRight">Null until the pick is <see cref="PickLog.JudgeAfterDays"/> days old or without prices.</param>
 public sealed record PickOutcome(LoggedPick Pick, decimal? PriceNowEur, decimal? ChangePercent, bool? WasRight);
 
-/// <summary>The pick history: one entry per coin per day, in <c>picks-log.json</c>.</summary>
+/// <summary>The pick history: one entry per coin per day.</summary>
 public interface IPickLog
 {
     void Record(IEnumerable<Pick> picks, IReadOnlyDictionary<string, decimal> pricesEur);
@@ -18,13 +17,13 @@ public interface IPickLog
     IReadOnlyList<LoggedPick> All();
 }
 
-internal sealed class PickLog(IOptions<StorageOptions> storage, TimeProvider clock) : IPickLog
+internal sealed class PickLog(IValueStore store, TimeProvider clock) : IPickLog
 {
-    public const string FileName = "picks-log.json";
+    public const string StoreName = "picks-log";
     public const int MaxEntries = 5000;
     public const int JudgeAfterDays = 7;
 
-    private readonly JsonFile<List<LoggedPick>> _file = new(storage.Value.PathFor(FileName), () => []);
+    private readonly IStoredValue<List<LoggedPick>> _log = store.Open<List<LoggedPick>>(StoreName, () => []);
 
     public void Record(IEnumerable<Pick> picks, IReadOnlyDictionary<string, decimal> pricesEur)
     {
@@ -34,7 +33,7 @@ internal sealed class PickLog(IOptions<StorageOptions> storage, TimeProvider clo
             .ToList();
         if (entries.Count == 0) return;
 
-        _file.Update(all =>
+        _log.Update(all =>
         {
             // The first pick of the day per coin counts, so refreshing the screen can't rewrite history.
             var logged = all.Where(e => e.Day == today).Select(e => e.Symbol).ToHashSet(StringComparer.Ordinal);
@@ -43,7 +42,7 @@ internal sealed class PickLog(IOptions<StorageOptions> storage, TimeProvider clo
         });
     }
 
-    public IReadOnlyList<LoggedPick> All() => _file.Read();
+    public IReadOnlyList<LoggedPick> All() => _log.Read();
 
     /// <summary>A buy was right when the price rose since; a hold when it did not.</summary>
     public static PickOutcome Judge(LoggedPick pick, decimal? priceNowEur, DateOnly today)

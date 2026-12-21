@@ -20,8 +20,17 @@ public sealed class TakeOptions
 
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(60);
 
-    /// <summary>How long a coin's news is reused before the feeds are read again.</summary>
-    public TimeSpan NewsCacheDuration { get; set; } = TimeSpan.FromMinutes(15);
+    /// <summary>
+    /// How long a coin's news is served before opening it reads the feeds again. A bit longer than
+    /// <c>NewsRefresh:Interval</c>, so the background refresh keeps the app from waiting on the feeds.
+    /// </summary>
+    public TimeSpan NewsCacheDuration { get; set; } = TimeSpan.FromMinutes(45);
+
+    /// <summary>
+    /// A new take is asked only when the articles changed and the last take is at least this old; until then the
+    /// last take stays, numbered for the new article list. Four takes a day per coin keeps Haiku at about €1–2 a month.
+    /// </summary>
+    public TimeSpan TakeRefreshAfter { get; set; } = TimeSpan.FromHours(6);
 }
 
 public enum TakeSource
