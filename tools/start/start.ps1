@@ -3,13 +3,15 @@
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 param(
     [switch]$Demo,     # demo wallet with sample coins at real prices
-    [switch]$NoPull    # skip updating the code from GitHub
+    [switch]$NoPull,   # skip updating the code from GitHub
+    [switch]$Phone     # also listen on the home network, so the Android app can reach the backend
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $apiProject = Join-Path $repo 'backend\src\CrippledToe.Api'
-$healthUrl = 'http://localhost:5080/health'
+$port = 5080
+$healthUrl = "http://localhost:$port/health"
 $startupTimeout = [TimeSpan]::FromMinutes(3)   # the first run also restores and builds
 $pollSeconds = 2
 
@@ -19,6 +21,19 @@ function Stop-WithError([string]$text) {
     Write-Host "`n$text" -ForegroundColor Red
     Read-Host 'Press Enter to close'
     exit 1
+}
+
+# This PC's addresses on networks with a router, the one Windows prefers first.
+function Get-LanAddress {
+    Get-NetIPConfiguration |
+        Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+        Sort-Object { $_.NetIPv4Interface.InterfaceMetric } |
+        ForEach-Object { $_.IPv4Address.IPAddress }
+}
+
+function Test-ListensOnNetwork {
+    $listeners = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue
+    return [bool]($listeners | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' })
 }
 
 function Test-Backend {
@@ -50,13 +65,27 @@ if (-not $NoPull) {
     }
 }
 
+$lanAddresses = @()
+if ($Phone) {
+    $lanAddresses = @(Get-LanAddress)
+    if (-not $lanAddresses) { Stop-WithError 'This PC is not on a network, so a phone cannot reach it.' }
+}
+
 $backend = $null
 if (Test-Backend) {
+    if ($Phone -and -not (Test-ListensOnNetwork)) {
+        Stop-WithError 'The backend already runs for this PC only. Close the app (and the backend window), then try again.'
+    }
     Write-Step 'Backend is already running'
 } else {
     Write-Step 'Starting the backend in its own window'
     $runArgs = 'dotnet run'
     if ($Demo) { $runArgs += ' --Exchanges:Demo:Enabled=true' }
+    if ($Phone) {
+        # Quoted: the backend window would read a bare ; as the end of the command.
+        $hosts = (@('localhost', '127.0.0.1') + $lanAddresses) -join ';'
+        $runArgs += " --urls http://*:$port --AllowedHosts '$hosts'"
+    }
     $backend = Start-Process powershell -WorkingDirectory $apiProject -PassThru -ArgumentList @(
         '-NoExit', '-Command', "`$Host.UI.RawUI.WindowTitle = 'Crippled Toe backend'; $runArgs"
     )
@@ -72,6 +101,11 @@ if (Test-Backend) {
         Start-Sleep -Seconds $pollSeconds
     }
     Write-Host ' ready.' -ForegroundColor Green
+}
+
+if ($Phone) {
+    Write-Step "On your phone: Settings > Backend > Server address http://$($lanAddresses[0]):$port"
+    Write-Host 'If Windows asks about network access, allow it on private networks.'
 }
 
 Write-Step 'Starting the app (close its window to stop everything)'
