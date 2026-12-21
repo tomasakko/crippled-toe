@@ -1,5 +1,4 @@
-using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 
 namespace CrippledToe.Alerts.Push;
 
@@ -20,16 +19,16 @@ public interface IDeviceRegistry
     bool Remove(string token);
 }
 
-internal sealed class DeviceRegistry(IOptions<StorageOptions> storage, TimeProvider clock) : IDeviceRegistry
+internal sealed class DeviceRegistry(IValueStore store, TimeProvider clock) : IDeviceRegistry
 {
-    public const string FileName = "push-devices.json";
+    public const string StoreName = "push-devices";
     private const int MaxDevices = 20;
     private const int MaxTokenLength = 4096;
     private const int MaxPlatformLength = 20;
 
-    private readonly JsonFile<List<PushDevice>> _file = new(storage.Value.PathFor(FileName), () => []);
+    private readonly IStoredValue<List<PushDevice>> _devices = store.Open<List<PushDevice>>(StoreName, () => []);
 
-    public IReadOnlyList<PushDevice> All() => _file.Read();
+    public IReadOnlyList<PushDevice> All() => _devices.Read();
 
     public void Register(DeviceRegistration device)
     {
@@ -37,7 +36,7 @@ internal sealed class DeviceRegistry(IOptions<StorageOptions> storage, TimeProvi
         if (token.Length is 0 or > MaxTokenLength) throw new ArgumentException("That is not a push token.", nameof(device));
         var platform = device.Platform?.Trim() is { Length: > 0 } given ? given[..Math.Min(given.Length, MaxPlatformLength)] : "unknown";
 
-        _file.Update(all =>
+        _devices.Update(all =>
         {
             // Newest first; the oldest drop off so a reinstalled app can't grow the list forever.
             List<PushDevice> kept = [new(token, platform, clock.GetUtcNow()), .. all.Where(d => d.Token != token)];
@@ -45,7 +44,7 @@ internal sealed class DeviceRegistry(IOptions<StorageOptions> storage, TimeProvi
         });
     }
 
-    public bool Remove(string token) => _file.Update(all =>
+    public bool Remove(string token) => _devices.Update(all =>
     {
         var kept = all.Where(d => d.Token != token).ToList();
         return (kept, kept.Count != all.Count);

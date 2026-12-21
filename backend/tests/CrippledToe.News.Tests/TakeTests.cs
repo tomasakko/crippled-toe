@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CrippledToe.News.Archive;
 using CrippledToe.News.Takes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -89,8 +90,8 @@ public class TakeTests
     private static ClaudeCoinSummarizer Claude(FakeClaude fake, string? apiKey = "sk-test") =>
         new(Options.Create(new TakeOptions { ApiKey = apiKey }), new Clock(), fake);
 
-    private static CoinNewsService Service(INewsReader reader, ICoinSummarizer summarizer, Clock clock) =>
-        new(reader, summarizer, Options.Create(new TakeOptions()), clock, NullLogger<CoinNewsService>.Instance);
+    private static CoinNewsService Service(INewsReader reader, ICoinSummarizer summarizer, Clock clock, INewsArchive? archive = null) =>
+        new(reader, summarizer, archive ?? new NoNewsArchive(), Options.Create(new TakeOptions()), clock, NullLogger<CoinNewsService>.Instance);
 
     [Fact]
     public async Task Claude_take_is_asked_for_as_low_effort_structured_output_with_articles_as_data()
@@ -173,7 +174,7 @@ public class TakeTests
     }
 
     [Fact]
-    public async Task News_is_cached_and_the_take_is_reused_while_the_articles_stay_the_same()
+    public async Task News_is_cached_and_a_new_take_waits_for_new_articles_and_six_hours()
     {
         var reader = new FakeReader { Articles = TwoArticles };
         var summarizer = new CountingSummarizer();
@@ -182,19 +183,99 @@ public class TakeTests
 
         await service.GetAsync("btc");
         await service.GetAsync("BTC");
-        clock.Now += TimeSpan.FromMinutes(20);
-        var refreshed = await service.GetAsync("BTC");
+        clock.Now += TimeSpan.FromMinutes(50);
+        var reread = await service.GetAsync("BTC");
 
         Assert.Equal(2, reader.Reads);
         Assert.Equal(1, summarizer.Calls);
-        Assert.Equal(TakeState.Ready, refreshed.Take.State);
+        Assert.Equal(TakeState.Ready, reread.Take.State);
 
         reader.Articles = [Article("Bitcoin miners sell"), .. TwoArticles];
-        clock.Now += TimeSpan.FromMinutes(20);
+        clock.Now += TimeSpan.FromMinutes(50);
+        var young = await service.GetAsync("BTC");
+
+        Assert.Equal(1, summarizer.Calls);
+        Assert.Equal("Take 1", young.Take.Take?.Summary);
+
+        clock.Now += TimeSpan.FromHours(6);
         var changed = await service.GetAsync("BTC");
 
         Assert.Equal(2, summarizer.Calls);
         Assert.Equal("Take 2", changed.Take.Take?.Summary);
+    }
+
+    [Fact]
+    public void A_kept_take_points_at_the_same_articles_in_the_new_list()
+    {
+        var take = new CoinTake(
+            "Record high, but ETF money left.",
+            Sentiment.Mixed,
+            [new Disagreement("High vs rout", [1, 2])],
+            "fake",
+            Start,
+            Links: [new SummaryLink("Record high", 1), new SummaryLink("ETF money left", 2)],
+            Downsides: [new NewsPoint("Outflows.", [2])]);
+        var stored = new StoredTake(take, [.. TwoArticles.Select(a => a.Url)]);
+
+        var moved = stored.RenumberedFor([Article("Bitcoin miners sell"), TwoArticles[1]]);
+
+        Assert.Equal([2], Assert.Single(moved.Disagreements).ArticleNumbers);
+        Assert.Equal(new SummaryLink("ETF money left", 2), Assert.Single(moved.Links));
+        Assert.Equal([2], Assert.Single(moved.Downsides).ArticleNumbers);
+        Assert.True(stored.IsFor(TwoArticles));
+        Assert.False(stored.IsFor([TwoArticles[1]]));
+    }
+
+    /// <summary>Keeps saved news in memory, like the Postgres archive across a restart.</summary>
+    private sealed class MemoryArchive : INewsArchive
+    {
+        public Dictionary<string, SavedNews> Latest { get; } = [];
+        public int NewTakes { get; private set; }
+
+        public Task SaveAsync(CoinNews news, StoredTake? take, bool newTake, CancellationToken ct = default)
+        {
+            Latest[news.Symbol] = new SavedNews(news, take);
+            if (newTake) NewTakes++;
+            return Task.CompletedTask;
+        }
+
+        public Task<SavedNews?> LatestAsync(Coin coin, CancellationToken ct = default) =>
+            Task.FromResult(Latest.GetValueOrDefault(coin.Symbol));
+    }
+
+    [Fact]
+    public async Task After_a_restart_saved_news_and_take_are_served_without_reading_or_asking_again()
+    {
+        var reader = new FakeReader { Articles = TwoArticles };
+        var summarizer = new CountingSummarizer();
+        var clock = new Clock();
+        var archive = new MemoryArchive();
+        await Service(reader, summarizer, clock, archive).GetAsync("BTC");
+
+        clock.Now += TimeSpan.FromMinutes(10);
+        var restarted = Service(reader, summarizer, clock, archive);
+        var cached = await restarted.GetAsync("BTC");
+        clock.Now += TimeSpan.FromHours(1);
+        var reread = await restarted.GetAsync("BTC");
+
+        Assert.Equal("Take 1", cached.Take.Take?.Summary);
+        Assert.Equal(2, reader.Reads);
+        Assert.Equal(1, summarizer.Calls);
+        Assert.Equal("Take 1", reread.Take.Take?.Summary);
+        Assert.Equal(1, archive.NewTakes);
+    }
+
+    [Fact]
+    public async Task Refresh_reads_the_feeds_even_when_the_news_is_fresh()
+    {
+        var reader = new FakeReader { Articles = TwoArticles };
+        var service = Service(reader, new CountingSummarizer(), new Clock());
+
+        await service.GetAsync("BTC");
+        await service.RefreshAsync("BTC");
+        await service.GetAsync("BTC");
+
+        Assert.Equal(2, reader.Reads);
     }
 
     [Fact]

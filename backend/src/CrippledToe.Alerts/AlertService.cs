@@ -1,6 +1,6 @@
 using CrippledToe.Portfolio.Exchanges;
 using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 
 namespace CrippledToe.Alerts;
 
@@ -21,20 +21,20 @@ public interface IAlertService
     PriceAlert? MarkTriggered(Guid id, decimal priceEur);
 }
 
-internal sealed class AlertService(IPriceSource prices, IOptions<StorageOptions> storage, TimeProvider clock) : IAlertService
+internal sealed class AlertService(IPriceSource prices, IValueStore store, TimeProvider clock) : IAlertService
 {
     public const int MaxAlerts = 100;
-    public const string FileName = "alerts.json";
+    public const string StoreName = "alerts";
 
-    private readonly JsonFile<List<PriceAlert>> _file = new(storage.Value.PathFor(FileName), () => []);
+    private readonly IStoredValue<List<PriceAlert>> _alerts = store.Open<List<PriceAlert>>(StoreName, () => []);
 
-    public IReadOnlyList<PriceAlert> List() => [.. _file.Read().OrderByDescending(a => a.CreatedAt)];
+    public IReadOnlyList<PriceAlert> List() => [.. _alerts.Read().OrderByDescending(a => a.CreatedAt)];
 
     public async Task<PriceAlert> CreateAsync(NewPriceAlert request, CancellationToken ct = default)
     {
         if (!Ticker.TryNormalize(request.Symbol, out var symbol)) throw new AlertRequestException($"'{request.Symbol}' is not a coin ticker.");
         if (request.TargetEur <= 0) throw new AlertRequestException("The price must be more than €0.");
-        if (_file.Read().Count >= MaxAlerts) throw TooMany();
+        if (_alerts.Read().Count >= MaxAlerts) throw TooMany();
 
         var now = await CurrentPriceAsync(symbol, ct).ConfigureAwait(false);
         var alert = new PriceAlert(Guid.NewGuid(), symbol, request.Direction, request.TargetEur, Enabled: true, clock.GetUtcNow());
@@ -44,15 +44,15 @@ internal sealed class AlertService(IPriceSource prices, IOptions<StorageOptions>
             throw new AlertRequestException($"{symbol} is already {side} €{request.TargetEur} (now €{price}). Pick a price it hasn't reached yet.");
         }
 
-        // Checked again under the file's lock, in case another request added one meanwhile.
-        _file.Update(all => all.Count >= MaxAlerts ? throw TooMany() : [.. all, alert]);
+        // Checked again under the lock, in case another request added one meanwhile.
+        _alerts.Update(all => all.Count >= MaxAlerts ? throw TooMany() : [.. all, alert]);
         return alert;
     }
 
     public PriceAlert? Switch(Guid id, bool enabled) =>
         Change(id, a => a.Enabled == enabled ? a : enabled ? a with { Enabled = true, TriggeredAt = null, TriggeredPriceEur = null } : a with { Enabled = false });
 
-    public bool Delete(Guid id) => _file.Update(all =>
+    public bool Delete(Guid id) => _alerts.Update(all =>
     {
         var kept = all.Where(a => a.Id != id).ToList();
         return (kept, kept.Count != all.Count);
@@ -70,7 +70,7 @@ internal sealed class AlertService(IPriceSource prices, IOptions<StorageOptions>
         return fired ? alert : null;
     }
 
-    private PriceAlert? Change(Guid id, Func<PriceAlert, PriceAlert> change) => _file.Update(all =>
+    private PriceAlert? Change(Guid id, Func<PriceAlert, PriceAlert> change) => _alerts.Update(all =>
     {
         var index = all.FindIndex(a => a.Id == id);
         if (index < 0) return (all, (PriceAlert?)null);

@@ -1,9 +1,8 @@
-using CrippledToe.Core;
-using Microsoft.Extensions.Options;
+using CrippledToe.Core.Storage;
 
 namespace CrippledToe.Picks;
 
-/// <summary>The saved money rules, in <c>rules.json</c> in the data folder.</summary>
+/// <summary>The saved money rules.</summary>
 public interface IRulesStore
 {
     /// <summary>The saved rules, or null before the user went through setup.</summary>
@@ -13,17 +12,17 @@ public interface IRulesStore
     void Save(MoneyRules rules);
 }
 
-internal sealed class RulesStore(IOptions<StorageOptions> storage) : IRulesStore
+internal sealed class RulesStore(IValueStore store) : IRulesStore
 {
-    public const string FileName = "rules.json";
+    public const string StoreName = "rules";
 
-    private readonly JsonFile<MoneyRules?> _file = new(storage.Value.PathFor(FileName), () => null);
+    private readonly IStoredValue<MoneyRules?> _rules = store.Open<MoneyRules?>(StoreName, () => null);
 
-    public MoneyRules? Read() => _file.Read();
+    public MoneyRules? Read() => _rules.Read();
 
     public void Save(MoneyRules rules)
     {
         if (rules.Problem() is { } problem) throw new ArgumentException(problem, nameof(rules));
-        _file.Update(_ => rules);
+        _rules.Update(_ => rules);
     }
 }
