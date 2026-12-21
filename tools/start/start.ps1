@@ -36,6 +36,14 @@ function Test-ListensOnNetwork {
     return [bool]($listeners | Where-Object { $_.LocalAddress -in '0.0.0.0', '::' })
 }
 
+function Test-PasswordSet {
+    try {
+        return (Invoke-RestMethod "http://localhost:$port/api/auth/status" -TimeoutSec $pollSeconds).passwordSet
+    } catch {
+        return $false
+    }
+}
+
 function Test-Backend {
     try {
         $response = Invoke-WebRequest $healthUrl -UseBasicParsing -TimeoutSec $pollSeconds
@@ -106,6 +114,9 @@ if (Test-Backend) {
 if ($Phone) {
     Write-Step "On your phone: Settings > Backend > Server address http://$($lanAddresses[0]):$port"
     Write-Host 'If Windows asks about network access, allow it on private networks.'
+    if (-not (Test-PasswordSet)) {
+        Write-Host 'No backend password is set, so the phone will be refused. See "Login" in backend/README.md.' -ForegroundColor Yellow
+    }
 }
 
 Write-Step 'Starting the app (close its window to stop everything)'
