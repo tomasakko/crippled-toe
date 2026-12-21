@@ -63,11 +63,32 @@ public class PickEngineTests
     [Fact]
     public void A_coin_you_dont_hold_always_shows_with_why_it_is_not_a_buy_now()
     {
-        var picks = PickEngine.Suggest(NoBrakes, 0, [Coin("SOL", Sentiment.Mixed), Coin("ADA", null)]);
+        var picks = PickEngine.Suggest(NoBrakes, 0, [Coin("SOL", Sentiment.Negative), Coin("ADA", null)]);
 
-        Assert.Equal("Mixed news, no clear reason to start now.", picks.Single(p => p.Symbol == "SOL").RuleNote);
+        Assert.Equal("Your rules say not to add while the news is negative.", picks.Single(p => p.Symbol == "SOL").RuleNote);
         Assert.Equal("No news take, so no reason to start now.", picks.Single(p => p.Symbol == "ADA").RuleNote);
         Assert.All(picks, p => Assert.Equal((false, PickAction.Hold), (p.IsHeld, p.Action)));
+    }
+
+    [Fact]
+    public void Mixed_news_gets_a_small_buy_with_the_good_and_the_bad_side_by_side()
+    {
+        var coin = Coin("SOL", Sentiment.Mixed);
+        var take = coin.News!.Take.Take! with
+        {
+            Upsides = [new NewsPoint("A payments firm picked Solana.", [2])],
+            Downsides = [new NewsPoint("Network fees rose sharply.", [3])],
+        };
+        coin = coin with { News = coin.News with { Take = new TakeResult(TakeState.Ready, take) } };
+
+        var sol = Assert.Single(PickEngine.Suggest(NoBrakes, 0, [coin]));
+
+        Assert.Equal((PickAction.Buy, NoBrakes.MinBuyEur), (sol.Action, sol.SuggestedEur));
+        Assert.StartsWith("Mixed news: at most your smallest buy", sol.RuleNote, StringComparison.Ordinal);
+        var good = Assert.Single(sol.GoodNews);
+        Assert.Equal(("A payments firm picked Solana.", "SOL story 2"), (good.Point, good.Source?.Title));
+        Assert.Equal("Network fees rose sharply.", Assert.Single(sol.BadNews).Point);
+        Assert.Equal("Network fees rose sharply.", sol.Counterpoint);
     }
 
     [Fact]

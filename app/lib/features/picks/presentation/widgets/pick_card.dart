@@ -6,6 +6,7 @@ import '../../../../core/format/money.dart';
 import '../../../../core/theme/coin_colors.dart';
 import '../../../../core/widgets/coin_badge.dart';
 import '../../../news/presentation/news_providers.dart';
+import '../../../news/presentation/widgets/news_points.dart';
 import '../../domain/pick.dart';
 
 /// One pick, tinted in its coin's colour: what to do, the euro amount, why, the other side,
@@ -74,6 +75,10 @@ class PickCard extends ConsumerWidget {
           ),
           const SizedBox(height: Tokens.space3),
           Text(pick.reason, style: text.bodyMedium?.copyWith(height: Tokens.fontLineHeightRelaxed)),
+          if (pick.goodNews.isNotEmpty || pick.badNews.isNotEmpty) ...[
+            const SizedBox(height: Tokens.space4),
+            NewsPoints(upsides: pick.goodNews, downsides: pick.badNews),
+          ],
           const SizedBox(height: Tokens.space3),
           Text(pick.ruleNote, style: text.bodySmall),
           const SizedBox(height: Tokens.space4),

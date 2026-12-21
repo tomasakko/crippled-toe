@@ -67,7 +67,9 @@ internal static class PickEngine
                 Reason(draft.Signal.News),
                 string.Join(" ", draft.Notes),
                 Counterpoint(draft),
-                Sources(draft.Signal.News)));
+                Sources(draft.Signal.News),
+                Points(draft.Take?.Upsides, draft.Signal.News),
+                Points(draft.Take?.Downsides, draft.Signal.News)));
         }
         return [.. picks.OrderByDescending(p => p.IsHeld).ThenByDescending(p => p.SuggestedEur)];
     }
@@ -110,10 +112,14 @@ internal static class PickEngine
         {
             notes.Add("Your rules say not to add while the news is negative.");
         }
+        else if (take is not null)
+        {
+            wanted = rules.MinBuyEur;
+            notes.Add($"Mixed news: at most your smallest buy of {Money(rules.MinBuyEur)}. Weigh the good and the bad news yourself.");
+        }
         else
         {
-            var verb = coin.IsHeld ? "add" : "start now";
-            notes.Add(take is null ? $"No news take, so no reason to {verb}." : $"Mixed news, no clear reason to {verb}.");
+            notes.Add($"No news take, so no reason to {(coin.IsHeld ? "add" : "start now")}.");
         }
 
         if (rules.SteadyBuying && BigCoins.Contains(coin.Symbol))
@@ -215,6 +221,7 @@ internal static class PickEngine
     private static string Counterpoint(DraftPick draft)
     {
         if (draft.Take?.Disagreements is [var first, ..]) return first.Point;
+        if (draft.Take is { Sentiment: Sentiment.Mixed, Downsides: [var downside, ..] }) return downside.Point;
         var weekChange = draft.Signal.Quote?.Change1WPercent;
         var articles = draft.Signal.News?.Articles.Count ?? 0;
         return draft.Take?.Sentiment switch
@@ -227,6 +234,14 @@ internal static class PickEngine
             _ => "No clear signal either way.",
         };
     }
+
+    /// <summary>Good or bad points from the take, each linked to the first article it names.</summary>
+    private static IReadOnlyList<PickPoint> Points(IReadOnlyList<NewsPoint>? points, CoinNews? news) =>
+    [
+        .. (points ?? []).Select(p => new PickPoint(
+            p.Point,
+            p.ArticleNumbers is [var n, ..] && news?.Articles.ElementAtOrDefault(n - 1) is { } a ? new PickSource(a.Title, a.Source, a.Url) : null)),
+    ];
 
     private static IReadOnlyList<PickSource> Sources(CoinNews? news) =>
         [.. (news?.Articles ?? []).Take(MaxSources).Select(a => new PickSource(a.Title, a.Source, a.Url))];

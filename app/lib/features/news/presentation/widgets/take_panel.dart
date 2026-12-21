@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../domain/coin_news.dart';
+import 'linked_text.dart';
+import 'news_points.dart';
 
 /// The AI take on a coin's news: sentiment, summary and where sources disagree,
 /// or why there is no take.
@@ -39,10 +41,16 @@ class TakePanel extends StatelessWidget {
           const SizedBox(height: Tokens.space5),
           ...switch (news.takeState) {
             TakeState.ready when take != null => [
-              Text(
-                take.summary,
+              LinkedText(
+                key: const Key('take-summary'),
+                text: take.summary,
+                links: take.links,
                 style: text.bodyLarge?.copyWith(height: Tokens.fontLineHeightRelaxed),
               ),
+              if (take.upsides.isNotEmpty || take.downsides.isNotEmpty) ...[
+                const SizedBox(height: Tokens.space5),
+                NewsPoints(upsides: take.upsides, downsides: take.downsides),
+              ],
               for (final d in take.disagreements) ...[
                 const SizedBox(height: Tokens.space5),
                 SuiteNotice(text: 'Sources disagree: ${d.point}'),

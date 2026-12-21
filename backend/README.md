@@ -224,7 +224,8 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
 
 - **Positive news:** up to *max per suggestion* % of your budget, scaled by confidence (high 100%, medium 60%,
   low 30%). Confidence comes from the number of articles and drops a level when sources disagree.
-- **Negative news:** hold, never add. **Mixed or no take:** hold. Coins you don't hold (`KnownCoins`: Bitcoin,
+- **Negative news:** hold, never add. **Mixed news:** at most the smallest buy, with the take's good and bad
+  points side by side (`GoodNews`/`BadNews`, each linked to its article) so you decide. **No take:** hold. Coins you don't hold (`KnownCoins`: Bitcoin,
   Ethereum, Solana, Cardano, XRP, Kaspa, Dogecoin, Chainlink, Hedera, Litecoin, Sui) always show under "Start
   with": a buy when the news says so and the rules leave room, otherwise at €0 ("Not now") with why (mixed or
   negative news, or the rule that held it back). Those €0 ideas aren't logged. Without an Anthropic key there are no takes, so picks warn that new-coin ideas need one.
