@@ -10,6 +10,7 @@ import '../../../core/theme/coin_colors.dart';
 import '../../../core/widgets/max_rows_list.dart';
 import '../../news/presentation/coin_news_sheet.dart';
 import '../../news/presentation/widgets/news_digest.dart';
+import '../../picks/presentation/picks_providers.dart';
 import '../domain/holding.dart';
 import 'portfolio_providers.dart';
 import 'widgets/allocation_panel.dart';
@@ -162,7 +163,9 @@ class _PortfolioBody extends ConsumerWidget {
         ],
         EmptyWalletPanel(
           cashEur: portfolio.cashEur,
-          onFindStart: () => GoRouter.maybeOf(context)?.go(AppRoutes.picks),
+          onFindStart: ref.watch(recommendationsEnabledProvider)
+              ? () => GoRouter.maybeOf(context)?.go(AppRoutes.picks)
+              : null,
         ),
       ];
     } else {
