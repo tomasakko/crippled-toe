@@ -41,7 +41,7 @@ public sealed class NewsRefresherTests
     {
         var news = new RecordingNews("BTC");
 
-        await Refresher(news, new Wallet(null, "KAS", "BTC")).RefreshAllAsync(CancellationToken.None);
+        await Refresher(news, new Wallet(null, "KAS", "BTC")).RunOnceAsync(CancellationToken.None);
 
         Assert.Equal(PicksService.CoinsToRead(["KAS", "BTC"]), news.Refreshed);
         Assert.Equal(["KAS", "BTC", "ETH"], news.Refreshed.Take(3));
@@ -52,7 +52,7 @@ public sealed class NewsRefresherTests
     {
         var news = new RecordingNews();
 
-        await Refresher(news, new Wallet(new ExchangeException("Bitvavo is down"))).RefreshAllAsync(CancellationToken.None);
+        await Refresher(news, new Wallet(new ExchangeException("Bitvavo is down"))).RunOnceAsync(CancellationToken.None);
 
         Assert.Equal(PicksService.CoinsToRead([]), news.Refreshed);
         Assert.Contains("BTC", news.Refreshed);

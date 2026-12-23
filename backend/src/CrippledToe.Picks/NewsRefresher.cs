@@ -1,7 +1,7 @@
+using CrippledToe.Core;
 using CrippledToe.News.Takes;
 using CrippledToe.Portfolio;
 using CrippledToe.Portfolio.Exchanges;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,41 +16,11 @@ internal sealed partial class NewsRefresher(
     IPortfolioService portfolio,
     IOptions<NewsRefreshOptions> options,
     TimeProvider clock,
-    ILogger<NewsRefresher> logger) : BackgroundService
+    ILogger<NewsRefresher> logger) : PeriodicJob(options.Value.FirstRunAfter, options.Value.Interval, clock, logger)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        var o = options.Value;
-        if (!o.Enabled) return;
-        try
-        {
-            await Task.Delay(o.FirstRunAfter, clock, stoppingToken).ConfigureAwait(false);
-            using var timer = new PeriodicTimer(o.Interval, clock);
-            do
-            {
-                await TryRefreshAllAsync(stoppingToken).ConfigureAwait(false);
-            }
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
-    }
+    protected override bool IsEnabled => options.Value.Enabled;
 
-    /// <summary>A failed round is logged and the next one tries again; it must never stop the backend.</summary>
-    private async Task TryRefreshAllAsync(CancellationToken ct)
-    {
-        try
-        {
-            await RefreshAllAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogRoundFailed(logger, ex);
-        }
-    }
-
-    internal async Task RefreshAllAsync(CancellationToken ct)
+    public override async Task RunOnceAsync(CancellationToken ct)
     {
         var symbols = PicksService.CoinsToRead(await HeldAsync(ct).ConfigureAwait(false));
         var failed = 0;
@@ -85,9 +55,6 @@ internal sealed partial class NewsRefresher(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "News refreshed for {Done} of {Total} coins")]
     private static partial void LogRefreshed(ILogger logger, int done, int total);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "News refresh round failed")]
-    private static partial void LogRoundFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "News refresh failed for {Symbol}")]
     private static partial void LogCoinFailed(ILogger logger, string symbol, Exception exception);

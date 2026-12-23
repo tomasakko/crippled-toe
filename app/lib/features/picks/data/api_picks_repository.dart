@@ -37,15 +37,20 @@ class ApiPicksRepository implements PicksRepository {
       parsePicksResult(await _backend.getJson('/api/picks', timeout: picksTimeout));
 
   @override
-  Future<PickTrackRecord> fetchTrackRecord() async {
-    final json = await _backend.getJson('/api/picks/history');
-    return PickTrackRecord(
-      judged: json['judged'] as int,
-      right: json['right'] as int,
-      logged: (json['recent'] as List<dynamic>).length,
-    );
-  }
+  Future<List<PickScore>> fetchScores() async =>
+      parsePickScores(await _backend.getJson('/api/picks/history'));
 }
+
+List<PickScore> parsePickScores(Map<String, dynamic> json) => [
+  for (final score in (json['scores'] as List<dynamic>).cast<Map<String, dynamic>>())
+    PickScore(
+      days: score['days'] as int,
+      judged: score['judged'] as int,
+      right: score['right'] as int,
+      buysChangePercent: (score['buysChangePercent'] as num?)?.toDouble(),
+      basketChangePercent: (score['basketChangePercent'] as num?)?.toDouble(),
+    ),
+];
 
 T _enum<T extends Enum>(List<T> values, Object? name, T fallback) =>
     values.firstWhere((v) => v.name == name, orElse: () => fallback);

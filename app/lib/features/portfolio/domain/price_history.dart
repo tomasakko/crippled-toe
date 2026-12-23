@@ -50,6 +50,25 @@ List<PricePoint> endingAtLivePrice(List<PricePoint> points, double? livePriceEur
   return [...points, PricePoint(now, livePriceEur)];
 }
 
+/// How far point [index] lies along the time from the first point to the last: 0 to 1.
+/// Days without a value leave a gap this way instead of squeezing the chart.
+double timeShare(List<PricePoint> points, int index) {
+  final start = points.first.time;
+  final total = points.last.time.difference(start).inSeconds;
+  return total == 0 ? 0 : points[index].time.difference(start).inSeconds / total;
+}
+
+/// Index of the point closest to [share] (0 to 1) of the chart's time.
+int nearestPoint(List<PricePoint> points, double share) {
+  var nearest = 0;
+  var smallestGap = double.infinity;
+  for (var i = 0; i < points.length; i++) {
+    final gap = (timeShare(points, i) - share).abs();
+    if (gap < smallestGap) (nearest, smallestGap) = (i, gap);
+  }
+  return nearest;
+}
+
 /// Lowest and highest price in [points], which must not be empty.
 ({double low, double high}) priceBounds(List<PricePoint> points) {
   var low = points.first.priceEur;

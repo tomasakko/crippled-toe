@@ -50,8 +50,8 @@ final picksProvider = FutureProvider<PicksResult>((ref) {
   return ref.watch(picksRepositoryProvider).fetchPicks();
 });
 
-final pickTrackRecordProvider = FutureProvider<PickTrackRecord>(
-  (ref) => ref.watch(picksRepositoryProvider).fetchTrackRecord(),
+final pickScoresProvider = FutureProvider<List<PickScore>>(
+  (ref) => ref.watch(picksRepositoryProvider).fetchScores(),
 );
 
 /// The pick for one coin once picks are loaded, for the news sheet; null when recommendations are off.

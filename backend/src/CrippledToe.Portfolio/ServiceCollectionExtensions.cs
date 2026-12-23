@@ -1,3 +1,4 @@
+using CrippledToe.Core;
 using CrippledToe.Portfolio.Bitvavo;
 using CrippledToe.Portfolio.Demo;
 using CrippledToe.Portfolio.Exchanges;
@@ -52,6 +53,15 @@ public static class ServiceCollectionExtensions
         {
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, DemoWalletConnector>());
         }
+        return services;
+    }
+
+    /// <summary>Registers <see cref="IWalletHistory"/> and the job that saves the wallet every day. Needs <see cref="AddPortfolio"/>.</summary>
+    public static IServiceCollection AddWalletHistory(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddStorage(configuration);
+        services.TryAddSingleton<IWalletHistory, WalletHistory>();
+        services.AddHostedService<WalletRecorder>();
         return services;
     }
 
