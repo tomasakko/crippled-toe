@@ -8,8 +8,8 @@ public sealed record ExchangeCredentials(string ApiKey, string ApiSecret)
     /// <summary>Null when both look like a real key: printable, no spaces, at most <see cref="MaxLength"/> characters.</summary>
     public static string? Problem(string? apiKey, string? apiSecret)
     {
-        if (!IsWellFormed(apiKey)) return "Enter the API key exactly as Bitvavo showed it.";
-        if (!IsWellFormed(apiSecret)) return "Enter the API secret exactly as Bitvavo showed it.";
+        if (!IsWellFormed(apiKey)) return "Enter the API key exactly as the exchange showed it.";
+        if (!IsWellFormed(apiSecret)) return "Enter the API secret exactly as the exchange showed it.";
         return null;
     }
 

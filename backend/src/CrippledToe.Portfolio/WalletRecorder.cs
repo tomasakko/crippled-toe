@@ -14,6 +14,9 @@ internal sealed partial class WalletRecorder(
     private static readonly TimeSpan FirstRunAfter = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(10);
 
+    /// <summary>From noon a coin without a price is taken as gone from the exchanges, so the day is saved without it.</summary>
+    private const int GiveUpOnPricesHour = 12;
+
     public override async Task RunOnceAsync(CancellationToken ct)
     {
         var now = Clock.GetLocalNow();
@@ -21,7 +24,7 @@ internal sealed partial class WalletRecorder(
         if (history.Has(today)) return;
 
         var snapshot = await portfolio.GetPortfolioAsync(ct).ConfigureAwait(false);
-        if (!IsComplete(snapshot)) return;
+        if (!IsComplete(snapshot) || (now.Hour < GiveUpOnPricesHour && HasLostAPrice(snapshot))) return;
 
         history.Add(new WalletDay(
             today,
@@ -38,6 +41,14 @@ internal sealed partial class WalletRecorder(
         Connected(snapshot).Any()
         && !snapshot.Exchanges.Any(e => e.State == ExchangeState.Error || e.Id == DemoWalletConnector.ExchangeId)
         && (snapshot.Holdings.Count == 0 || snapshot.Holdings.Any(h => h.PriceEur is not null));
+
+    /// <summary>A coin that had a price on the last saved day and has none now: most likely the exchange didn't answer.</summary>
+    private bool HasLostAPrice(PortfolioSnapshot snapshot)
+    {
+        if (history.All() is not [.., var lastDay]) return false;
+        var priced = lastDay.Coins.Where(c => c.PriceEur is not null).Select(c => c.Symbol).ToHashSet(StringComparer.Ordinal);
+        return snapshot.Holdings.Any(h => h.PriceEur is null && priced.Contains(h.Symbol));
+    }
 
     private static IEnumerable<ExchangeStatusDto> Connected(PortfolioSnapshot snapshot) =>
         snapshot.Exchanges.Where(e => e.State == ExchangeState.Connected);

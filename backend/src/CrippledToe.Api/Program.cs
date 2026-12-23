@@ -30,7 +30,7 @@ builder.Services.AddDatabaseBackup(builder.Configuration);
 builder.Services.AddPortfolio(builder.Configuration);
 builder.Services.AddWalletHistory(builder.Configuration);
 
-// Live prices: Bitvavo's public WebSocket (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
+// Live prices: the exchanges' public WebSockets (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
 builder.Services.AddLivePrices(builder.Configuration);
 builder.Services.AddSignalR().AddJsonProtocol(o =>
     o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));

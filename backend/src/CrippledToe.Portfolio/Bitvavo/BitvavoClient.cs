@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using CrippledToe.Portfolio.Exchanges;
 using Microsoft.Extensions.Options;
 
@@ -13,10 +11,7 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
 {
     public const string ClientName = "CrippledToe.Bitvavo";
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        NumberHandling = JsonNumberHandling.AllowReadingFromString,
-    };
+    private const string Exchange = "Bitvavo";
 
     // Account (View permission).
     public Task<List<BalanceDto>> GetBalanceAsync(ExchangeCredentials credentials, CancellationToken ct) =>
@@ -48,8 +43,8 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         var candles = new List<Candle>(rows.Count);
         foreach (var row in rows)
         {
-            if (row.Count < 5 || !TryReadInt64(row[0], out var startMs)) continue;
-            candles.Add(new Candle(DateTimeOffset.FromUnixTimeMilliseconds(startMs), ParseDecimal(ReadText(row[4]))));
+            if (row.Count < 5 || !JsonText.TryReadInt64(row[0], out var startMs)) continue;
+            candles.Add(new Candle(DateTimeOffset.FromUnixTimeMilliseconds(startMs), JsonText.ParseDecimal(JsonText.ReadText(row[4]))));
         }
         return candles;
     }
@@ -70,32 +65,12 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
             request.Headers.Add("Bitvavo-Access-Signature", BitvavoSigner.Sign(credentials.ApiSecret, timestamp, "GET", uri.PathAndQuery));
         }
 
-        HttpResponseMessage response;
-        try
+        using var response = await ExchangeHttp.SendAsync(client, request, Exchange, ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
         {
-            response = await client.SendAsync(request, ct).ConfigureAwait(false);
+            throw await ToExceptionAsync(response, ct).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
-        {
-            throw new ExchangeException(ExchangeErrorKind.Unavailable, "Couldn't reach Bitvavo. Check your internet connection and try again.", ex);
-        }
-
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-            {
-                throw await ToExceptionAsync(response, ct).ConfigureAwait(false);
-            }
-            try
-            {
-                return await response.Content.ReadFromJsonAsync<T>(Json, ct).ConfigureAwait(false)
-                    ?? throw new ExchangeException(ExchangeErrorKind.BadResponse, "Bitvavo sent an empty answer.");
-            }
-            catch (JsonException ex)
-            {
-                throw new ExchangeException(ExchangeErrorKind.BadResponse, "Bitvavo sent an answer we couldn't read.", ex);
-            }
-        }
+        return await ExchangeHttp.ReadAsync<T>(response, Exchange, ct).ConfigureAwait(false);
     }
 
     private static async Task<ExchangeException> ToExceptionAsync(HttpResponseMessage response, CancellationToken ct)
@@ -103,9 +78,9 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         ErrorDto? error = null;
         try
         {
-            error = await response.Content.ReadFromJsonAsync<ErrorDto>(Json, ct).ConfigureAwait(false);
+            error = await ExchangeHttp.ReadAsync<ErrorDto>(response, Exchange, ct).ConfigureAwait(false);
         }
-        catch (JsonException)
+        catch (ExchangeException)
         {
             // Not Bitvavo's error shape (e.g. a Cloudflare page): fall back to the status code.
         }
@@ -125,33 +100,6 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
         }
         return new ExchangeException(ExchangeErrorKind.Unavailable, $"Bitvavo answered with an error (HTTP {status})." + detail);
     }
-
-    // Bitvavo sends numbers as strings, but don't fail a whole refresh if one arrives as a JSON number.
-    internal static string? ReadText(JsonElement value) => value.ValueKind switch
-    {
-        JsonValueKind.String => value.GetString(),
-        JsonValueKind.Number => value.GetRawText(),
-        _ => null,
-    };
-
-    /// <summary>Bitvavo documents ISO 8601 text; accept Unix milliseconds too.</summary>
-    internal static DateTimeOffset? ReadTime(JsonElement value) =>
-        TryReadInt64(value, out var ms) ? DateTimeOffset.FromUnixTimeMilliseconds(ms)
-        : DateTimeOffset.TryParse(ReadText(value), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at
-        : null;
-
-    private static bool TryReadInt64(JsonElement value, out long result)
-    {
-        result = 0;
-        return value.ValueKind == JsonValueKind.Number ? value.TryGetInt64(out result)
-            : long.TryParse(ReadText(value), NumberStyles.Integer, CultureInfo.InvariantCulture, out result);
-    }
-
-    internal static decimal ParseDecimal(string? value) =>
-        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : 0m;
-
-    internal static decimal? ParseNullableDecimal(string? value) =>
-        decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null;
 }
 
 internal sealed record BalanceDto(string Symbol, string? Available, string? InOrder);
@@ -175,5 +123,3 @@ internal sealed record TransactionDto(
     JsonElement FeesAmount);
 
 internal sealed record ErrorDto(int ErrorCode, string? Error);
-
-internal sealed record Candle(DateTimeOffset Start, decimal Close);

@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using CrippledToe.Portfolio.Bitvavo;
 using CrippledToe.Portfolio.Exchanges;
 using Microsoft.Extensions.Options;
 
@@ -30,7 +29,7 @@ internal sealed class SimulatedTickerFeed(IPriceSource prices, IOptions<LivePric
                 var step = 1m + RandomNumberGenerator.GetInt32(-MaxStepBasisPoints, MaxStepBasisPoints + 1) / 10_000m;
                 var next = Math.Round(price * step, price < 1 ? 6 : 2);
                 current[symbol] = (next, open);
-                await onTick(new PriceTick(symbol, next, BitvavoPriceSource.PercentChange(open, next), clock.GetUtcNow())).ConfigureAwait(false);
+                await onTick(new PriceTick(symbol, next, Candles.PercentChange(open, next), clock.GetUtcNow())).ConfigureAwait(false);
             }
         }
     }

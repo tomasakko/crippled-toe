@@ -61,14 +61,28 @@ public sealed class WalletHistoryTests : IDisposable
         Assert.Single(await RecordAsync());
     }
 
+    [Fact]
+    public async Task A_coin_that_lost_its_price_is_waited_for_until_noon()
+    {
+        await RecordAsync();
+        _wallet.Price = null;
+        _wallet.OtherCoin = new HoldingDto("ETH", "Ethereum", 1, 1, 0, 0, 50, 50, null, null, null, ["bitvavo"]);
+        _clock.Advance(TimeSpan.FromDays(1));
+        Assert.Single(await RecordAsync());
+
+        _clock.Advance(TimeSpan.FromHours(12));
+        Assert.Equal(2, (await RecordAsync()).Count);
+    }
+
     private sealed class FakeWallet : IPortfolioService
     {
         public decimal? Price { get; set; } = 100;
+        public HoldingDto? OtherCoin { get; set; }
         public ExchangeStatusDto Exchange { get; set; } = new("bitvavo", "Bitvavo", ExchangeState.Connected, null, null);
 
         public Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct) => Task.FromResult(new PortfolioSnapshot(
             "EUR", DateTimeOffset.UnixEpoch, (Price ?? 0) * 2 + 10, 10,
-            [new HoldingDto("BTC", "Bitcoin", 2, 2, 0, 0, Price, Price * 2, null, null, null, ["bitvavo"])], [Exchange], []));
+            [new HoldingDto("BTC", "Bitcoin", 2, 2, 0, 0, Price, Price * 2, null, null, null, ["bitvavo"]), .. OtherCoin is null ? [] : new[] { OtherCoin }], [Exchange], []));
 
         public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) => throw new NotSupportedException();
     }

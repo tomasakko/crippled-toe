@@ -13,13 +13,15 @@ import '../../../core/widgets/section_heading.dart';
 import '../../news/presentation/coin_news_sheet.dart';
 import '../../news/presentation/widgets/news_digest.dart';
 import '../../picks/presentation/picks_providers.dart';
+import '../domain/exchange_setup.dart';
 import '../domain/holding.dart';
 import '../domain/price_history.dart';
 import 'portfolio_providers.dart';
 import 'price_chart_sheet.dart';
 import 'widgets/allocation_panel.dart';
 import 'widgets/coin_row.dart';
-import 'widgets/message_panel.dart';
+import 'widgets/connect_exchange_panel.dart';
+import 'widgets/empty_wallet_panel.dart';
 import 'widgets/period_toggle.dart';
 import 'widgets/pnl_headline.dart';
 import 'widgets/sync_status.dart';
@@ -119,33 +121,28 @@ class _PortfolioBody extends ConsumerWidget {
     final failing = portfolio.failing;
 
     final status = [
-      for (final exchange in portfolio.exchanges) SyncStatus(exchange: exchange),
+      for (final exchange in portfolio.exchanges)
+        if (portfolio.noneConfigured || exchange.state != ExchangeState.notConfigured)
+          SyncStatus(exchange: exchange),
       if (isLive) const LiveBadge(),
     ];
 
-    Future<void> connect(String apiKey, String apiSecret) async {
-      await ref
-          .read(portfolioRepositoryProvider)
-          .connectExchange(ConnectBitvavoPanel.exchangeId, apiKey: apiKey, apiSecret: apiSecret);
-      ref.invalidate(portfolioProvider);
-    }
-
     List<Widget> errorPanel(ExchangeStatus e) => [
       _ExchangeErrorPanel(exchange: e, onRetry: onRefresh),
-      if (e.id == ConnectBitvavoPanel.exchangeId) ...[
+      if (ExchangeSetup.find(e.id) case final setup?) ...[
         const SizedBox(height: Tokens.space6),
-        ConnectBitvavoPanel(
-          key: const Key('replace-bitvavo-key'),
-          title: 'ENTER A NEW KEY',
-          showSteps: false,
-          onConnect: connect,
+        ConnectExchangePanel(
+          key: Key('replace-${e.id}-key'),
+          exchange: setup,
+          isReplacing: true,
+          onConnect: ref.read(exchangeKeysProvider).connectTo(e.id),
         ),
       ],
     ];
 
     final List<Widget> content;
     if (portfolio.noneConfigured) {
-      content = [ConnectBitvavoPanel(onConnect: connect)];
+      content = const [_FirstExchange()];
     } else if (portfolio.isEmpty && failing.isNotEmpty) {
       content = [for (final e in failing) ...errorPanel(e)];
     } else if (portfolio.holdings.isEmpty) {
@@ -324,6 +321,41 @@ class _PortfolioBody extends ConsumerWidget {
         ),
     ];
   }
+}
+
+/// Nothing is connected yet: pick an exchange and enter its key.
+class _FirstExchange extends ConsumerStatefulWidget {
+  const _FirstExchange();
+
+  @override
+  ConsumerState<_FirstExchange> createState() => _FirstExchangeState();
+}
+
+class _FirstExchangeState extends ConsumerState<_FirstExchange> {
+  ExchangeSetup _picked = ExchangeSetup.all.first;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SuiteChoiceChips<ExchangeSetup>(
+        semanticLabel: 'Exchange',
+        choices: [
+          for (final setup in ExchangeSetup.all)
+            SuiteChoice(value: setup, label: setup.name, key: Key('pick-${setup.id}')),
+        ],
+        selected: _picked,
+        onChanged: (setup) => setState(() => _picked = setup),
+      ),
+      const SizedBox(height: Tokens.space5),
+      ConnectExchangePanel(
+        // A new form per exchange, so a typed key never goes to the other one.
+        key: ValueKey(_picked.id),
+        exchange: _picked,
+        onConnect: ref.read(exchangeKeysProvider).connectTo(_picked.id),
+      ),
+    ],
+  );
 }
 
 class _ExchangeErrorPanel extends StatelessWidget {
