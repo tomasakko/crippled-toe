@@ -1,11 +1,19 @@
-# Builds and publishes main once a night when the app or backend changed (or when started by hand): the Android APK, the web version, Widgetbook and the
-# backend, as one GitHub Release. Optional, free deploy of the web version and Widgetbook to Firebase Hosting.
+# Builds and publishes main when the app changed (the phone updates from it), once a night when the backend changed, or by
+# hand: the Android APK, the web version, Widgetbook and the backend, as one GitHub Release. Optional, free deploy of the
+# web version and Widgetbook to Firebase Hosting.
 # Secrets (all optional): GOOGLE_SERVICES_JSON (push), ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD +
 # ANDROID_KEY_ALIAS + ANDROID_KEY_PASSWORD (stable signing), FIREBASE_SERVICE_ACCOUNT + vars.FIREBASE_PROJECT_ID (hosting).
 # Actions from others are pinned to a commit: this workflow holds the signing key, and a tag can be moved.
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '!app/test/**'
+      - '!app/widgetbook/**'
+      - '!app/**.md'
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
@@ -68,21 +76,27 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         if: env.GOOGLE_SERVICES_JSON != ''
         run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+      # The defaults are the standard ones of a PC's debug.keystore, so the APK installs over one built on that PC.
       - name: Signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'androiddebugkey' }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
         if: env.KEYSTORE != ''
         run: |
           printf '%s' "$KEYSTORE" | base64 --decode > android/app/release.jks
           printf 'storeFile=release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+      # Android refuses a lower build number than the installed one (1002, built on the PC); the name must match the
+      # release tag, because the updater on the phone compares the two.
       - name: Build APK
+        env:
+          FIRST_BUILD_NUMBER: 2000
         run: >
-          flutter build apk --release --obfuscate --split-debug-info=build/symbols
-          --build-number=${{ github.run_number }} --dart-define=API_BASE_URL="$API_BASE_URL"
+          flutter build apk --release --target-platform android-arm64 --obfuscate --split-debug-info=build/symbols
+          --build-name="0.1.$GITHUB_RUN_NUMBER" --build-number="$((FIRST_BUILD_NUMBER + GITHUB_RUN_NUMBER))"
+          --dart-define=API_BASE_URL="$API_BASE_URL"
           --dart-define=RECOMMENDATIONS="$RECOMMENDATIONS"
       - run: cp build/app/outputs/flutter-apk/app-release.apk build/crippled-toe.apk
       - uses: actions/upload-artifact@v4

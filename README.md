@@ -76,6 +76,7 @@ To run the whole thing, see [docs/running.md](docs/running.md).
 | `docs/` | Architecture, and how to run and release it |
 | `.github/workflows/` | CI (format, analyze, test, APK build) and the release workflow |
 | `tools/start/` | The script behind `start.bat` |
+| `tools/release/` | The script behind `phone-updates.bat`: one-time setup of app updates on the phone |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
 
 Design tokens and shared components live in the app suite, [`tomasakko/app-suite`](https://github.com/tomasakko/app-suite),
