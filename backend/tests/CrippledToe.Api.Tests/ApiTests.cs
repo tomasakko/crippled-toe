@@ -128,6 +128,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Key_attempts_are_rate_limited()
     {
         using var client = NoKeyApp().CreateClient();
+        client.DefaultRequestHeaders.Add("Origin", "http://localhost:3000");
         HttpResponseMessage? last = null;
 
         for (var i = 0; i < 11; i++)
@@ -138,6 +139,7 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         }
 
         Assert.Equal(HttpStatusCode.TooManyRequests, last!.StatusCode);
+        Assert.Equal("http://localhost:3000", Assert.Single(last.Headers.GetValues("Access-Control-Allow-Origin"))); // readable for the web app
     }
 
     /// <summary>No configured key, and an empty folder for entered keys.</summary>

@@ -79,6 +79,26 @@ public sealed class LivePriceTests
     }
 
     [Fact]
+    public async Task A_coin_nobody_watches_any_more_has_no_latest_price()
+    {
+        var feed = new FakeFeed();
+        var service = Service(feed);
+        await service.StartAsync(CancellationToken.None);
+        service.Watch("a", ["BTC", "ETH"]);
+        await feed.Ticks.Writer.WriteAsync(Tick("BTC", 83_000m));
+        await service.Changes.ReadAsync().AsTask().WaitAsync(Wait);
+
+        service.Watch("a", ["ETH"]);
+        await feed.Ticks.Writer.WriteAsync(Tick("BTC", 84_000m)); // still on its way when it was dropped
+        await feed.Ticks.Writer.WriteAsync(Tick("ETH", 3_100m));
+
+        Assert.Equal("ETH", (await service.Changes.ReadAsync().AsTask().WaitAsync(Wait)).Symbol);
+        Assert.Null(service.Latest("BTC"));
+        Assert.Empty(service.Watch("a", ["BTC"]).Latest);
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public void Ticker_events_are_parsed_as_object_or_array_and_other_events_ignored()
     {
         var one = """{"event":"ticker24h","data":{"market":"BTC-EUR","timestamp":1766059200000,"open":"80000","last":"84000"}}""";
@@ -89,6 +109,9 @@ public sealed class LivePriceTests
 
         Assert.Equal(("BTC", 84000m, 5m), (btc.Symbol, btc.PriceEur, btc.Change1DPercent));
         Assert.Equal(("ETH", 3100m, (decimal?)null), (eth.Symbol, eth.PriceEur, eth.Change1DPercent));
+        var textTime = """{"event":"ticker24h","data":{"market":"BTC-EUR","timestamp":"1766059200000","last":"84000"}}""";
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1766059200000),
+            Assert.Single(BitvavoTickerFeed.ParseTicks(Encoding.UTF8.GetBytes(textTime), FakeBitvavo.Now)).At);
         Assert.Empty(BitvavoTickerFeed.ParseTicks("""{"event":"subscribed","subscriptions":{}}"""u8.ToArray(), FakeBitvavo.Now));
     }
 
@@ -114,6 +137,13 @@ public sealed class LivePriceTests
         Assert.Equal("""subscribe:BTC-EUR""", await server.NextMessageAsync());
         await server.SendTickerAsync("BTC-EUR", "84000");
         Assert.Equal(84000m, (await ticks.Reader.ReadAsync().AsTask().WaitAsync(Wait)).PriceEur);
+
+        list.Set("app", new HashSet<string> { "BTC", "ETH", "SOL" }); // one message each, so an unlisted coin fails alone
+        var added = new[] { await server.NextMessageAsync(), await server.NextMessageAsync() };
+        Assert.Equal(["subscribe:ETH-EUR", "subscribe:SOL-EUR"], added.Order());
+        list.Set("app", new HashSet<string> { "BTC" });
+        await server.NextMessageAsync();
+        await server.NextMessageAsync();
 
         list.Set("app", new HashSet<string> { "ETH" });
         Assert.Equal("""subscribe:ETH-EUR""", await server.NextMessageAsync());

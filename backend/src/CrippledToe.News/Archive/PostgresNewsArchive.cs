@@ -59,14 +59,16 @@ internal sealed class PostgresNewsArchive(Database database, TimeProvider clock)
     public async Task SaveAsync(CoinNews news, StoredTake? take, bool newTake, CancellationToken ct = default)
     {
         await using var batch = _db.CreateBatch();
-        foreach (var article in news.Articles)
+        // In a fixed order, so two coins saved at once can't deadlock on articles they share.
+        foreach (var article in news.Articles.OrderBy(a => a.Url.AbsoluteUri, StringComparer.Ordinal))
         {
             batch.BatchCommands.Add(Command(
                 """
                 INSERT INTO news_articles (url, title, source, published_at, summary, coins, found_via, first_seen)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 ON CONFLICT (url) DO UPDATE SET title = excluded.title, summary = excluded.summary,
-                    coins = excluded.coins, found_via = excluded.found_via
+                    coins = news_articles.coins || ARRAY(SELECT c FROM unnest(excluded.coins) c WHERE c <> ALL (news_articles.coins)),
+                    found_via = news_articles.found_via || ARRAY(SELECT f FROM unnest(excluded.found_via) f WHERE f <> ALL (news_articles.found_via))
                 """,
                 Text(article.Url.AbsoluteUri), Text(article.Title), Text(article.Source), Time(article.PublishedAt),
                 Text(article.Summary), Texts(article.Coins), Texts(article.FoundVia), Time(news.FetchedAt)));
@@ -91,12 +93,13 @@ internal sealed class PostgresNewsArchive(Database database, TimeProvider clock)
         }
 
         var now = clock.GetUtcNow();
-        if (now - _prunedAt > PruneEvery)
+        var isPruning = now - _prunedAt > PruneEvery;
+        if (isPruning)
         {
             batch.BatchCommands.Add(Command("DELETE FROM news_articles WHERE published_at < $1", Time(now - KeepArticlesFor)));
-            _prunedAt = now;
         }
         await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        if (isPruning) _prunedAt = now;
     }
 
     public async Task<SavedNews?> LatestAsync(Coin coin, CancellationToken ct = default)

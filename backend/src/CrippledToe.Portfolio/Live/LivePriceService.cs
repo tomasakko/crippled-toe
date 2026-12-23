@@ -53,17 +53,33 @@ internal sealed class LivePriceService(ITickerFeed feed, IOptions<LivePriceOptio
         }
 
         _watchList.Set(watcherId, normalized);
+        ForgetUnwatched();
         return new WatchResult(normalized, [.. normalized.Select(s => _latest.GetValueOrDefault(s)).OfType<PriceTick>()]);
     }
 
-    public void Unwatch(string watcherId) => _watchList.Remove(watcherId);
+    public void Unwatch(string watcherId)
+    {
+        _watchList.Remove(watcherId);
+        ForgetUnwatched();
+    }
 
     public PriceTick? Latest(string symbol) => _latest.GetValueOrDefault(symbol);
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => feed.RunAsync(_watchList, OnTickAsync, stoppingToken);
 
+    /// <summary>An unwatched coin's price goes stale, and a stale price could fire an alert later.</summary>
+    private void ForgetUnwatched()
+    {
+        var watched = _watchList.Symbols;
+        foreach (var symbol in _latest.Keys)
+        {
+            if (!watched.Contains(symbol)) _latest.TryRemove(symbol, out _);
+        }
+    }
+
     private ValueTask OnTickAsync(PriceTick tick)
     {
+        if (!_watchList.Symbols.Contains(tick.Symbol)) return ValueTask.CompletedTask;
         if (_latest.TryGetValue(tick.Symbol, out var previous) && previous.PriceEur == tick.PriceEur) return ValueTask.CompletedTask;
         _latest[tick.Symbol] = tick;
         _changes.Writer.TryWrite(tick);

@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json;
 using CrippledToe.Portfolio.Bitvavo;
@@ -19,6 +18,7 @@ internal sealed partial class BitvavoTickerFeed(
     ILogger<BitvavoTickerFeed> logger) : ITickerFeed
 {
     private const string Channel = "ticker24h";
+    private const string EuroMarketSuffix = "-EUR";
     private const int MaxMessageBytes = 1 << 20;
     private static readonly TimeSpan FirstReconnectDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(15);
@@ -100,15 +100,16 @@ internal sealed partial class BitvavoTickerFeed(
     {
         var add = wanted.Except(subscribed).ToList();
         var remove = subscribed.Except(wanted).ToList();
-        if (add.Count > 0) await SendAsync(socket, "subscribe", add, ct).ConfigureAwait(false);
-        if (remove.Count > 0) await SendAsync(socket, "unsubscribe", remove, ct).ConfigureAwait(false);
+        // One message per market, so a coin Bitvavo doesn't list can't get the others refused with it.
+        foreach (var symbol in add) await SendAsync(socket, "subscribe", symbol, ct).ConfigureAwait(false);
+        foreach (var symbol in remove) await SendAsync(socket, "unsubscribe", symbol, ct).ConfigureAwait(false);
         subscribed.UnionWith(add);
         subscribed.ExceptWith(remove);
     }
 
-    private static Task SendAsync(ClientWebSocket socket, string action, IEnumerable<string> symbols, CancellationToken ct)
+    private static Task SendAsync(ClientWebSocket socket, string action, string symbol, CancellationToken ct)
     {
-        var message = new { action, channels = new[] { new { name = Channel, markets = symbols.Select(Market).ToArray() } } };
+        var message = new { action, channels = new[] { new { name = Channel, markets = new[] { $"{symbol}{EuroMarketSuffix}" } } } };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(message);
         return socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, ct);
     }
@@ -141,7 +142,7 @@ internal sealed partial class BitvavoTickerFeed(
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object
-            || !root.TryGetProperty("event", out var name) || name.GetString() != Channel
+            || !root.TryGetProperty("event", out var name) || BitvavoClient.ReadText(name) != Channel
             || !root.TryGetProperty("data", out var data))
         {
             return [];
@@ -155,22 +156,18 @@ internal sealed partial class BitvavoTickerFeed(
     {
         if (item.ValueKind != JsonValueKind.Object) return null;
         var market = Text(item, "market");
-        if (market is null || !market.EndsWith("-EUR", StringComparison.Ordinal)) return null;
+        if (market is null || !market.EndsWith(EuroMarketSuffix, StringComparison.Ordinal)) return null;
         if (BitvavoClient.ParseNullableDecimal(Text(item, "last")) is not { } last || last <= 0) return null;
-        var at = item.TryGetProperty("timestamp", out var ts) && ts.TryGetInt64(out var ms)
-            ? DateTimeOffset.FromUnixTimeMilliseconds(ms)
-            : receivedAt;
+        var at = item.TryGetProperty("timestamp", out var timestamp) ? BitvavoClient.ReadTime(timestamp) : null;
         return new PriceTick(
-            market[..^"-EUR".Length],
+            market[..^EuroMarketSuffix.Length],
             last,
             BitvavoPriceSource.PercentChange(BitvavoClient.ParseNullableDecimal(Text(item, "open")), last),
-            at);
+            at ?? receivedAt);
     }
 
     private static string? Text(JsonElement item, string property) =>
         item.TryGetProperty(property, out var value) ? BitvavoClient.ReadText(value) : null;
-
-    private static string Market(string symbol) => string.Create(CultureInfo.InvariantCulture, $"{symbol}-EUR");
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Live prices disconnected; retrying in {Seconds}s: {Reason}")]
     private static partial void LogDisconnected(ILogger logger, double seconds, string reason);
