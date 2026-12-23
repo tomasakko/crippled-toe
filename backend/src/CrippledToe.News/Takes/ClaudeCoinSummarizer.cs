@@ -19,6 +19,40 @@ internal sealed class ClaudeCoinSummarizer : ICoinSummarizer, IDisposable
     private const int MaxArticleTextLength = 300;
     private static readonly JsonSerializerOptions ArticleJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
+    /// <summary>
+    /// The shape of <see cref="TakeReply"/>, written out by hand: the SDK's generated schema points repeated types at
+    /// each other's properties, and the API refuses such references with a 400.
+    /// </summary>
+    private static readonly Dictionary<string, JsonElement> ReplySchema = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>("""
+        {
+          "type": "object",
+          "properties": {
+            "summary": { "type": "string" },
+            "sentiment": { "type": "string" },
+            "links": { "type": "array", "items": { "$ref": "#/$defs/link" } },
+            "upsides": { "type": "array", "items": { "$ref": "#/$defs/point" } },
+            "downsides": { "type": "array", "items": { "$ref": "#/$defs/point" } },
+            "disagreements": { "type": "array", "items": { "$ref": "#/$defs/point" } }
+          },
+          "required": ["summary", "sentiment", "links", "upsides", "downsides", "disagreements"],
+          "additionalProperties": false,
+          "$defs": {
+            "link": {
+              "type": "object",
+              "properties": { "quote": { "type": "string" }, "article": { "type": "integer" } },
+              "required": ["quote", "article"],
+              "additionalProperties": false
+            },
+            "point": {
+              "type": "object",
+              "properties": { "point": { "type": "string" }, "articles": { "type": "array", "items": { "type": "integer" } } },
+              "required": ["point", "articles"],
+              "additionalProperties": false
+            }
+          }
+        }
+        """)!;
+
     private readonly TakeOptions _options;
     private readonly TimeProvider _clock;
     private readonly IAnthropicClient? _client;
@@ -47,24 +81,29 @@ internal sealed class ClaudeCoinSummarizer : ICoinSummarizer, IDisposable
 
         try
         {
-            var response = await _client.Messages.Create<TakeReply>(new MessageCreateParams
+            var response = await _client.Messages.Create(new MessageCreateParams
             {
                 Model = _options.Model,
                 MaxTokens = _options.MaxOutputTokens,
-                OutputConfig = new OutputConfig { Effort = Effort.Low },
+                OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = ReplySchema } },
                 System = SystemPrompt(coin),
                 Messages = [new UserMessageParam { Content = ArticlesPrompt(coin, articles) }],
             }, ct).ConfigureAwait(false);
 
             // A refusal or a cut-off reply may not parse.
             if (response.StopReason != "end_turn") throw new SummarizerException($"Claude stopped early ({response.StopReason}).");
-            var reply = response.Content.Select(b => b.Parsed()).OfType<TakeReply>().FirstOrDefault()
+            var json = response.Content.Select(b => b.Value).OfType<TextBlock>().FirstOrDefault()?.Text;
+            var reply = (json is null ? null : JsonSerializer.Deserialize<TakeReply>(json))
                 ?? throw new SummarizerException("Claude's reply had no take in it.");
             return ToTake(reply, articles.Count);
         }
         catch (AnthropicException ex)
         {
             throw new SummarizerException("Claude could not be reached or refused the request.", ex);
+        }
+        catch (JsonException ex)
+        {
+            throw new SummarizerException("Claude's take could not be read.", ex);
         }
         catch (HttpRequestException ex)
         {
