@@ -27,6 +27,7 @@ builder.Services.AddDataProtection().SetApplicationName("CrippledToe");
 builder.Services.AddStorage(builder.Configuration);
 builder.Services.AddDatabaseBackup(builder.Configuration);
 builder.Services.AddPortfolio(builder.Configuration);
+builder.Services.AddWalletAddresses(builder.Configuration);
 builder.Services.AddWalletHistory(builder.Configuration);
 
 // Live prices: the exchanges' public WebSockets (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
@@ -67,6 +68,7 @@ app.MapInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapPortfolioEndpoints();
 app.MapExchangeEndpoints();
+app.MapWalletEndpoints();
 app.MapNewsEndpoints();
 app.MapAlertEndpoints();
 app.MapPicksEndpoints();

@@ -4,6 +4,7 @@ using CrippledToe.Portfolio.Demo;
 using CrippledToe.Portfolio.Exchanges;
 using CrippledToe.Portfolio.Kraken;
 using CrippledToe.Portfolio.Live;
+using CrippledToe.Portfolio.Wallets;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,11 @@ namespace CrippledToe.Portfolio;
 
 public static class ServiceCollectionExtensions
 {
+    private static readonly TimeSpan WalletRequestTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>A balance is a few hundred bytes; anything far bigger is not an answer.</summary>
+    private const int MaxWalletAnswerBytes = 64 * 1024;
+
     /// <summary>
     /// Registers <see cref="IPortfolioService"/> with Bitvavo and Kraken, and their public market
     /// data as the price source. Settings come from <c>Exchanges:Bitvavo</c> and <c>Exchanges:Kraken</c>.
@@ -67,6 +73,33 @@ public static class ServiceCollectionExtensions
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, DemoWalletConnector>());
         }
         return services;
+    }
+
+    /// <summary>Adds the user's public Bitcoin, Ethereum and Kaspa addresses to the portfolio. Needs <see cref="AddPortfolio"/>.</summary>
+    public static IServiceCollection AddWalletAddresses(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddStorage(configuration);
+        services.AddHttpClient(WalletNetwork.ClientName, client =>
+            {
+                client.Timeout = WalletRequestTimeout;
+                client.MaxResponseContentBufferSize = MaxWalletAnswerBytes;
+                client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
+            })
+            // The default loggers write every web address, and here those hold the user's wallet addresses.
+            .RemoveAllLoggers();
+
+        services.TryAddSingleton<WalletAddresses>();
+        services.TryAddSingleton<IWalletAddresses>(sp => sp.GetRequiredService<WalletAddresses>());
+        return services.AddWalletNetwork<BitcoinNetwork>().AddWalletNetwork<EthereumNetwork>().AddWalletNetwork<KaspaNetwork>();
+    }
+
+    private static IServiceCollection AddWalletNetwork<TNetwork>(this IServiceCollection services)
+        where TNetwork : WalletNetwork
+    {
+        services.AddSingleton<TNetwork>();
+        services.AddSingleton<WalletNetwork>(sp => sp.GetRequiredService<TNetwork>());
+        return services.AddSingleton<IExchangeConnector>(sp =>
+            new WalletConnector(sp.GetRequiredService<TNetwork>(), sp.GetRequiredService<WalletAddresses>()));
     }
 
     /// <summary>Registers <see cref="IWalletHistory"/> and the job that saves the wallet every day. Needs <see cref="AddPortfolio"/>.</summary>
