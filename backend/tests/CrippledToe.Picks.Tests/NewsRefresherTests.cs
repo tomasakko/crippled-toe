@@ -28,7 +28,7 @@ public sealed class NewsRefresherTests
         public Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct) => error is not null
             ? throw error
             : Task.FromResult(new PortfolioSnapshot("EUR", DateTimeOffset.UnixEpoch, 0, 0,
-                [.. held.Select(s => new HoldingDto(s, s, 1, 1, 0, 0, null, null, null, null, null, ["bitvavo"]))], [], []));
+                [.. held.Select(s => new HoldingDto(s, s, 1, 1, 0, 0, 10, 10, null, null, null, ["bitvavo"]))], [], []));
 
         public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) => throw new NotSupportedException();
     }

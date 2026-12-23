@@ -28,7 +28,7 @@ public sealed class PortfolioServiceTests
 
         var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
 
-        var bitvavo = Assert.Single(snapshot.Exchanges);
+        var bitvavo = Assert.Single(snapshot.Exchanges, e => e.Id == "bitvavo");
         Assert.Equal(("bitvavo", ExchangeState.NotConfigured), (bitvavo.Id, bitvavo.State));
         Assert.Empty(snapshot.Holdings);
         Assert.Equal(0m, snapshot.TotalEur);
@@ -43,7 +43,7 @@ public sealed class PortfolioServiceTests
 
         var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
 
-        var bitvavo = Assert.Single(snapshot.Exchanges);
+        var bitvavo = Assert.Single(snapshot.Exchanges, e => e.Id == "bitvavo");
         Assert.Equal(ExchangeState.Connected, bitvavo.State);
         Assert.Equal(FakeBitvavo.Now, bitvavo.SyncedAt);
         Assert.Empty(snapshot.Holdings);
@@ -116,7 +116,7 @@ public sealed class PortfolioServiceTests
 
         var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
 
-        var bitvavo = Assert.Single(snapshot.Exchanges);
+        var bitvavo = Assert.Single(snapshot.Exchanges, e => e.Id == "bitvavo");
         Assert.Equal(ExchangeState.Error, bitvavo.State);
         Assert.Contains("refused the API key", bitvavo.Message, StringComparison.Ordinal);
         Assert.Contains("No active API key found.", bitvavo.Message, StringComparison.Ordinal);

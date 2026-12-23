@@ -1,67 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-import '../../../../core/format/money.dart';
+import '../../domain/exchange_setup.dart';
 
-/// Bitvavo is connected but holds nothing yet, or only euros.
-class EmptyWalletPanel extends StatelessWidget {
-  const EmptyWalletPanel({super.key, this.cashEur = 0, this.onFindStart});
-
-  final double cashEur;
-
-  /// Opens Picks, where "Start with" suggests first coins within the budget;
-  /// null hides the button (no picks in the information-only app).
-  final VoidCallback? onFindStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasCash = cashEur > 0;
-    return SuiteMessagePanel(
-      key: const Key('empty-wallet'),
-      icon: Icons.account_balance_wallet_outlined,
-      title: hasCash ? '${formatEur(cashEur)} READY TO INVEST' : 'YOUR WALLET IS EMPTY',
-      body: hasCash
-          ? "Your euros are on Bitvavo, but you haven't bought any coins yet. "
-                'Once you do, they show up here with their value and how they move.'
-          : "Bitvavo is connected, but there's nothing in your account yet. "
-                'Deposit euros or buy your first coin on Bitvavo, then pull down to refresh.',
-      primaryLabel: onFindStart == null ? null : 'See where to start',
-      onPrimary: onFindStart,
-    );
-  }
-}
-
-/// Connect Bitvavo from inside the app: how to make a view-only key, then
-/// fields for the key and secret. [onConnect] sends them to the backend and
+/// Connect an exchange from inside the app: how to make a key that can only
+/// read, then fields for the key and secret. [onConnect] sends them to the backend and
 /// throws with a message for the user when they're refused.
-class ConnectBitvavoPanel extends StatefulWidget {
-  const ConnectBitvavoPanel({
+class ConnectExchangePanel extends StatefulWidget {
+  const ConnectExchangePanel({
     super.key,
+    required this.exchange,
     required this.onConnect,
-    this.title = 'CONNECT BITVAVO',
-    this.showSteps = true,
+    this.isReplacing = false,
+    this.onCancel,
   });
 
+  final ExchangeSetup exchange;
+
   final Future<void> Function(String apiKey, String apiSecret) onConnect;
-  final String title;
 
-  /// The steps for making a key on bitvavo.com. Off when replacing a key.
-  final bool showSteps;
+  /// Asks for a new key in place of one that stopped working, without the steps for making one.
+  final bool isReplacing;
 
-  /// The exchange id the backend uses for Bitvavo.
-  static const exchangeId = 'bitvavo';
-
-  static const _steps = [
-    "On bitvavo.com, turn on two-factor login if it isn't on, then open Settings › API › Add new API key.",
-    'Name it "Crippled Toe" and tick View access only. Leave Trade and Withdraw off.',
-    'Confirm with your 2FA code, then copy the key and the secret below. The secret is shown only once.',
-  ];
+  /// Closes the form; null hides the button.
+  final VoidCallback? onCancel;
 
   @override
-  State<ConnectBitvavoPanel> createState() => _ConnectBitvavoPanelState();
+  State<ConnectExchangePanel> createState() => _ConnectExchangePanelState();
 }
 
-class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
+class _ConnectExchangePanelState extends State<ConnectExchangePanel> {
   final _apiKey = TextEditingController();
   final _apiSecret = TextEditingController();
   bool _busy = false;
@@ -98,19 +66,23 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
   Widget build(BuildContext context) {
     final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
+    final exchange = widget.exchange;
+    final onCancel = widget.onCancel;
     return SuiteMessagePanel(
-      key: const Key('connect-bitvavo'),
+      key: Key('connect-${exchange.id}'),
       icon: Icons.link,
-      title: widget.title,
+      title: widget.isReplacing ? 'ENTER A NEW KEY' : 'CONNECT ${exchange.name.toUpperCase()}',
       body:
-          'Crippled Toe reads your balance with a view-only API key. A view-only '
-          "key can't trade or withdraw.",
+          'Crippled Toe reads your balance with an API key that can only read. '
+          "Such a key can't trade or withdraw.",
       primaryLabel: _busy ? 'Checking the key…' : 'Connect',
       onPrimary: _canSubmit ? _connect : null,
+      secondaryLabel: onCancel == null ? null : 'Cancel',
+      onSecondary: _busy ? null : onCancel,
       children: [
         const SizedBox(height: Tokens.space6),
-        if (widget.showSteps)
-          for (final (i, step) in ConnectBitvavoPanel._steps.indexed)
+        if (!widget.isReplacing)
+          for (final (i, step) in exchange.steps.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: Tokens.space4),
               child: Row(
@@ -132,7 +104,7 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
             ),
         const SizedBox(height: Tokens.space4),
         TextField(
-          key: const Key('bitvavo-api-key'),
+          key: Key('${exchange.id}-api-key'),
           controller: _apiKey,
           enabled: !_busy,
           autocorrect: false,
@@ -142,14 +114,14 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
         ),
         const SizedBox(height: Tokens.space5),
         TextField(
-          key: const Key('bitvavo-api-secret'),
+          key: Key('${exchange.id}-api-secret'),
           controller: _apiSecret,
           enabled: !_busy,
           obscureText: !_showSecret,
           autocorrect: false,
           enableSuggestions: false,
           decoration: InputDecoration(
-            labelText: 'API secret',
+            labelText: exchange.secretLabel,
             errorText: _error,
             errorMaxLines: 4,
             suffixIcon: IconButton(
@@ -163,8 +135,8 @@ class _ConnectBitvavoPanelState extends State<ConnectBitvavoPanel> {
         ),
         const SizedBox(height: Tokens.space5),
         Text(
-          'Bitvavo checks the key first. The backend then stores it encrypted on this '
-          'computer; the app never keeps it.',
+          '${exchange.name} checks the key first. The backend then stores it encrypted '
+          'on its own computer; the app never keeps it.',
           style: text.bodySmall,
         ),
       ],

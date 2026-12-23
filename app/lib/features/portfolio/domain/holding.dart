@@ -111,7 +111,7 @@ class Holding {
 }
 
 /// How the value of what you hold now moved over a period. Buys and sells
-/// during the period are not counted (Bitvavo only gives current balances).
+/// during the period are not counted (only current balances are read).
 @immutable
 class PeriodChange {
   const PeriodChange({required this.eur, required this.percent});

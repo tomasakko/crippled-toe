@@ -10,6 +10,12 @@ import '../domain/price_history.dart';
 abstract final class SamplePortfolios {
   static final _synced = DateTime.utc(2026, 12, 18, 12);
 
+  static const _krakenOff = ExchangeStatus(
+    id: 'kraken',
+    name: 'Kraken',
+    state: ExchangeState.notConfigured,
+  );
+
   static ExchangeStatus _bitvavo(ExchangeState state, {String? message}) => ExchangeStatus(
     id: 'bitvavo',
     name: 'Bitvavo',
@@ -71,7 +77,7 @@ abstract final class SamplePortfolios {
   static final full = Portfolio(
     holdings: holdings,
     cashEur: 42.5,
-    exchanges: [_bitvavo(ExchangeState.connected)],
+    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
     updatedAt: _synced,
   );
 
@@ -93,7 +99,7 @@ abstract final class SamplePortfolios {
   /// Connected, but nothing in the account yet (a brand-new Bitvavo account).
   static final empty = Portfolio(
     holdings: const [],
-    exchanges: [_bitvavo(ExchangeState.connected)],
+    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
     updatedAt: _synced,
   );
 
@@ -101,14 +107,14 @@ abstract final class SamplePortfolios {
   static final cashOnly = Portfolio(
     holdings: const [],
     cashEur: 150,
-    exchanges: [_bitvavo(ExchangeState.connected)],
+    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
     updatedAt: _synced,
   );
 
   /// No API key set up yet.
   static final notConfigured = Portfolio(
     holdings: const [],
-    exchanges: [_bitvavo(ExchangeState.notConfigured)],
+    exchanges: [_bitvavo(ExchangeState.notConfigured), _krakenOff],
     updatedAt: _synced,
   );
 
@@ -122,6 +128,7 @@ abstract final class SamplePortfolios {
             'Bitvavo refused the API key. Check the key and secret, that the key has '
             'View access, and the IP whitelist. Bitvavo says: "No active API key found." (code 305).',
       ),
+      _krakenOff,
     ],
     updatedAt: _synced,
   );
@@ -199,6 +206,9 @@ class SamplePortfolioRepository implements PortfolioRepository {
   Portfolio portfolio;
   final BackendUnavailableException? error;
 
+  /// Exchanges connected through this repository, for tests.
+  final connectedIds = <String>{};
+
   @override
   Future<Portfolio> fetchPortfolio() async {
     if (error != null) throw error!;
@@ -231,7 +241,14 @@ class SamplePortfolioRepository implements PortfolioRepository {
         'Bitvavo refused the API key. Bitvavo says: "API Key must be of length 64." (code 301).',
       );
     }
+    connectedIds.add(exchangeId);
     portfolio = SamplePortfolios.empty;
+  }
+
+  @override
+  Future<void> disconnectExchange(String exchangeId) async {
+    connectedIds.remove(exchangeId);
+    portfolio = SamplePortfolios.notConfigured;
   }
 }
 

@@ -38,7 +38,7 @@ public static class HistoryRanges
 /// <summary>A coin's closing euro price at the start of a candle.</summary>
 public sealed record PricePoint(DateTimeOffset Time, decimal PriceEur);
 
-/// <summary>Price charts per coin. Bitvavo's public candles for now.</summary>
+/// <summary>Price charts per coin, from public exchange candles.</summary>
 public interface IPriceHistory
 {
     /// <summary>

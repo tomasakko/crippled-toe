@@ -21,7 +21,7 @@ public sealed class ExchangeConnectionsTests
         await sp.GetRequiredService<IExchangeConnections>().ConnectAsync("bitvavo", EnteredKey, CancellationToken.None);
         var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
 
-        Assert.Equal(ExchangeState.Connected, snapshot.Exchanges.Single().State);
+        Assert.Equal(ExchangeState.Connected, snapshot.Exchanges.Single(e => e.Id == "bitvavo").State);
         Assert.Equal(10m, snapshot.CashEur);
         Assert.All(handler.Requests, r => Assert.Equal("entered-key", r.Headers.GetValues("Bitvavo-Access-Key").Single()));
     }
@@ -85,7 +85,7 @@ public sealed class ExchangeConnectionsTests
 
         var snapshot = await sp.GetRequiredService<IPortfolioService>().GetPortfolioAsync(CancellationToken.None);
 
-        Assert.Equal(ExchangeState.NotConfigured, snapshot.Exchanges.Single().State);
+        Assert.Equal(ExchangeState.NotConfigured, snapshot.Exchanges.Single(e => e.Id == "bitvavo").State);
     }
 
     [Theory]

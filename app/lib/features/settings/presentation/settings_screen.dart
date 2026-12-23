@@ -7,8 +7,9 @@ import '../../picks/presentation/picks_providers.dart';
 import '../../picks/presentation/widgets/rules_summary.dart';
 import 'widgets/backend_panel.dart';
 import 'widgets/demo_panel.dart';
+import 'widgets/exchanges_panel.dart';
 
-/// Settings: the backend connection and sign-in, and the money rules.
+/// Settings: the money rules, the connected exchanges, and the backend connection and sign-in.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -30,7 +31,12 @@ class SettingsScreen extends ConsumerWidget {
                     MoneyRulesPanel(rules: rules.rules, isSet: rules.isSet),
                     const SizedBox(height: Tokens.space5),
                   ],
-                  if (AppConfig.demoData) const DemoPanel() else const BackendPanel(),
+                  if (AppConfig.demoData)
+                    const DemoPanel()
+                  else ...[
+                    const ExchangesPanel(),
+                    const BackendPanel(),
+                  ],
                 ],
               ),
             ),
