@@ -9,7 +9,9 @@ import '../data/api_alerts_repository.dart';
 import '../data/push_registration.dart';
 import '../data/sample_alerts.dart';
 import '../data/signalr_alert_events.dart';
+import '../data/web_push/web_push.dart';
 import '../domain/price_alert.dart';
+import '../domain/push_status.dart';
 
 /// The backend in normal runs, samples in demo mode. Tests and Widgetbook override it.
 final alertsRepositoryProvider = Provider<AlertsRepository>((ref) {
@@ -71,13 +73,16 @@ final firedAlertsProvider = StreamProvider<PriceAlert>((ref) {
   return watchFiredAlerts(backend.baseUrl, token: backend.token);
 });
 
-/// Registers for push once per app start; true when this phone will get pushes.
-final pushRegistrationProvider = FutureProvider<bool>((ref) async {
-  if (AppConfig.demoData) return false;
+/// The browser's push; tests swap it.
+final webPushProvider = Provider<WebPush>((ref) => WebPush());
+
+/// Registers for push once per app start and login.
+final pushRegistrationProvider = FutureProvider<PushStatus>((ref) async {
+  if (AppConfig.demoData) return PushStatus.unavailable;
   try {
-    return await registerForPush(ref.watch(backendClientProvider));
+    return await registerForPush(ref.watch(backendClientProvider), ref.watch(webPushProvider));
   } on Object {
-    return false;
+    return PushStatus.unavailable;
   }
 });
 
