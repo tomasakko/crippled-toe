@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Api.Tests;
 
@@ -88,5 +92,34 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(Portfolio)).StatusCode);
         var login = await client.PostAsJsonAsync(Login, new { password = "anything" });
         Assert.Equal(HttpStatusCode.Conflict, login.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.OK)]
+    [InlineData("203.0.113.7", HttpStatusCode.Unauthorized)]
+    public async Task Setup_mode_sees_the_real_client_behind_a_local_proxy(string? forwardedFor, HttpStatusCode expected)
+    {
+        await using var setup = factory.WithWebHostBuilder(b => b
+            .UseSetting("Auth:Password", "")
+            .ConfigureTestServices(s => s.AddSingleton<IStartupFilter, LoopbackConnection>()));
+        using var client = setup.Server.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/push", UriKind.Relative));
+        if (forwardedFor is not null) request.Headers.Add("X-Forwarded-For", forwardedFor);
+
+        Assert.Equal(expected, (await client.SendAsync(request)).StatusCode);
+    }
+
+    /// <summary>Makes every test request come from this machine, as it does from a proxy in front of the backend.</summary>
+    private sealed class LoopbackConnection : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Loopback;
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 }

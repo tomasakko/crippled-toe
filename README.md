@@ -22,6 +22,9 @@ Flutter on your PATH.
 home network, and it prints the server address for the app's Settings › Backend. Set a backend password first
 (`Auth:Password`, see [backend/README.md](backend/README.md)); without one the backend refuses other devices.
 
+**Without your PC:** double-click **`deploy.bat`** to put the backend on your own small server, or to update it there. See
+"Your own server" in [backend/README.md](backend/README.md). After that, `start.bat` only starts the app.
+
 From a terminal, `start.bat -Demo` uses the demo wallet (sample coins at real prices) and `start.bat -NoPull` skips the
 update. The script itself is `tools/start/start.ps1`.
 

@@ -1,0 +1,46 @@
+[Unit]
+Description=Crippled Toe backend
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+User=crippled-toe
+WorkingDirectory=/opt/crippled-toe/current
+ExecStart=/opt/crippled-toe/current/CrippledToe.Api
+EnvironmentFile=/etc/crippled-toe/server.env
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=HOME=/var/lib/crippled-toe
+Environment=Storage__DataDirectory=/var/lib/crippled-toe/data
+Environment=Exchanges__DataDirectory=/var/lib/crippled-toe/data
+# Budget periods start at midnight in Toma's time zone.
+Environment=TZ=Europe/Amsterdam
+Restart=always
+RestartSec=5
+# The backend stops its own Postgres; systemd only cleans up what is left.
+KillMode=mixed
+TimeoutStopSec=60
+
+StateDirectory=crippled-toe
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target
