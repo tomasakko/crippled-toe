@@ -1,5 +1,8 @@
 using System.Net;
+using CrippledToe.Portfolio.Bitvavo;
+using CrippledToe.Portfolio.Coinbase;
 using CrippledToe.Portfolio.Exchanges;
+using CrippledToe.Portfolio.Kraken;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Portfolio.Tests;
@@ -97,6 +100,19 @@ public sealed class ExchangeConnectionsTests
     [InlineData("key", "secret\u0000")]
     public void Malformed_keys_are_refused(string? apiKey, string? apiSecret) =>
         Assert.NotNull(ExchangeCredentials.Problem(apiKey, apiSecret));
+
+    [Theory]
+    [InlineData(BitvavoClient.ClientName)]
+    [InlineData(KrakenClient.ClientName)]
+    [InlineData(CoinbaseClient.ClientName)]
+    public async Task Exchange_calls_never_follow_a_redirect_with_the_key(string clientName)
+    {
+        await using var sp = new ServiceCollection().AddLogging().AddPortfolio().BuildServiceProvider();
+        var handler = sp.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(clientName);
+        while (handler is DelegatingHandler outer) handler = outer.InnerHandler!;
+
+        Assert.False(Assert.IsType<SocketsHttpHandler>(handler).AllowAutoRedirect);
+    }
 
     [Fact]
     public void Credentials_never_print_the_secret() =>

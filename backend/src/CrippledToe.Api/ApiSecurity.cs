@@ -1,10 +1,13 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace CrippledToe.Api;
 
-/// <summary>CORS, rate limits, security headers and HTTPS for every endpoint.</summary>
+/// <summary>CORS, rate and size limits, security headers and HTTPS for every endpoint.</summary>
 internal static class ApiSecurity
 {
     /// <summary>Rate-limit policy for endpoints that take an exchange key or a wallet address, which is checked elsewhere first.</summary>
@@ -12,6 +15,12 @@ internal static class ApiSecurity
 
     /// <summary>Each news read can cost an LLM call, so it gets its own, tighter limit.</summary>
     public const string NewsPolicy = "news";
+
+    /// <summary>Far more than any request holds; the default of 30 MB would let strangers fill a small server's memory.</summary>
+    internal const int MaxRequestBytes = 64 * 1024;
+
+    /// <summary>The network part (/64) of an address: the least a provider gives one connection.</summary>
+    private const int IPv6NetworkBytes = 8;
 
     private const int RequestsPerMinute = 300;
     private const int CredentialAttemptsPerMinute = 10;
@@ -30,15 +39,16 @@ internal static class ApiSecurity
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(RequestsPerMinute)));
+                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context.Connection.RemoteIpAddress), _ => PerMinute(RequestsPerMinute)));
             o.AddPolicy(CredentialsPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(CredentialAttemptsPerMinute)));
+                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context.Connection.RemoteIpAddress), _ => PerMinute(CredentialAttemptsPerMinute)));
             o.AddPolicy(NewsPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(NewsReadsPerMinute)));
+                RateLimitPartition.GetFixedWindowLimiter(ClientKey(context.Connection.RemoteIpAddress), _ => PerMinute(NewsReadsPerMinute)));
         });
         // Only a proxy on this machine is believed (the default), so nobody can make up an address.
         services.Configure<ForwardedHeadersOptions>(o =>
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+        services.Configure<KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = MaxRequestBytes);
         services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
         return services;
     }
@@ -75,7 +85,15 @@ internal static class ApiSecurity
         configured.Contains(origin, StringComparer.OrdinalIgnoreCase) ||
         (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback);
 
-    private static string ClientKey(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    /// <summary>All addresses of one IPv6 network count as one client, or a new address would mean new login attempts.</summary>
+    internal static string ClientKey(IPAddress? address)
+    {
+        if (address is null) return "unknown";
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        return address.AddressFamily == AddressFamily.InterNetworkV6
+            ? Convert.ToHexString(address.GetAddressBytes(), 0, IPv6NetworkBytes)
+            : address.ToString();
+    }
 
     private static FixedWindowRateLimiterOptions PerMinute(int permits) => new()
     {

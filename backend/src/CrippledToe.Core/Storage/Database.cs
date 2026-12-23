@@ -87,7 +87,7 @@ public sealed partial class Database(
         {
             if (firstRun) LogDownloading(logger);
             await _server.StartAsync(ct).ConfigureAwait(false);
-            return _server.ConnectionString;
+            return await EmbeddedPassword.RequireAsync(_server.ConnectionString, folder, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (firstRun && ex is not OperationCanceledException)
         {

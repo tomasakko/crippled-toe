@@ -78,8 +78,10 @@ expire after 90 days (`Auth:SessionLifetime`) and carry a fingerprint of the pas
 every device out**.
 
 **Setup mode:** without a password, only calls from this machine (loopback) get in, without login, so the desktop app
-keeps working out of the box. Set a password before anything else can reach the backend. Behind a proxy on the same
+keeps working out of the box; other websites open in your browser are refused. Set a password before anything else can reach the backend. Behind a proxy on the same
 machine the backend uses the client address the proxy passes on (`X-Forwarded-For`), for this and for rate limits.
+Login attempts are limited to 10 a minute per client; all addresses of one IPv6 network (/64) count as one client.
+Requests over 64 KB are refused.
 
 ### Using the backend from a phone or the web version
 
@@ -366,7 +368,7 @@ a second. Postgres stops with the backend; if the backend was killed, Postgres k
 
 | `Database:Mode` | What it does |
 |---|---|
-| `Embedded` (default) | The built-in Postgres above. Listens on localhost only, on a free port. |
+| `Embedded` (default) | The built-in Postgres above. Listens on localhost only, on a free port, with its own random password (`postgres/password` in the data folder), so other programs on the machine stay out. |
 | `External` | Your own Postgres at `Database:ConnectionString` (user secrets), e.g. a hosted one later. |
 | `Files` | No database: JSON files in the data folder, news only in memory (the tests use this). |
 
