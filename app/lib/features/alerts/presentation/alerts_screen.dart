@@ -10,6 +10,7 @@ import '../domain/price_alert.dart';
 import 'alerts_providers.dart';
 import 'widgets/alert_tile.dart';
 import 'widgets/new_alert_form.dart';
+import 'widgets/push_notice.dart';
 
 enum _AlertsTab { active, triggered }
 
@@ -131,7 +132,6 @@ class _AlertsBody extends ConsumerWidget {
     final triggered = alerts.where((a) => a.hasTriggered).toList();
     final active = alerts.where((a) => !a.hasTriggered).toList();
     final shown = tab == _AlertsTab.active ? active : triggered;
-    final isPushOn = ref.watch(pushRegistrationProvider).value ?? false;
     final error = this.error;
 
     final list = Column(
@@ -177,15 +177,7 @@ class _AlertsBody extends ConsumerWidget {
           ),
           const SizedBox(height: Tokens.space3),
         ],
-        if (!isPushOn && !AppConfig.demoData) ...[
-          const SizedBox(height: Tokens.space4),
-          const SuiteNotice(
-            icon: Icons.notifications_off_outlined,
-            text:
-                'Alerts show here and in the open app. Push to your phone comes once Firebase is set up '
-                '(see backend/README.md, "Push notifications").',
-          ),
-        ],
+        if (!AppConfig.demoData) const PushNotice(),
       ],
     );
 

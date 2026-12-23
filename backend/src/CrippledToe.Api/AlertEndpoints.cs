@@ -2,6 +2,7 @@ using CrippledToe.Alerts;
 using CrippledToe.Alerts.Push;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 
 namespace CrippledToe.Api;
 
@@ -34,9 +35,9 @@ internal static class AlertEndpoints
 
         var push = app.MapGroup("/api/push");
 
-        push.MapGet("", (IPushSender sender) => new PushStatus(sender.IsConfigured))
+        push.MapGet("", (IOptions<FcmOptions> fcm, IWebPushKeys webKeys) => new PushStatus(fcm.Value.IsConfigured, webKeys.PublicKey))
             .WithName("GetPushStatus")
-            .WithSummary("Whether the backend can send push notifications (FCM set up).");
+            .WithSummary("Whether push to phones is set up (FCM), and the public key web apps subscribe with.");
 
         push.MapPut("/devices", (DeviceRegistration body, IDeviceRegistry devices) =>
             {
@@ -51,7 +52,7 @@ internal static class AlertEndpoints
                 }
             })
             .WithName("RegisterPushDevice")
-            .WithSummary("Registers this phone's FCM token so fired alerts reach it.");
+            .WithSummary("Registers a phone's FCM token or a web app's push subscription, so fired alerts reach it.");
 
         push.MapDelete("/devices", ([FromBody] DeviceRegistration body, IDeviceRegistry devices) =>
                 devices.Remove(body.Token) ? Results.NoContent() : Results.NotFound())
@@ -73,7 +74,7 @@ internal static class AlertEndpoints
     }
 }
 
-internal sealed record PushStatus(bool Configured);
+internal sealed record PushStatus(bool Configured, string WebPushKey);
 
 /// <summary>Tells every open app that an alert fired, so desktop users (no FCM there) see it too.</summary>
 internal sealed class HubAlertNotifier(IHubContext<PriceHub, IPriceClient> hub) : IAlertNotifier

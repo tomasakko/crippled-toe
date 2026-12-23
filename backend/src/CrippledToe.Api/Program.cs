@@ -13,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddApiSecurity(builder.Configuration);
+builder.Services.AddWebApp();
 builder.Services.AddApiAuth(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
@@ -36,7 +37,7 @@ builder.Services.AddSignalR().AddJsonProtocol(o =>
     o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 builder.Services.AddHostedService<PriceBroadcaster>();
 
-// Price alerts: checked against live prices, sent by FCM push (Push:Fcm) and to the open app over SignalR.
+// Price alerts: checked against live prices, sent by FCM push (Push:Fcm), web push and to the open app over SignalR.
 builder.Services.AddPriceAlerts(builder.Configuration);
 builder.Services.AddSingleton<IAlertNotifier, HubAlertNotifier>();
 
@@ -55,6 +56,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 app.UseApiSecurity();
+app.UseWebApp();
 app.UseAuthentication();
 app.UseAuthorization();
 

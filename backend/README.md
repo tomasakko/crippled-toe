@@ -178,6 +178,20 @@ the list below it holds for the Pi too, with Tailscale in the place of Caddy. Fo
 - **New card in the Pi?** Run `ssh-keygen -R crippled-toe.local` first, because the Pi then has a new identity.
 - **Switching from a server to a Pi:** run `deploy.bat crippled-toe.local`, then turn the old server off, or both send alerts.
 
+## On an iPad or iPhone
+
+The backend serves the web version of the app on its own address, so an iPad needs no App Store and no Mac.
+`deploy.bat` puts it there (it needs Flutter on your PC, like `start.bat`).
+
+1. In Safari open the server's address, e.g. `https://<yours>.duckdns.org`. With a Raspberry Pi, first install the
+   Tailscale app on the iPad and sign in with the same account.
+2. Tap **Share › Add to Home Screen**, and leave **Open as Web App** on.
+3. Open **Crippled Toe** from the Home Screen and sign in under Settings › Backend. The server address is already filled in.
+4. Alerts › **Turn on notifications**, and allow them. Needs iPadOS or iOS 16.4 or newer.
+
+Updates come with the next `deploy.bat`; open the app again to get them. A login in Safari doesn't carry over to the
+Home Screen app: Apple keeps the two apart.
+
 ## Live prices (phase 4)
 
 `CrippledToe.Portfolio/Live`: while any app watches a coin, `LivePriceService` (a hosted service) keeps one connection to
@@ -401,7 +415,13 @@ target, the alert fires once: it switches itself off, keeps when and at what pri
 no FCM). Switching it on again re-arms it. A new or re-armed alert whose price was already passed is refused, so it
 can't fire by accident. A check that fails (e.g. the database is down) is logged and tried again on the next round.
 
-### Push notifications (Firebase Cloud Messaging, free)
+### Push on an iPad, iPhone or in a browser (web push, free)
+
+Works by itself on a backend with https, without Apple or Firebase accounts: see "On an iPad or iPhone" above. The
+backend makes its own key pair on first use (`WebPushKeys`, private half encrypted) and sends each alert encrypted, so
+only that browser can read it. It accepts push addresses of Apple, Google, Mozilla and Microsoft only.
+
+### Push on Android (Firebase Cloud Messaging, free)
 
 Push stays off until both sides are set up; alerts still show in the open app without it.
 

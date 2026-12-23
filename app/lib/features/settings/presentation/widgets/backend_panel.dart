@@ -5,6 +5,7 @@ import 'package:suite_ui/suite_ui.dart';
 import '../../../../core/api/backend_providers.dart';
 import '../../../../core/widgets/section_heading.dart';
 import '../../../alerts/data/push_registration.dart';
+import '../../../alerts/presentation/alerts_providers.dart';
 import '../settings_providers.dart';
 
 /// Server address and sign-in. Needed once the backend has a password, e.g. on a phone or the web version.
@@ -60,7 +61,7 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
       _run(() => ref.read(backendSettingsProvider.notifier).signIn(_password.text));
 
   Future<void> _signOut() => _run(() async {
-    await unregisterFromPush(ref.read(backendClientProvider));
+    await unregisterFromPush(ref.read(backendClientProvider), ref.read(webPushProvider));
     await ref.read(backendSettingsProvider.notifier).signOut();
   });
 
