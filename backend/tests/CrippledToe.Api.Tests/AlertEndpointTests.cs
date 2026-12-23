@@ -95,6 +95,7 @@ public sealed class AlertEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
         using var status = JsonDocument.Parse(await client.GetStringAsync(new Uri("/api/push", UriKind.Relative)));
 
         Assert.False(status.RootElement.GetProperty("configured").GetBoolean());
+        Assert.NotEmpty(status.RootElement.GetProperty("webPushKey").GetString()!); // web push needs no setup
         var register = await client.PutAsJsonAsync(new Uri("/api/push/devices", UriKind.Relative), new { token = "abc", platform = "android" });
         Assert.Equal(HttpStatusCode.NoContent, register.StatusCode);
     }

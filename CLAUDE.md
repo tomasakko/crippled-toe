@@ -29,7 +29,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 | Real-time | SignalR |
 | Database | Postgres |
 | Exchange | Bitvavo (view access only, IP whitelist) |
-| Push notifications | Firebase Cloud Messaging |
+| Push notifications | Firebase Cloud Messaging (Android), web push (iPad, browsers) |
 | CI/CD | GitHub Actions |
 
 ## Phases
@@ -111,7 +111,8 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - **Wallet history, backups and an honest pick score (23 Dec 2026, first two steps of the [roadmap after the MVP](https://claude.ai/artifact/4qBaqThfcYWGMnD8wdqxSB)):** the backend saves the whole wallet once a day (first reading after midnight, only when every exchange answered; `GET /api/portfolio/history`) and the portfolio screen shows it as "Value over time". It also writes a daily backup zip that restores on any machine (`Backup:Folder` for another disk; no news and no exchange keys in it). Picks are judged once at 7 and once at 30 days, next to the same euros in Bitcoin and Ethereum. The rest of the roadmap waits for Toma's decisions.
 - **Portfolio piece (23 Dec 2026, Toma asked):** the README is now a showcase with demo screenshots (`docs/images/`), with `docs/architecture.md` (choices and what they cost) and `docs/running.md` (starting and releasing). Demo mode (`DEMO_DATA=true`) says it is a demo and its picks fit its wallet and rules. The repo stays private until Toma decides.
 - **Build minutes (23 Dec 2026):** the repo is private, so GitHub gives $12 of build time a month (about 2,000 Linux minutes) and blocks builds after that when no payment method is set. CI now runs only the changed parts, a push to main skips what its PR already tested, the debug APK is built only when Android code or packages change, and releases are nightly. Want everything checked: run CI by hand (Actions › CI › Run workflow).
-- Next: phase 9 (iOS) only when Toma asks. Still open for Toma: a first run with an Anthropic key, the real Bitvavo key, and installing the app on the phone.
+- **iPad version (23 Dec 2026, Toma asked for a realistic iOS route and has only an iPad):** the backend serves the web version of the app itself (`wwwroot`, filled by `deploy.bat`), to put on the iPad's Home Screen from Safari: free, no Mac, no Apple membership. Price alerts reach it through web push (`WebPushSender`, own VAPID keys, no setup), and it has its own icon (`docs/images/app-icon.svg`). Steps: "On an iPad or iPhone" in `backend/README.md`. Needs the server or Pi for https. Checked in Chromium at iPad size, with a push accepted by Google's service; not yet on a real iPad. Native iOS (Codemagic, then the €99 a year membership) stays for later: [iOS plan](https://claude.ai/artifact/BvPgp2QgRTaLavy2dcz4Cx).
+- Next: phase 9 (native iOS) only when Toma asks. Still open for Toma: a first run with an Anthropic key, the real Bitvavo key, and installing the app on the phone.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
 ## Decisions since the plan

@@ -148,7 +148,7 @@ public sealed class AlertTests
         var push = new RecordingPush();
         var alert = new PriceAlert(Guid.NewGuid(), "ADA", AlertDirection.Below, 0.42m, false, _clock.GetUtcNow(), _clock.GetUtcNow(), 0.419m);
 
-        await new PushAlertNotifier(push).NotifyAsync(alert, CancellationToken.None);
+        await new PushAlertNotifier([push]).NotifyAsync(alert, CancellationToken.None);
 
         var message = Assert.Single(push.Sent);
         Assert.Equal("ADA is below €0.42", message.Title);
@@ -196,7 +196,6 @@ public sealed class AlertTests
     private sealed class RecordingPush : IPushSender
     {
         public List<PushMessage> Sent { get; } = [];
-        public bool IsConfigured => true;
 
         public Task SendAsync(PushMessage message, CancellationToken ct = default)
         {
