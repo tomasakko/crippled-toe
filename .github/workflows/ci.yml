@@ -1,4 +1,5 @@
-# Format, analyze and test every part of the repo on each push and pull request.
+# Format, analyze and test the parts of the repo a push or pull request changes, to save build minutes.
+# A push to main skips what its pull request already tested; start CI by hand to run everything.
 # The job names ("app", "android", "backend") are the required checks on main.
 # Design tokens and shared components live in tomasakko/app-suite, which has its own CI.
 name: CI
@@ -9,17 +10,49 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Only a pull request's older runs are cancelled: each push to main is compared with the push before it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.areas.outputs.app }}
+      android: ${{ steps.areas.outputs.android }}
+      backend: ${{ steps.areas.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the changed parts
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          tested=''
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            tested=$(.github/scripts/find-tested-commit.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA")
+          fi
+          .github/scripts/find-changed-areas.sh "$BASE" "$tested" | tee -a "$GITHUB_OUTPUT"
+
   app:
     name: app
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: app
@@ -47,7 +80,10 @@ jobs:
 
   android:
     name: android
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: app
@@ -63,11 +99,14 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - name: Build APK (compiles the Android push plugin)
-        run: flutter build apk --debug
+        run: flutter build apk --debug --target-platform android-arm64
 
   backend:
     name: backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: backend
