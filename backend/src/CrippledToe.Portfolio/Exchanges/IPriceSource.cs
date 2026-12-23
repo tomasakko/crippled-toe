@@ -1,6 +1,6 @@
 namespace CrippledToe.Portfolio.Exchanges;
 
-/// <summary>Euro prices and period changes for coins. Bitvavo's public market data for now.</summary>
+/// <summary>Euro prices and period changes for coins. From Bitvavo, or Kraken for coins Bitvavo doesn't sell.</summary>
 public interface IPriceSource
 {
     /// <summary>
@@ -14,10 +14,12 @@ public interface IPriceSource
 /// <param name="Change1DPercent">Change over the last 24 hours, in percent (−3.2 means −3.2%).</param>
 /// <param name="Change1WPercent">Change over the last 7 days, in percent.</param>
 /// <param name="Change1YPercent">Change over the last 365 days, in percent.</param>
+/// <param name="IsOnBitvavo">False when Bitvavo doesn't sell this coin, so picks leave it alone.</param>
 public sealed record CoinQuote(
     string Symbol,
     string Name,
     decimal PriceEur,
     decimal? Change1DPercent,
     decimal? Change1WPercent,
-    decimal? Change1YPercent);
+    decimal? Change1YPercent,
+    bool IsOnBitvavo = true);

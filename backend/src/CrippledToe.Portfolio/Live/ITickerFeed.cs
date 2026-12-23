@@ -1,6 +1,6 @@
 namespace CrippledToe.Portfolio.Live;
 
-/// <summary>Where live prices come from: Bitvavo's public WebSocket, or a simulation for demos and tests.</summary>
+/// <summary>Where live prices come from: the exchanges' public WebSockets, or a simulation for demos and tests.</summary>
 internal interface ITickerFeed
 {
     /// <summary>

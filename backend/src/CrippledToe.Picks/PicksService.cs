@@ -101,9 +101,14 @@ internal sealed partial class PicksService(
         MoneyRules current, bool rulesSet, Wallet wallet, Spending spent, List<string> warnings, CancellationToken ct)
     {
         var holdings = wallet.Holdings;
-        var symbols = CoinsToRead(holdings.Keys);
-
-        var quotes = await QuotesAsync(symbols, warnings, ct).ConfigureAwait(false);
+        var candidates = CoinsToRead(holdings.Keys);
+        var quotes = await QuotesAsync(candidates, warnings, ct).ConfigureAwait(false);
+        // Picks only cover what Bitvavo sells; without any prices we can't tell, so then every coin stays.
+        var symbols = quotes.Count == 0 ? candidates : [.. candidates.Where(s => quotes.GetValueOrDefault(s)?.IsOnBitvavo == true)];
+        if (candidates.Except(symbols, StringComparer.Ordinal).Where(holdings.ContainsKey).ToList() is { Count: > 0 } leftOut)
+        {
+            warnings.Add($"No picks for {string.Join(", ", leftOut)}: Bitvavo doesn't sell {(leftOut.Count == 1 ? "it" : "them")}.");
+        }
         var newsBySymbol = await NewsAsync(symbols, warnings, ct).ConfigureAwait(false);
 
         var signals = symbols.Select(symbol => new CoinSignal(

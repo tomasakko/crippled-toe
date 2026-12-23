@@ -118,7 +118,7 @@ public sealed class LivePriceTests
     [Fact]
     public async Task Bitvavo_feed_subscribes_follows_the_watch_list_and_reconnects()
     {
-        await using var server = await FakeBitvavoSocket.StartAsync();
+        await using var server = await FakeExchangeSocket.StartAsync();
         var feed = new BitvavoTickerFeed(
             Options.Create(new LivePriceOptions
             {
@@ -156,6 +156,36 @@ public sealed class LivePriceTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
     }
 
+    [Fact]
+    public async Task Coins_bitvavo_does_not_sell_are_watched_on_kraken()
+    {
+        await using var bitvavo = await FakeExchangeSocket.StartAsync();
+        await using var kraken = await FakeExchangeSocket.StartAsync();
+        var market = new FakeBitvavoHandler().On("ticker/24h", """[{"market":"BTC-EUR","open":"1","last":"1"}]""");
+        await using var sp = FakeBitvavo.Services(market, withKey: false);
+        var options = Options.Create(new LivePriceOptions { BitvavoWebSocketUrl = bitvavo.Url, KrakenWebSocketUrl = kraken.Url });
+        var feed = new ExchangeTickerFeed(
+            new BitvavoTickerFeed(options, TimeProvider.System, NullLogger<BitvavoTickerFeed>.Instance),
+            new KrakenTickerFeed(options, TimeProvider.System, NullLogger<KrakenTickerFeed>.Instance),
+            sp.GetRequiredService<CrippledToe.Portfolio.Bitvavo.BitvavoPriceSource>(),
+            TimeProvider.System);
+        var list = new WatchList();
+        using var stop = new CancellationTokenSource();
+        var running = feed.RunAsync(list, _ => ValueTask.CompletedTask, stop.Token);
+
+        list.Set("app", new HashSet<string> { "BTC", "XMR" });
+
+        Assert.Equal("subscribe:BTC-EUR", await bitvavo.NextMessageAsync());
+        Assert.Equal("subscribe:XMR/EUR", await kraken.NextMessageAsync());
+
+        list.Set("app", new HashSet<string> { "BTC", "ZEC", "XMR" });
+        Assert.Equal("subscribe:ZEC/EUR", await kraken.NextMessageAsync());
+
+        list.Remove("app");
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+    }
+
     private static PriceTick Tick(string symbol, decimal price) => new(symbol, price, null, FakeBitvavo.Now);
 
     private static LivePriceService Service(ITickerFeed feed) => new(feed, Options.Create(new LivePriceOptions()));
@@ -170,23 +200,23 @@ public sealed class LivePriceTests
         }
     }
 
-    /// <summary>A WebSocket server on localhost that records subscribe messages as "action:MARKET,MARKET".</summary>
-    private sealed class FakeBitvavoSocket : IAsyncDisposable
+    /// <summary>A WebSocket server on localhost, for Bitvavo or Kraken, that records subscribe messages as "action:MARKET,MARKET".</summary>
+    private sealed class FakeExchangeSocket : IAsyncDisposable
     {
         private readonly WebApplication _app;
         private readonly Channel<string> _messages = Channel.CreateUnbounded<string>();
         private WebSocket? _socket;
 
-        private FakeBitvavoSocket(WebApplication app) => _app = app;
+        private FakeExchangeSocket(WebApplication app) => _app = app;
 
         public Uri Url { get; private set; } = null!;
 
-        public static async Task<FakeBitvavoSocket> StartAsync()
+        public static async Task<FakeExchangeSocket> StartAsync()
         {
             var builder = WebApplication.CreateSlimBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             var app = builder.Build();
-            var server = new FakeBitvavoSocket(app);
+            var server = new FakeExchangeSocket(app);
             app.UseWebSockets();
             app.Map("/v2/", server.HandleAsync);
             await app.StartAsync();
@@ -221,8 +251,10 @@ public sealed class LivePriceTests
                     var result = await socket.ReceiveAsync(buffer, context.RequestAborted);
                     if (result.MessageType == WebSocketMessageType.Close) return;
                     using var doc = JsonDocument.Parse(buffer.AsMemory(0, result.Count));
-                    var action = doc.RootElement.GetProperty("action").GetString();
-                    var markets = doc.RootElement.GetProperty("channels")[0].GetProperty("markets").EnumerateArray().Select(m => m.GetString());
+                    var isKraken = doc.RootElement.TryGetProperty("method", out var action);
+                    if (!isKraken) action = doc.RootElement.GetProperty("action");
+                    var markets = (isKraken ? doc.RootElement.GetProperty("params").GetProperty("symbol") : doc.RootElement.GetProperty("channels")[0].GetProperty("markets"))
+                        .EnumerateArray().Select(m => m.GetString());
                     await _messages.Writer.WriteAsync($"{action}:{string.Join(',', markets)}");
                 }
             }

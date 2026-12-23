@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using CrippledToe.Portfolio.Bitvavo;
+using CrippledToe.Portfolio.Kraken;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -38,7 +39,7 @@ internal static class FakeBitvavo
 
     /// <param name="dataDirectory">Where entered keys are stored; a fresh temp folder when null.</param>
     public static ServiceProvider Services(
-        FakeBitvavoHandler handler, bool withKey = true, FakeTimeProvider? clock = null, string? dataDirectory = null)
+        FakeBitvavoHandler handler, bool withKey = true, FakeTimeProvider? clock = null, string? dataDirectory = null, FakeKrakenHandler? kraken = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -51,6 +52,7 @@ internal static class FakeBitvavo
             o.ApiSecret = "test-secret";
         });
         services.AddHttpClient(BitvavoClient.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
+        services.AddHttpClient(KrakenClient.ClientName).ConfigurePrimaryHttpMessageHandler(() => kraken ?? new FakeKrakenHandler());
         return services.BuildServiceProvider();
     }
 

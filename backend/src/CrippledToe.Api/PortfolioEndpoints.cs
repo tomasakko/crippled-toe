@@ -73,7 +73,7 @@ internal static class PortfolioEndpoints
                     charts.Where(c => c.Points.Count > 0).ToDictionary(c => c.ticker, c => c.Points)));
             })
             .WithName("GetPriceHistory")
-            .WithSummary("Euro price charts for up to 25 coins over 1D, 1W, 1M or 1Y, from Bitvavo's public candles.");
+            .WithSummary("Euro price charts for up to 25 coins over 1D, 1W, 1M or 1Y, from public exchange candles.");
         return app;
     }
 }
