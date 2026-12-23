@@ -1,5 +1,6 @@
 # Starts the whole app: updates the code, starts the backend in its own window, waits until it answers,
-# then runs the desktop app. Closing the app stops the backend again. Started by start.bat in the repo root.
+# then runs the desktop app. Closing the app stops the backend again. Once deploy.bat has put the backend on your own
+# server, only the app starts, so alerts and news takes aren't done twice. Started by start.bat in the repo root.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 param(
     [switch]$Demo,     # demo wallet with sample coins at real prices
@@ -8,20 +9,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$apiProject = Join-Path $repo 'backend\src\CrippledToe.Api'
+. (Join-Path $PSScriptRoot '../common.ps1')
 $port = 5080
 $healthUrl = "http://localhost:$port/health"
 $startupTimeout = [TimeSpan]::FromMinutes(3)   # the first run also restores and builds
 $pollSeconds = 2
-
-function Write-Step([string]$text) { Write-Host "`n> $text" -ForegroundColor Cyan }
-
-function Stop-WithError([string]$text) {
-    Write-Host "`n$text" -ForegroundColor Red
-    Read-Host 'Press Enter to close'
-    exit 1
-}
 
 # This PC's addresses on networks with a router, the one Windows prefers first.
 function Get-LanAddress {
@@ -53,11 +45,7 @@ function Test-Backend {
     }
 }
 
-foreach ($tool in 'git', 'dotnet', 'flutter') {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-        Stop-WithError "'$tool' was not found. Install it (see app/README.md and backend/README.md), then try again."
-    }
-}
+Assert-ToolsInstalled 'git', 'dotnet', 'flutter'
 
 if (-not $NoPull) {
     Write-Step 'Updating the code'
@@ -79,8 +67,14 @@ if ($Phone) {
     if (-not $lanAddresses) { Stop-WithError 'This PC is not on a network, so a phone cannot reach it.' }
 }
 
+# The demo wallet and the home network need a backend on this PC.
+$server = if ($Demo -or $Phone) { $null } else { Get-ServerAddress }
+$flutterArgs = @('run', '-d', 'windows')
 $backend = $null
-if (Test-Backend) {
+if ($server) {
+    Write-Step "Using the backend on https://$server"
+    $flutterArgs += "--dart-define=API_BASE_URL=https://$server"
+} elseif (Test-Backend) {
     if ($Phone -and -not (Test-ListensOnNetwork)) {
         Stop-WithError 'The backend already runs for this PC only. Close the app (and the backend window), then try again.'
     }
@@ -122,7 +116,7 @@ if ($Phone) {
 Write-Step 'Starting the app (close its window to stop everything)'
 Push-Location (Join-Path $repo 'app')
 try {
-    flutter run -d windows
+    flutter @flutterArgs
 } finally {
     Pop-Location
     if ($backend -and -not $backend.HasExited) {
