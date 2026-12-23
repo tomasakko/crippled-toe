@@ -54,7 +54,8 @@ sequenceDiagram
   run against a real Postgres.
 - Every widget in the Widgetbook is opened by a test, on the real theme.
 - CI formats, analyzes, builds and tests app and backend on each pull request; warnings fail the backend build.
-  A merge to `main` publishes a release with the APK, web version and backend.
+  A merge to `main` that changes the app publishes a release with the APK, web version and backend; backend changes
+  follow at night.
 
 ## Known limits
 

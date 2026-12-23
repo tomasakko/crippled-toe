@@ -19,22 +19,38 @@ update. The script itself is `tools/start/start.ps1`.
 
 ## Releases
 
-Once a night (around 3:00 Dutch winter time), `.github/workflows/release.yml` builds a
-[GitHub Release](../../../releases) when the app or backend changed that day. Need one sooner? On GitHub: Actions ›
-Release › Run workflow. Each release holds:
+`.github/workflows/release.yml` builds a [GitHub Release](../../../releases) about 10 minutes after an app change lands
+on `main`. Backend changes wait for the nightly build (around 3:00 Dutch winter time). Need one sooner? On GitHub:
+Actions › Release › Run workflow. Each release holds:
 
 | File | What |
 |---|---|
-| `crippled-toe.apk` | The Android app. Install it on the phone (allow "install unknown apps" once). |
+| `crippled-toe.apk` | The Android app (64-bit phones). Install it on the phone (allow "install unknown apps" once). |
 | `crippled-toe-web.zip` | The web version, with Widgetbook under `/widgetbook/`. |
 | `crippled-toe-backend-win-x64.zip` / `-linux-x64.zip` / `-linux-arm64.zip` (Raspberry Pi) | The backend; needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run `CrippledToe.Api.exe --urls http://localhost:5080`. |
+
+### Updates on your phone
+
+[Obtainium](https://github.com/ImranR98/Obtainium) on the phone watches the releases and installs new versions.
+
+1. On the PC you build the app on, double-click **`phone-updates.bat`** once. It copies that PC's signing key and the push
+   config to the clipboard, one at a time, and opens the GitHub page to paste each into.
+2. On GitHub: Actions › Release › Run workflow, and wait until it is done (about 10 minutes).
+3. On the phone: install Obtainium's APK from its [releases](https://github.com/ImranR98/Obtainium/releases), tap
+   **Add app**, enter `https://github.com/tomasakko/crippled-toe`, tap **Add**, then **Install** or **Update**.
+
+An update keeps your sign-in and server address. Keep a backup of `%USERPROFILE%\.android\debug.keystore`: without that
+key, a new version only installs after removing the old one. An APK you build yourself needs a `--build-number` above the
+installed one (release `v0.1.20` has 2020).
+
+### Optional secrets
 
 Optional repository secrets turn on more, all free:
 
 | Secret / variable | Effect |
 |---|---|
 | `GOOGLE_SERVICES_JSON` (contents of `google-services.json`) | Push notifications in the APK. |
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | A fixed signing key, so a new APK installs over the old one. Without them each build is signed with that runner's debug key and the old app must be uninstalled first. Make one with `keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias crippled-toe`, then `base64 -w0 release.jks`. |
+| `ANDROID_KEYSTORE_BASE64` | A fixed signing key, so a new APK installs over the old one. Without it each build has another key and the old app must be removed first. `phone-updates.bat` sets it to your PC's debug key. For a key of your own, also set `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. |
 | `FIREBASE_SERVICE_ACCOUNT` + variable `FIREBASE_PROJECT_ID` | Deploys the web version and Widgetbook to Firebase Hosting (`https://<project>.web.app`, Spark plan). |
 | Variable `API_BASE_URL` | The backend address the builds start with (default `http://localhost:5080`; changeable in the app). |
 | Variable `RECOMMENDATIONS` = `false` | Builds the information-only APK and web version (no picks, money rules or euro amounts), as a public release needs under MiCA. See backend/README.md. |
