@@ -45,7 +45,7 @@ sequenceDiagram
 - A wallet needs only its public address. The app stops anything that looks like a private key or recovery phrase before
   it is sent, and addresses stay out of the logs. The free services that look up a balance do see the address.
 - Every endpoint needs a login unless it is explicitly open. Without a password only the same machine gets in.
-- Rate limits per client, an allowed host list against DNS rebinding, strict response headers, size caps on feeds.
+- Rate and size limits per client, a password on the built-in Postgres, an allowed host list against DNS rebinding, strict response headers, size caps on feeds.
 - Articles are treated as untrusted input, both in the prompt and in the links the app opens.
 
 ## Quality
