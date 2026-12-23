@@ -2,7 +2,8 @@
 abstract final class AppConfig {
   /// Where the Crippled Toe backend runs. Default: the API on this machine
   /// (`dotnet run` in backend/src/CrippledToe.Api). On the Android emulator use
-  /// `--dart-define=API_BASE_URL=http://10.0.2.2:5080`.
+  /// `--dart-define=API_BASE_URL=http://10.0.2.2:5080`. The web version that the
+  /// backend serves itself is built with `/`: the address it was opened on.
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://localhost:5080',

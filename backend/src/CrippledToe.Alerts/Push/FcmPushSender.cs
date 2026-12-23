@@ -7,14 +7,12 @@ using Microsoft.Extensions.Options;
 
 namespace CrippledToe.Alerts.Push;
 
-/// <summary>A notification for every registered device.</summary>
+/// <summary>A notification for the user's devices.</summary>
 public sealed record PushMessage(string Title, string Body, IReadOnlyDictionary<string, string> Data);
 
 public interface IPushSender
 {
-    bool IsConfigured { get; }
-
-    /// <summary>Sends to every registered device; tokens FCM no longer knows are removed.</summary>
+    /// <summary>Sends to every registered device of this sender's kind; devices that are gone are removed.</summary>
     Task SendAsync(PushMessage message, CancellationToken ct = default);
 }
 
@@ -31,12 +29,10 @@ internal sealed partial class FcmPushSender(
     private readonly Lazy<ITokenAccess> _credential = new(() =>
         CredentialFactory.FromFile<ServiceAccountCredential>(options.Value.CredentialsFile!).ToGoogleCredential().CreateScoped(Scope));
 
-    public bool IsConfigured => options.Value.IsConfigured;
-
     public async Task SendAsync(PushMessage message, CancellationToken ct = default)
     {
-        if (!IsConfigured) return;
-        var targets = devices.All();
+        if (!options.Value.IsConfigured) return;
+        var targets = devices.All().Where(d => d.WebKeys is null).ToList();
         if (targets.Count == 0) return;
 
         var accessToken = await _credential.Value.GetAccessTokenForRequestAsync(cancellationToken: ct).ConfigureAwait(false);
