@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
+import '../../../core/layout/page_list_view.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/coin_colors.dart';
+import '../../../core/widgets/load_error_panel.dart';
 import '../../../core/widgets/max_rows_list.dart';
+import '../../../core/widgets/section_heading.dart';
 import '../../news/presentation/coin_news_sheet.dart';
 import '../../news/presentation/widgets/news_digest.dart';
 import '../../picks/presentation/picks_providers.dart';
@@ -41,20 +43,12 @@ class PortfolioScreen extends ConsumerWidget {
     if (portfolio.hasValue) {
       body = _LivePortfolioBody(fetched: portfolio.requireValue, onRefresh: refresh);
     } else if (portfolio.hasError) {
-      final error = portfolio.error;
       body = _Centered(
-        child: SuiteMessagePanel(
+        child: LoadErrorPanel(
           key: const Key('backend-unreachable'),
-          icon: Icons.cloud_off,
-          iconColor: SuiteColors.of(context).warning,
           title: "CAN'T LOAD YOUR PORTFOLIO",
-          body: switch (error) {
-            BackendUnavailableException(:final message, :final hint) =>
-              hint == null ? message : '$message\n$hint',
-            _ => 'Something went wrong: $error',
-          },
-          primaryLabel: 'Try again',
-          onPrimary: refresh,
+          error: portfolio.error!,
+          onRetry: refresh,
         ),
       );
     } else {
@@ -93,10 +87,12 @@ class _LivePortfolioBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final livePrices = ref.watch(livePricesProvider).value ?? const {};
+    final live = ref.watch(livePricesProvider);
+    final livePrices = live.value ?? const {};
+    final isLive = livePrices.isNotEmpty && !live.hasError;
     return _PortfolioBody(
-      portfolio: fetched.withLivePrices(livePrices),
-      isLive: livePrices.isNotEmpty,
+      portfolio: fetched.withLivePrices(livePrices, isLive: isLive),
+      isLive: isLive,
       onRefresh: onRefresh,
     );
   }
@@ -177,29 +173,21 @@ class _PortfolioBody extends ConsumerWidget {
       content = _holdingsContent(context, ref, period);
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) => ListView(
-        // Always scrollable, so pull-to-refresh works on short content too.
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.symmetric(
-          horizontal: constraints.maxWidth > Tokens.sizeContentMax + 2 * Tokens.space7
-              ? (constraints.maxWidth - Tokens.sizeContentMax) / 2
-              : Tokens.space55,
-          vertical: Tokens.space4,
-        ),
-        children: [
-          Wrap(spacing: Tokens.space6, runSpacing: Tokens.space2, children: status),
-          const SizedBox(height: Tokens.space6),
-          for (final warning in portfolio.warnings) ...[
-            SuiteNotice(text: warning),
-            const SizedBox(height: Tokens.space4),
-          ],
-          if (!portfolio.isEmpty)
-            for (final e in failing) ...[...errorPanel(e), const SizedBox(height: Tokens.space6)],
-          ...content,
-          const SizedBox(height: Tokens.space7),
+    return PageListView(
+      // Always scrollable, so pull-to-refresh works on short content too.
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        Wrap(spacing: Tokens.space6, runSpacing: Tokens.space2, children: status),
+        const SizedBox(height: Tokens.space6),
+        for (final warning in portfolio.warnings) ...[
+          SuiteNotice(text: warning),
+          const SizedBox(height: Tokens.space4),
         ],
-      ),
+        if (!portfolio.isEmpty)
+          for (final e in failing) ...[...errorPanel(e), const SizedBox(height: Tokens.space6)],
+        ...content,
+        const SizedBox(height: Tokens.space7),
+      ],
     );
   }
 
@@ -255,15 +243,7 @@ class _PortfolioBody extends ConsumerWidget {
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Expanded(
-            child: Text(
-              'YOUR COINS',
-              style: text.headlineSmall?.copyWith(
-                fontSize: Tokens.fontSizeLg,
-                color: colors.accent,
-              ),
-            ),
-          ),
+          const Expanded(child: SectionHeading('YOUR COINS')),
           Padding(
             // Lines up with the change column, left of each row's news button.
             padding: const EdgeInsets.only(

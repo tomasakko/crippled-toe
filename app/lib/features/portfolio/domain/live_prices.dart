@@ -22,8 +22,8 @@ class PriceTick {
 /// Streams live prices for the coins on screen.
 abstract interface class LivePriceSource {
   /// Prices for [symbols] as they change, starting with the latest known ones.
-  /// Errors with [LivePricesUnavailableException] when the line drops for good;
-  /// short drops are retried inside.
+  /// Errors with [LivePricesUnavailableException] while the line is down; it is
+  /// retried inside, and prices follow on the same stream once it is back.
   Stream<PriceTick> watch(Set<String> symbols);
 }
 

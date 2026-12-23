@@ -55,6 +55,64 @@ void main() {
     });
   });
 
+  test('once the line has dropped, a price older than the fetched one is skipped', () {
+    final fetchedAt = SamplePortfolios.full.updatedAt!;
+    PriceTick eth(Duration age) =>
+        PriceTick(symbol: 'ETH', priceEur: 1, at: fetchedAt.subtract(age));
+    double? ethPrice(PriceTick tick, {required bool isLive}) => SamplePortfolios.full
+        .withLivePrices({'ETH': tick}, isLive: isLive)
+        .holdings
+        .firstWhere((h) => h.symbol == 'ETH')
+        .priceEur;
+
+    expect(ethPrice(eth(const Duration(minutes: 5)), isLive: false), isNot(1));
+    expect(ethPrice(eth(const Duration(minutes: -5)), isLive: false), 1);
+    expect(ethPrice(eth(const Duration(minutes: 5)), isLive: true), 1);
+  });
+
+  test('watches the 50 biggest coins at most, the backend limit', () async {
+    final live = FakeLivePriceSource();
+    final container = ProviderContainer(
+      overrides: [
+        portfolioRepositoryProvider.overrideWithValue(
+          SamplePortfolioRepository(
+            Portfolio(
+              holdings: [
+                for (var i = 0; i < 60; i++)
+                  Holding(symbol: 'C$i', name: 'Coin $i', amount: 1, priceEur: 100.0 - i),
+              ],
+            ),
+          ),
+        ),
+        livePriceSourceProvider.overrideWithValue(live),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(livePricesProvider, (_, _) {});
+    await container.read(portfolioProvider.future);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(live.watched, {for (var i = 0; i < maxWatchedCoins; i++) 'C$i'});
+  });
+
+  test('collectLatest passes the values before an error on before the error', () async {
+    final events = <Object>[];
+    final source = StreamController<PriceTick>();
+    final subscription = collectLatest(
+      source.stream,
+      keyOf: (PriceTick t) => t.symbol,
+      window: const Duration(milliseconds: 20),
+    ).listen((prices) => events.add(prices.keys.single), onError: events.add);
+
+    source
+      ..add(tick('BTC', 1))
+      ..addError('dropped');
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(events, ['BTC', 'dropped']);
+    await subscription.cancel();
+  });
+
   test('collectLatest emits one map per window with the newest value per key', () async {
     final source = StreamController<PriceTick>();
     final maps = <Map<String, PriceTick>>[];

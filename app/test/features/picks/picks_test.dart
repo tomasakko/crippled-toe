@@ -4,11 +4,13 @@ import 'package:crippled_toe/features/picks/data/sample_picks.dart';
 import 'package:crippled_toe/features/picks/domain/money_rules.dart';
 import 'package:crippled_toe/features/picks/domain/pick.dart';
 import 'package:crippled_toe/features/picks/presentation/picks_providers.dart';
+import 'package:crippled_toe/features/picks/presentation/rules_setup_screen.dart';
 import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:suite_ui/suite_ui.dart';
 
 import '../../support/pump_app.dart';
 
@@ -95,6 +97,43 @@ void main() {
     expect(find.text('PICKS'), findsOneWidget);
     expect(find.byKey(const Key('set-rules')), findsNothing);
     expect((await repository.fetchRules()).rules, SamplePicksRepository.starter);
+  });
+
+  testWidgets('setup shows a budget of your own until you pick a preset', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final own = SamplePicksRepository.starter.copyWith(
+      profile: RulesProfile.custom,
+      budgetEur: 1250,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: SuiteTheme.cyber(),
+          home: RulesSetupFlow(
+            startStep: 2,
+            view: RulesView(
+              rules: own,
+              isSet: true,
+              starter: SamplePicksRepository.starter,
+              riskTaker: SamplePicksRepository.riskTaker,
+            ),
+          ),
+        ),
+      ),
+    );
+    String ownAmount() =>
+        tester.widget<TextField>(find.byKey(const Key('own-amount'))).controller!.text;
+    expect(ownAmount(), '1250');
+
+    await tester.enterText(find.byKey(const Key('own-amount')), '1,500');
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-starter')));
+    await tester.tap(find.byKey(const Key('setup-next')));
+    await tester.pumpAndSettle();
+    expect(ownAmount(), '');
   });
 
   testWidgets('changing a preset makes the rules custom', (tester) async {

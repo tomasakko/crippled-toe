@@ -4,6 +4,7 @@ import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/format/money.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/widgets/section_heading.dart';
 import '../../domain/money_rules.dart';
 
 String profileLabel(RulesProfile profile) => switch (profile) {
@@ -100,17 +101,13 @@ class MoneyRulesPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final colors = SuiteColors.of(context);
     return SuitePanel(
       key: const Key('money-rules-panel'),
       padding: const EdgeInsets.all(Tokens.space55),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'MONEY RULES',
-            style: text.headlineSmall?.copyWith(fontSize: Tokens.fontSizeLg, color: colors.accent),
-          ),
+          const SectionHeading('MONEY RULES'),
           const SizedBox(height: Tokens.space3),
           Text(
             isSet ? 'Picks stay inside these rules.' : 'Not set yet: picks use the Starter rules.',

@@ -1,3 +1,4 @@
+import 'package:crippled_toe/core/format/euro_input.dart';
 import 'package:crippled_toe/core/format/money.dart';
 import 'package:crippled_toe/core/format/time.dart';
 import 'package:crippled_toe/core/theme/coin_colors.dart';
@@ -22,6 +23,27 @@ void main() {
   test('formatPriceEur keeps small coin prices readable', () {
     expect(formatPriceEur(83250), '€83,250.00');
     expect(formatPriceEur(0.419), '€0.4190');
+    expect(formatPriceEur(0.00001234), '€0.0000123');
+    expect(formatPriceEur(0.001), '€0.00100');
+    expect(formatPriceEur(0), '€0.0000');
+  });
+
+  test('parseEur reads amounts the way the app and Dutch keyboards write them', () {
+    expect(
+      [
+        '160',
+        '160.5',
+        '160,5',
+        '0,420',
+        '1,250',
+        '83,250.50',
+        '1.234,50',
+        '1.234.567',
+        ' 5. ',
+      ].map(parseEur),
+      [160, 160.5, 160.5, 0.42, 1250, 83250.5, 1234.5, 1234567, 5],
+    );
+    expect(['', '.', '1,2,3', '1.2.3', 'NaN', '-'].map(parseEur), everyElement(isNull));
   });
 
   test('formatShare', () {

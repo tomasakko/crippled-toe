@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/coin_badge.dart';
+import '../../../core/widgets/load_error_panel.dart';
 import '../domain/holding.dart';
 import '../domain/price_history.dart';
 import 'portfolio_providers.dart';
@@ -89,15 +89,10 @@ class _PriceChartSheetState extends ConsumerState<PriceChartSheet> {
                     range: _range,
                     name: holding.name,
                   ),
-                  AsyncValue(:final error?) => SuiteMessagePanel(
-                    icon: Icons.cloud_off,
-                    iconColor: SuiteColors.of(context).warning,
+                  AsyncValue(:final error?) => LoadErrorPanel(
                     title: "CAN'T LOAD THE CHART",
-                    body: error is BackendUnavailableException
-                        ? error.message
-                        : 'Something went wrong: $error',
-                    primaryLabel: 'Try again',
-                    onPrimary: () => ref.invalidate(priceHistoryProvider(key)),
+                    error: error,
+                    onRetry: () => ref.invalidate(priceHistoryProvider(key)),
                   ),
                   _ => const SizedBox(
                     height: Tokens.sizeChartHeight,

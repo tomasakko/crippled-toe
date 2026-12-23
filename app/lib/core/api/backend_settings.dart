@@ -38,16 +38,22 @@ class BackendSettingsStore {
   static const _tokenKey = 'backend.session';
 
   Future<BackendSettings> load() async {
-    final defaults = BackendSettings.defaults();
+    final url = await _readOrNull(
+      () async => (await SharedPreferences.getInstance()).getString(_urlKey),
+    );
+    final token = await _readOrNull(() => _secure.read(key: _tokenKey));
+    return BackendSettings(
+      baseUrl: (url == null ? null : Uri.tryParse(url)) ?? BackendSettings.defaults().baseUrl,
+      token: token,
+    );
+  }
+
+  /// A broken store (e.g. no keyring on Linux) must not stop the app, or cost it the other setting.
+  static Future<String?> _readOrNull(Future<String?> Function() read) async {
     try {
-      final url = (await SharedPreferences.getInstance()).getString(_urlKey);
-      return BackendSettings(
-        baseUrl: url == null ? defaults.baseUrl : Uri.parse(url),
-        token: await _secure.read(key: _tokenKey),
-      );
+      return await read();
     } on Object {
-      // A broken store (e.g. no keyring on Linux) must not stop the app; it starts signed out.
-      return defaults;
+      return null;
     }
   }
 

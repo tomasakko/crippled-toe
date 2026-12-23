@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 final _thousands = RegExp(r'\B(?=(\d{3})+(?!\d))');
 
 String _groupThousands(String digits) => digits.replaceAllMapped(_thousands, (_) => ',');
@@ -46,13 +48,19 @@ String formatShare(double share) {
 }
 
 /// A coin price: [formatEur] from €1 up, more decimals below so small coins
-/// stay readable: `€83,250.00`, `€0.4190`.
+/// stay readable: `€83,250.00`, `€0.4190`, `€0.0000123`.
 String formatPriceEur(double value) {
-  if (value.abs() >= 1) return formatEur(value);
-  return '€${value.toStringAsFixed(_smallPriceDecimals)}';
+  final size = value.abs();
+  if (size >= 1) return formatEur(value);
+  // Coins like SHIB cost far less than a cent: go on to the third digit that says something.
+  final leadingZeros = size == 0 ? 0 : -(math.log(size) / math.ln10).floor() - 1;
+  final decimals = (leadingZeros + _smallPriceDigits).clamp(_minSmallPriceDecimals, _maxDecimals);
+  return '€${value.toStringAsFixed(decimals)}';
 }
 
-const _smallPriceDecimals = 4;
+const _smallPriceDigits = 3;
+const _minSmallPriceDecimals = 4;
+const _maxDecimals = 12;
 
 /// Whole euros for budgets and suggested amounts: `€100`, `€1,250`.
 String formatWholeEur(double value) => '€${_groupThousands(value.round().toString())}';
