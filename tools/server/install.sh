@@ -1,33 +1,51 @@
 #!/usr/bin/env bash
-# Installs or updates the backend on a Debian or Ubuntu server, behind Caddy (automatic https).
+# Installs or updates the backend on a Debian, Ubuntu or Raspberry Pi OS machine with https in front: Caddy on a server
+# with its own web address, Tailscale (only your own devices get in) on a machine at home.
 # deploy.ps1 uploads this folder's files and runs it as root; running it again is safe.
 set -euo pipefail
 
-readonly DOMAIN="${1:?Usage: install.sh <web address, e.g. crippled-toe.duckdns.org>}"
+readonly TARGET="${1:?Usage: install.sh <web address, e.g. crippled-toe.duckdns.org> | --tailscale}"
 readonly SERVICE=crippled-toe
 readonly APP_ROOT=/opt/crippled-toe
 readonly CONFIG=/etc/crippled-toe
-readonly HEALTH_URL=http://127.0.0.1:5080/health
+readonly BACKEND=127.0.0.1:5080
+readonly HEALTH_URL="http://$BACKEND/health"
 readonly HEALTH_TRIES=90 # 2 seconds each: the first start downloads Postgres
 readonly CADDY_REPO=https://dl.cloudsmith.io/public/caddy/stable
+readonly TAILSCALE_REPO=https://pkgs.tailscale.com/stable
 
 cd "$(dirname "$0")"
 
 step() { printf '\n> %s\n' "$1"; }
 
-[[ $DOMAIN =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || { echo "'$DOMAIN' is not a web address." >&2; exit 1; }
+fail() { echo "$1" >&2; exit 1; }
+
+# A freshly started machine may still be updating itself.
+apt_install() { apt-get -o DPkg::Lock::Timeout=300 install -qy "$@"; }
 
 install_packages() {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
-    apt-get install -qy ca-certificates curl gnupg systemd-timesyncd tzdata ufw unattended-upgrades \
+    apt_install ca-certificates curl gnupg systemd-timesyncd tzdata ufw unattended-upgrades \
         "$(apt-cache --names-only search '^libicu[0-9]+$' | cut -d' ' -f1 | sort -V | tail -n1)"
+}
 
+install_caddy() {
     curl -fsSL "$CADDY_REPO/gpg.key" | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
     curl -fsSL "$CADDY_REPO/debian.deb.txt" -o /etc/apt/sources.list.d/caddy-stable.list
     chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
     apt-get update -q
-    apt-get install -qy caddy
+    apt_install caddy
+}
+
+install_tailscale() {
+    local system
+    system="$(. /etc/os-release && echo "$ID/$VERSION_CODENAME")"
+    curl -fsSL "$TAILSCALE_REPO/$system.noarmor.gpg" -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+    curl -fsSL "$TAILSCALE_REPO/$system.tailscale-keyring.list" -o /etc/apt/sources.list.d/tailscale.list
+    chmod o+r /usr/share/keyrings/tailscale-archive-keyring.gpg /etc/apt/sources.list.d/tailscale.list
+    apt-get update -q
+    apt_install tailscale
 }
 
 enable_security_updates() {
@@ -35,15 +53,21 @@ enable_security_updates() {
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 Unattended-Upgrade::Origins-Pattern:: "site=dl.cloudsmith.io";
+Unattended-Upgrade::Origins-Pattern:: "site=pkgs.tailscale.com";
+Unattended-Upgrade::Origins-Pattern:: "site=archive.raspberrypi.com";
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:30";
 APT
 }
 
-allow_only_ssh_and_web() {
+# The other arguments are ufw rules for the way in besides SSH.
+allow_only_ssh_and() {
+    local rule
     ufw allow 22/tcp
-    ufw allow 80/tcp
-    ufw allow 443
+    for rule in "$@"; do
+        # shellcheck disable=SC2086 # a rule is several words
+        ufw allow $rule
+    done
     ufw --force enable
 }
 
@@ -56,10 +80,18 @@ turn_off_password_logins() {
     systemctl reload ssh
 }
 
+join_tailscale() {
+    # The Pi's own DNS stays as it is, so the backend keeps working when Tailscale is down.
+    tailscale status &> /dev/null || tailscale up --accept-dns=false
+    DOMAIN="$(tailscale status --json --peers=false | grep -Po '"DNSName": *"\K[^"]+(?=\.")' | head -n1 || true)"
+    [[ -n $DOMAIN ]] || fail 'Tailscale gave this machine no name. Turn on MagicDNS at https://login.tailscale.com/admin/dns and try again.'
+}
+
 install_settings() {
     id "$SERVICE" &> /dev/null || useradd --system --home-dir /var/lib/crippled-toe --shell /usr/sbin/nologin "$SERVICE"
     install -d -m 750 -o root -g "$SERVICE" "$CONFIG"
     printf 'AllowedHosts="localhost;127.0.0.1;%s"\n' "$DOMAIN" > "$CONFIG/server.env"
+    echo "$DOMAIN" > "$CONFIG/web-address"
     local file
     for file in appsettings.Production.json firebase.json; do
         if [[ -f $file ]]; then install -m 640 -o root -g "$SERVICE" "$file" "$CONFIG/$file"; rm "$file"; fi
@@ -106,23 +138,45 @@ install_backend() {
     find "$APP_ROOT" -mindepth 1 -maxdepth 1 -type d ! -path "$release" ! -path "${previous:-$release}" -exec rm -rf {} +
 }
 
-serve_https() {
-    printf '%s {\n\tencode\n\treverse_proxy 127.0.0.1:5080\n}\n' "$DOMAIN" > /etc/caddy/Caddyfile
+serve_with_caddy() {
+    printf '%s {\n\tencode\n\treverse_proxy %s\n}\n' "$DOMAIN" "$BACKEND" > /etc/caddy/Caddyfile
     systemctl enable -q caddy
     systemctl reload-or-restart caddy
 }
 
-if ! command -v caddy > /dev/null; then
-    step 'Installing Caddy, the firewall and automatic security updates (a few minutes)'
+# Left alone once it is set up, so a choice for Funnel (public) survives an update.
+serve_with_tailscale() {
+    [[ $(tailscale serve status) == *"$BACKEND"* ]] || tailscale serve --bg "http://$BACKEND"
+}
+
+if [[ $TARGET == --tailscale ]]; then
+    proxy=tailscale
+    ways_in=('in on tailscale0')
+elif [[ $TARGET =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]]; then
+    proxy=caddy
+    ways_in=(80/tcp 443)
+    DOMAIN="$TARGET"
+else
+    fail "'$TARGET' is not a web address."
+fi
+
+if ! command -v "$proxy" > /dev/null; then
+    step "Installing ${proxy^}, the firewall and automatic security updates (a few minutes)"
     install_packages
+    "install_$proxy"
 fi
 enable_security_updates
-allow_only_ssh_and_web
+allow_only_ssh_and "${ways_in[@]}"
 turn_off_password_logins
+
+if [[ $proxy == tailscale ]]; then
+    step 'Connecting to Tailscale (when a link shows, open it on your PC and sign in)'
+    join_tailscale
+fi
 
 step 'Installing the backend'
 install_settings
 install_backend
 
 step "Serving it on https://$DOMAIN"
-serve_https
+"serve_with_$proxy"
