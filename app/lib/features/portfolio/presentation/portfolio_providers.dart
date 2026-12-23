@@ -86,6 +86,12 @@ final priceHistoryProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// The wallet's worth per saved day. Extra information, so the screen leaves it out when it can't load.
+final walletHistoryProvider = FutureProvider.autoDispose<List<PricePoint>>(
+  (ref) => ref.watch(portfolioRepositoryProvider).fetchWalletHistory(),
+  retry: (_, _) => null,
+);
+
 /// The price line in each coin row: the coins on screen over the selected
 /// period. Empty while loading or when the charts can't be read.
 final rowPriceHistoryProvider = Provider.autoDispose<PriceHistory>((ref) {

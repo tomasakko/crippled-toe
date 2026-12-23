@@ -25,7 +25,9 @@ builder.Services.AddDataProtection().SetApplicationName("CrippledToe");
 
 // Data: a built-in Postgres by default (Database:Mode), started below before anything reads it.
 builder.Services.AddStorage(builder.Configuration);
+builder.Services.AddDatabaseBackup(builder.Configuration);
 builder.Services.AddPortfolio(builder.Configuration);
+builder.Services.AddWalletHistory(builder.Configuration);
 
 // Live prices: Bitvavo's public WebSocket (or a simulation, LivePrices:Source=Simulated) pushed to the app over SignalR.
 builder.Services.AddLivePrices(builder.Configuration);

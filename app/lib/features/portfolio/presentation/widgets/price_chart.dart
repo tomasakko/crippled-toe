@@ -36,12 +36,21 @@ class PriceSparkline extends StatelessWidget {
 /// light grid. Hover or drag to read the price at a moment; otherwise the
 /// latest price shows above the chart.
 class PriceChart extends StatefulWidget {
-  const PriceChart({super.key, required this.points, required this.color, required this.range});
+  const PriceChart({
+    super.key,
+    required this.points,
+    required this.color,
+    required this.range,
+    this.semanticName = 'Price chart',
+  });
 
   /// Oldest first, at least two.
   final List<PricePoint> points;
   final Color color;
   final HistoryRange range;
+
+  /// What screen readers call the chart.
+  final String semanticName;
 
   @override
   State<PriceChart> createState() => _PriceChartState();
@@ -51,8 +60,7 @@ class _PriceChartState extends State<PriceChart> {
   int? _selected;
 
   void _select(Offset position, double width) {
-    final last = widget.points.length - 1;
-    final index = (position.dx / width * last).round().clamp(0, last);
+    final index = nearestPoint(widget.points, position.dx / width);
     if (index != _selected) setState(() => _selected = index);
   }
 
@@ -99,7 +107,7 @@ class _PriceChartState extends State<PriceChart> {
         const SizedBox(height: Tokens.space5),
         Semantics(
           label:
-              'Price chart, ${formatPriceEur(points.first.priceEur)} to '
+              '${widget.semanticName}, ${formatPriceEur(points.first.priceEur)} to '
               '${formatPriceEur(points.last.priceEur)}, '
               'high ${formatPriceEur(bounds.high)}, low ${formatPriceEur(bounds.low)}',
           child: SizedBox(
@@ -171,7 +179,7 @@ class _PriceLinePainter extends CustomPainter {
     const inset = Tokens.sizeStrokeThick;
     final span = high - low;
     Offset at(int i) => Offset(
-      inset + i / (points.length - 1) * (size.width - 2 * inset),
+      inset + timeShare(points, i) * (size.width - 2 * inset),
       span == 0
           ? size.height / 2
           : inset + (high - points[i].priceEur) / span * (size.height - 2 * inset),

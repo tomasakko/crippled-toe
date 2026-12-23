@@ -17,7 +17,7 @@ public sealed class PicksServiceTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     private PicksService Service(MoneyRules rules) => new(
-        new FixedRules(rules), _wallet, new NoPrices(), new NoNews(_clock),
+        new FixedRules(rules), _wallet, new NoPrices(), new RisingPrices(_clock), new NoNews(_clock),
         new PickLog(new FileValueStore(new StorageOptions { DataDirectory = _dir }), _clock), _clock, NullLogger<PicksService>.Instance);
 
     [Fact]
@@ -56,6 +56,28 @@ public sealed class PicksServiceTests : IDisposable
 
         Assert.Contains("Your Bitvavo coins could not be read (Bitvavo is down.), so they count as new.", during.Warnings);
         Assert.DoesNotContain(after.Warnings, w => w.Contains("Bitvavo is down", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Opening_the_history_judges_the_picks_that_are_due()
+    {
+        var log = new PickLog(new FileValueStore(new StorageOptions { DataDirectory = _dir }), _clock);
+        log.Record(
+            [new Pick("SOL", "Solana", false, PickAction.Buy, false, 20, null, PickConfidence.High, "", "", "", [], [], [])],
+            new Dictionary<string, decimal> { ["SOL"] = 100, ["BTC"] = 100, ["ETH"] = 100 });
+        _clock.Advance(TimeSpan.FromDays(8));
+        using var service = Service(MoneyRules.Starter);
+
+        var history = await service.GetHistoryAsync();
+
+        Assert.Equal([new PickScore(7, 1, 1, 50, 50), new PickScore(30, 0, 0, null, null)], history.Scores);
+        Assert.Single(history.Recent);
+    }
+
+    private sealed class RisingPrices(TimeProvider clock) : IPriceHistory
+    {
+        public Task<IReadOnlyList<PricePoint>> GetHistoryAsync(string symbol, HistoryRange range, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PricePoint>>([new(clock.GetUtcNow().AddDays(-3), 150m)]);
     }
 
     private sealed class FixedRules(MoneyRules rules) : IRulesStore

@@ -8,8 +8,9 @@ using Microsoft.Extensions.Logging;
 namespace CrippledToe.Picks;
 
 /// <summary>The pick history with how the picks did. What <c>GET /api/picks/history</c> returns.</summary>
-/// <param name="Judged">Picks old enough to judge; <paramref name="Right"/> of them went the way they said.</param>
-public sealed record PickHistory(int Judged, int Right, IReadOnlyList<PickOutcome> Recent);
+/// <param name="Scores">After a week, then after a month.</param>
+/// <param name="Recent">Newest first.</param>
+public sealed record PickHistory(IReadOnlyList<PickScore> Scores, IReadOnlyList<LoggedPick> Recent);
 
 public interface IPicksService
 {
@@ -26,6 +27,7 @@ internal sealed partial class PicksService(
     IRulesStore rules,
     IPortfolioService portfolio,
     IPriceSource prices,
+    IPriceHistory priceHistory,
     ICoinNews news,
     IPickLog log,
     TimeProvider clock,
@@ -69,14 +71,30 @@ internal sealed partial class PicksService(
 
     public async Task<PickHistory> GetHistoryAsync(CancellationToken ct = default)
     {
+        if (log.CoinsToJudge() is { Count: > 0 } due)
+        {
+            log.Judge(await DailyPricesAsync(due, ct).ConfigureAwait(false));
+        }
         var all = log.All();
-        var quotes = await QuotesAsync(all.Select(p => p.Symbol).Distinct().ToList(), [], ct).ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        var outcomes = all
-            .Select(p => PickLog.Judge(p, quotes.TryGetValue(p.Symbol, out var q) ? q.PriceEur : null, today))
-            .ToList();
-        var judged = outcomes.Where(o => o.WasRight is not null).ToList();
-        return new PickHistory(judged.Count, judged.Count(o => o.WasRight == true), [.. outcomes.AsEnumerable().Reverse().Take(MaxRecentHistory)]);
+        return new PickHistory(PickJudge.Scores(all), [.. all.Reverse().Take(MaxRecentHistory)]);
+    }
+
+    /// <summary>A coin whose prices can't be read is left out, so its picks are judged a next time.</summary>
+    private async Task<Dictionary<string, IReadOnlyList<PricePoint>>> DailyPricesAsync(IReadOnlyCollection<string> symbols, CancellationToken ct)
+    {
+        var prices = new Dictionary<string, IReadOnlyList<PricePoint>>(StringComparer.Ordinal);
+        foreach (var symbol in symbols)
+        {
+            try
+            {
+                prices[symbol] = await priceHistory.GetHistoryAsync(symbol, HistoryRange.Year, ct).ConfigureAwait(false);
+            }
+            catch (ExchangeException ex)
+            {
+                LogPricesFailed(logger, symbol, ex);
+            }
+        }
+        return prices;
     }
 
     private async Task<PicksResult> MakeAsync(
@@ -228,6 +246,9 @@ internal sealed partial class PicksService(
         if (failed.Count > 0) warnings.Add($"No news could be read for {string.Join(", ", failed)}.");
         return results.Where(r => r.News is not null).ToDictionary(r => r.Symbol, r => r.News!, StringComparer.Ordinal);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Daily prices of {Symbol} could not be read, so its picks are judged later")]
+    private static partial void LogPricesFailed(ILogger logger, string symbol, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "News for {Symbol} failed while making picks")]
     private static partial void LogNewsFailed(ILogger logger, string symbol, Exception exception);

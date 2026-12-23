@@ -28,4 +28,16 @@ public static class ServiceCollectionExtensions
         });
         return services;
     }
+
+    /// <summary>Registers the daily backup of the database, from the <c>Backup</c> section. Without a database it does nothing.</summary>
+    public static IServiceCollection AddDatabaseBackup(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddStorage(configuration);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<BackupOptions>()
+            .Bind(configuration.GetSection(BackupOptions.SectionName))
+            .Validate(o => o.Keep >= 1, "Backup:Keep must be at least 1.");
+        services.AddHostedService<DatabaseBackup>();
+        return services;
+    }
 }

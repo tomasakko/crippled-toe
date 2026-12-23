@@ -79,7 +79,7 @@ class _PicksBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final record = ref.watch(pickTrackRecordProvider).value;
+    final scores = ref.watch(pickScoresProvider).value ?? const [];
     final held = result.forYourCoins;
     final ideas = result.startWith;
 
@@ -131,14 +131,15 @@ class _PicksBody extends ConsumerWidget {
                   'Not financial advice. Every pick is logged, so you can see later how often the picks were right.',
                   style: text.bodySmall,
                 ),
-                if (record case PickTrackRecord(judged: > 0)) ...[
-                  const SizedBox(height: Tokens.space2),
-                  Text(
-                    'So far ${record.right} of ${record.judged} picks were right a week later.',
-                    key: const Key('track-record'),
-                    style: text.bodySmall,
-                  ),
-                ],
+                for (final score in scores)
+                  if (score.judged > 0) ...[
+                    const SizedBox(height: Tokens.space2),
+                    Text(
+                      describeScore(score),
+                      key: Key('score-${score.days}'),
+                      style: text.bodySmall,
+                    ),
+                  ],
               ],
             ),
           ),
@@ -198,6 +199,17 @@ class _BudgetPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How the picks did at one age, next to simply buying Bitcoin and Ethereum.
+String describeScore(PickScore score) {
+  final hits = 'After ${score.days} days, ${score.right} of ${score.judged} picks were right.';
+  return switch ((score.buysChangePercent, score.basketChangePercent)) {
+    (final buys?, final basket?) =>
+      '$hits The buys moved ${formatChange(buys)} on average; the same euros in Bitcoin and '
+          'Ethereum moved ${formatChange(basket)}. Fees are not counted.',
+    _ => hits,
+  };
 }
 
 /// A titled group of pick cards: one column on phones, two side by side from the split breakpoint.

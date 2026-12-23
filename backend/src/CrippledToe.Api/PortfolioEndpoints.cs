@@ -7,6 +7,11 @@ namespace CrippledToe.Api;
 /// <summary>What <c>GET /api/prices/history</c> returns: prices per coin, oldest first. Coins without a chart are left out.</summary>
 internal sealed record PriceHistoryView(string Range, IReadOnlyDictionary<string, IReadOnlyList<PricePoint>> Coins);
 
+/// <summary>What <c>GET /api/portfolio/history</c> returns: one value per saved day, oldest first.</summary>
+internal sealed record WalletHistoryView(IReadOnlyList<WalletValue> Days);
+
+internal sealed record WalletValue(DateTimeOffset ReadAt, decimal TotalEur);
+
 internal static class PortfolioEndpoints
 {
     /// <summary>Most coins one chart request may ask for.</summary>
@@ -19,6 +24,11 @@ internal static class PortfolioEndpoints
         app.MapGet("/api/portfolio", (IPortfolioService portfolio, CancellationToken ct) => portfolio.GetPortfolioAsync(ct))
             .WithName("GetPortfolio")
             .WithSummary("Holdings from every connected exchange, valued in euros, with the state of each exchange.");
+
+        app.MapGet("/api/portfolio/history", (IWalletHistory history) =>
+                new WalletHistoryView([.. history.All().Select(d => new WalletValue(d.ReadAt, d.TotalEur))]))
+            .WithName("GetWalletHistory")
+            .WithSummary("What the whole wallet was worth on every saved day, deposits and withdrawals included.");
 
         app.MapGet("/api/prices/history", async Task<IResult> (string? symbols, string? range, IPriceHistory history, CancellationToken ct) =>
             {

@@ -151,6 +151,8 @@ class SamplePicksRepository implements PicksRepository {
   }
 
   @override
-  Future<PickTrackRecord> fetchTrackRecord() async =>
-      const PickTrackRecord(judged: 12, right: 7, logged: 30);
+  Future<List<PickScore>> fetchScores() async => const [
+    PickScore(days: 7, judged: 12, right: 7, buysChangePercent: 2.1, basketChangePercent: 1.4),
+    PickScore(days: 30, judged: 0, right: 0),
+  ];
 }

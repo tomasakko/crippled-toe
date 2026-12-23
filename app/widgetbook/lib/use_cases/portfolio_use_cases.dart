@@ -15,6 +15,7 @@ import 'package:crippled_toe/features/portfolio/presentation/widgets/period_togg
 import 'package:crippled_toe/features/portfolio/presentation/widgets/pnl_headline.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/price_chart.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/sync_status.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/wallet_history_panel.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart' as wb;
@@ -226,6 +227,20 @@ final portfolioFolder = wb.WidgetbookFolder(
               ),
             ),
           ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'WalletHistoryPanel',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'Three weeks with missing days',
+          builder: (context) => _padded(WalletHistoryPanel(points: SamplePortfolios.walletHistory)),
+        ),
+        wb.WidgetbookUseCase(
+          name: 'First day',
+          builder: (context) =>
+              _padded(WalletHistoryPanel(points: SamplePortfolios.walletHistory.take(1).toList())),
+        ),
       ],
     ),
     wb.WidgetbookComponent(
