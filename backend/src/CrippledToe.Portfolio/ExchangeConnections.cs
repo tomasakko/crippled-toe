@@ -30,6 +30,6 @@ internal sealed class ExchangeConnections(IEnumerable<IExchangeConnector> connec
 
     public bool Disconnect(string exchangeId) => Find(exchangeId) is { } connector && store.Delete(connector.Id);
 
-    private IExchangeConnector? Find(string exchangeId) =>
-        connectors.FirstOrDefault(c => string.Equals(c.Id, exchangeId, StringComparison.OrdinalIgnoreCase));
+    private IKeyedExchangeConnector? Find(string exchangeId) =>
+        connectors.OfType<IKeyedExchangeConnector>().FirstOrDefault(c => string.Equals(c.Id, exchangeId, StringComparison.OrdinalIgnoreCase));
 }

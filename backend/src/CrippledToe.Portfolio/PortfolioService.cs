@@ -25,7 +25,9 @@ internal sealed partial class PortfolioService(
 
     public async Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct)
     {
-        var reads = await Task.WhenAll(connectors.Select(c => ReadSourceAsync(c, ct))).ConfigureAwait(false);
+        // A wallet network without addresses is not worth a "not connected" line; an exchange without a key is.
+        var shown = connectors.Where(c => c.IsConfigured || c is IKeyedExchangeConnector);
+        var reads = await Task.WhenAll(shown.Select(c => ReadSourceAsync(c, ct))).ConfigureAwait(false);
         var statuses = reads.Select(r => r.Status).ToList();
         var balances = reads.SelectMany(r => r.Balances.Select(b => (Source: r.Status.Id, Balance: b))).ToList();
 

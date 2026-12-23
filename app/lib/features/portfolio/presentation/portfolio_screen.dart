@@ -18,6 +18,7 @@ import '../domain/holding.dart';
 import '../domain/price_history.dart';
 import 'portfolio_providers.dart';
 import 'price_chart_sheet.dart';
+import 'widgets/add_wallet_panel.dart';
 import 'widgets/allocation_panel.dart';
 import 'widgets/coin_row.dart';
 import 'widgets/connect_exchange_panel.dart';
@@ -323,7 +324,7 @@ class _PortfolioBody extends ConsumerWidget {
   }
 }
 
-/// Nothing is connected yet: pick an exchange and enter its key.
+/// Nothing is connected yet: pick an exchange and enter its key, or follow an address.
 class _FirstExchange extends ConsumerStatefulWidget {
   const _FirstExchange();
 
@@ -332,28 +333,33 @@ class _FirstExchange extends ConsumerStatefulWidget {
 }
 
 class _FirstExchangeState extends ConsumerState<_FirstExchange> {
-  ExchangeSetup _picked = ExchangeSetup.all.first;
+  /// Null means the user's own wallet.
+  ExchangeSetup? _picked = ExchangeSetup.all.first;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SuiteChoiceChips<ExchangeSetup>(
-        semanticLabel: 'Exchange',
+      SuiteChoiceChips<ExchangeSetup?>(
+        semanticLabel: 'Where your coins are',
         choices: [
           for (final setup in ExchangeSetup.all)
             SuiteChoice(value: setup, label: setup.name, key: Key('pick-${setup.id}')),
+          const SuiteChoice(value: null, label: 'Own wallet', key: Key('pick-wallet')),
         ],
         selected: _picked,
         onChanged: (setup) => setState(() => _picked = setup),
       ),
       const SizedBox(height: Tokens.space5),
-      ConnectExchangePanel(
-        // A new form per exchange, so a typed key never goes to the other one.
-        key: ValueKey(_picked.id),
-        exchange: _picked,
-        onConnect: ref.read(exchangeKeysProvider).connectTo(_picked.id),
-      ),
+      if (_picked case final exchange?)
+        ConnectExchangePanel(
+          // A new form per exchange, so a typed key never goes to the other one.
+          key: ValueKey(exchange.id),
+          exchange: exchange,
+          onConnect: ref.read(exchangeKeysProvider).connectTo(exchange.id),
+        )
+      else
+        AddWalletPanel(onAdd: ref.read(walletChangesProvider).add),
     ],
   );
 }

@@ -139,6 +139,9 @@ class ExchangeStatus {
   final String id;
   final String name;
   final ExchangeState state;
+
+  /// The user's own addresses on one network, not an exchange.
+  bool get isWallet => id.startsWith('wallet-');
   final DateTime? syncedAt;
 
   /// What went wrong, written for the user. Only set when [state] is error.
