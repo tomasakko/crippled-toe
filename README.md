@@ -50,7 +50,7 @@ flowchart LR
 | App | Flutter, Riverpod, go_router, Widgetbook for every component |
 | Backend | ASP.NET Core (.NET 10) minimal APIs, SignalR, a built-in Postgres |
 | Design | Figma, then design tokens from the shared [app suite](https://github.com/tomasakko/app-suite) |
-| Quality | GitHub Actions: format, analyze, tests and an APK build on every pull request |
+| Quality | GitHub Actions: format, analyze and test the changed parts of every pull request, plus an APK build when Android code changes |
 
 The choices behind it, and what they cost, are in **[docs/architecture.md](docs/architecture.md)**.
 
