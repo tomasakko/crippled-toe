@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/api/backend_providers.dart';
+import '../../../../core/widgets/section_heading.dart';
+import '../../../alerts/data/push_registration.dart';
 import '../settings_providers.dart';
 
 /// Server address and sign-in. Needed once the backend has a password, e.g. on a phone or the web version.
@@ -35,6 +37,7 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
     });
     try {
       await action();
+      if (!mounted) return;
       _password.clear();
       ref.invalidate(authStatusProvider);
     } on Object catch (e) {
@@ -56,10 +59,14 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
   Future<void> _signIn() =>
       _run(() => ref.read(backendSettingsProvider.notifier).signIn(_password.text));
 
+  Future<void> _signOut() => _run(() async {
+    await unregisterFromPush(ref.read(backendClientProvider));
+    await ref.read(backendSettingsProvider.notifier).signOut();
+  });
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final colors = SuiteColors.of(context);
     final settings = ref.watch(backendSettingsProvider);
     final status = ref.watch(authStatusProvider);
     final error = _error;
@@ -84,10 +91,7 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'BACKEND',
-            style: text.headlineSmall?.copyWith(fontSize: Tokens.fontSizeLg, color: colors.accent),
-          ),
+          const SectionHeading('BACKEND'),
           const SizedBox(height: Tokens.space3),
           Text(statusText, key: const Key('auth-status'), style: text.bodyMedium),
           const SizedBox(height: Tokens.space5),
@@ -125,9 +129,7 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
             const SizedBox(height: Tokens.space5),
             OutlinedButton(
               key: const Key('sign-out'),
-              onPressed: _isBusy
-                  ? null
-                  : () => _run(ref.read(backendSettingsProvider.notifier).signOut),
+              onPressed: _isBusy ? null : _signOut,
               child: const Text('Sign out on this device'),
             ),
           ],

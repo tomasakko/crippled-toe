@@ -56,7 +56,15 @@ class _PriceChartState extends State<PriceChart> {
     if (index != _selected) setState(() => _selected = index);
   }
 
-  void _clear() => setState(() => _selected = null);
+  void _clear() {
+    if (mounted && _selected != null) setState(() => _selected = null);
+  }
+
+  @override
+  void didUpdateWidget(PriceChart old) {
+    super.didUpdateWidget(old);
+    if (old.range != widget.range || old.points.length != widget.points.length) _selected = null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,8 +112,10 @@ class _PriceChartState extends State<PriceChart> {
                   onHorizontalDragStart: (d) => _select(d.localPosition, constraints.maxWidth),
                   onHorizontalDragUpdate: (d) => _select(d.localPosition, constraints.maxWidth),
                   onHorizontalDragEnd: (_) => _clear(),
+                  onHorizontalDragCancel: _clear,
                   onTapDown: (d) => _select(d.localPosition, constraints.maxWidth),
                   onTapUp: (_) => _clear(),
+                  onTapCancel: _clear,
                   child: CustomPaint(
                     size: Size.infinite,
                     painter: _PriceLinePainter(

@@ -64,6 +64,35 @@ void main() {
     expect(find.text('Euro cash').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('the six rows are measured again when the window is resized', (tester) async {
+    Widget rows(double width) => MaterialApp(
+      home: Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          // Wide rows are 20 high, narrow ones 40, like a coin row whose chart moves below it.
+          child: LayoutBuilder(
+            builder: (_, constraints) => MaxRowsList(
+              maxVisible: 2,
+              gap: 0,
+              children: [
+                for (var i = 0; i < 4; i++) SizedBox(height: constraints.maxWidth > 400 ? 20 : 40),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(rows(600));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(MaxRowsList)).height, 40);
+
+    await tester.pumpWidget(rows(300));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(MaxRowsList)).height, 80);
+  });
+
   testWidgets('six rows or fewer show without an inner scroll', (tester) async {
     await pumpScreen(
       tester,
@@ -94,6 +123,24 @@ void main() {
     await tester.tap(find.byKey(const Key('digest-open-BTC')));
     await tester.pumpAndSettle();
     expect(find.text('BITCOIN NEWS'), findsOneWidget);
+  });
+
+  testWidgets('the LIVE badge goes when the line drops and comes back with it', (tester) async {
+    final live = FakeLivePriceSource();
+    await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full), livePrices: live);
+
+    live.send('SOL', 150);
+    await tester.pump(livePriceRefresh);
+    expect(find.byKey(const Key('live-badge')), findsOneWidget);
+
+    live.drop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('live-badge')), findsNothing);
+
+    live.send('SOL', 151);
+    await tester.pump(livePriceRefresh);
+    await tester.pump();
+    expect(find.byKey(const Key('live-badge')), findsOneWidget);
   });
 
   testWidgets('live prices update the coin rows and show the LIVE badge', (tester) async {

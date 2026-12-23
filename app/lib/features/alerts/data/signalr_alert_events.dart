@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import '../../../core/api/price_hub.dart';
 import '../domain/price_alert.dart';
@@ -17,19 +16,7 @@ Stream<PriceAlert> watchFiredAlerts(Uri baseUrl, {String? token}) {
         final alert = arguments?.firstOrNull;
         if (alert is Map<String, dynamic>) controller.add(parsePriceAlert(alert));
       });
-      // The hub reconnects by itself only after a first connection, so keep trying until then.
-      for (
-        var delaySeconds = 1;
-        !isCancelled;
-        delaySeconds = math.min(delaySeconds * 2, _maxDelaySeconds)
-      ) {
-        try {
-          await hub.start();
-          return;
-        } on Object {
-          await Future<void>.delayed(Duration(seconds: delaySeconds));
-        }
-      }
+      await openPriceHub(hub, isCancelled: () => isCancelled);
     },
     onCancel: () {
       isCancelled = true;
@@ -38,5 +25,3 @@ Stream<PriceAlert> watchFiredAlerts(Uri baseUrl, {String? token}) {
   );
   return controller.stream;
 }
-
-const _maxDelaySeconds = 30;

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:crippled_toe/core/api/backend_client.dart';
 import 'package:crippled_toe/features/alerts/data/api_alerts_repository.dart';
 import 'package:crippled_toe/features/alerts/data/sample_alerts.dart';
 import 'package:crippled_toe/features/alerts/domain/price_alert.dart';
@@ -10,6 +12,8 @@ import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
@@ -28,6 +32,13 @@ class RefusingAlertsRepository extends SampleAlertsRepository {
     required AlertDirection direction,
     required double targetEur,
   }) async => throw AlertRequestException(reason);
+}
+
+/// Can't delete anything, like a backend that just went away.
+class UndeletableAlertsRepository extends SampleAlertsRepository {
+  @override
+  Future<void> deleteAlert(String id) async =>
+      throw const AlertRequestException("Couldn't delete the alert (HTTP 500).");
 }
 
 Future<FakeLivePriceSource> pumpAlerts(
@@ -86,11 +97,11 @@ void main() {
   test('a tile says how far the price is, or when the alert fired', () {
     final armed = SampleAlertsRepository.sampleAlerts.first; // SOL above €160
     expect(
-      AlertTile(alert: armed, nowEur: 150, onSwitch: (_) {}, onDelete: () {}).statusText,
+      AlertTile(alert: armed, nowEur: 150, onSwitch: (_) {}, onDelete: () async {}).statusText,
       'Now €150.00 · 6.7% away',
     );
     expect(
-      AlertTile(alert: armed, nowEur: null, onSwitch: (_) {}, onDelete: () {}).statusText,
+      AlertTile(alert: armed, nowEur: null, onSwitch: (_) {}, onDelete: () async {}).statusText,
       'Waiting for the price',
     );
 
@@ -99,7 +110,7 @@ void main() {
       alert: fired,
       nowEur: 1,
       onSwitch: (_) {},
-      onDelete: () {},
+      onDelete: () async {},
       now: DateTime(2026, 12, 20, 14, 5),
     );
     expect(tile.statusText, 'Hit 2 days ago at €0.4190');
@@ -129,6 +140,48 @@ void main() {
 
     expect(find.text('TRIGGERED (0)'), findsOneWidget);
     expect(find.text('ACTIVE (4)'), findsOneWidget);
+  });
+
+  testWidgets('swiping deletes an alert', (tester) async {
+    await pumpAlerts(tester);
+
+    await tester.fling(find.byKey(const Key('alert-1')), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('alert-1')), findsNothing);
+    expect(find.text('ACTIVE (2)'), findsOneWidget);
+  });
+
+  testWidgets('an alert that could not be deleted comes back, with the reason', (tester) async {
+    await pumpAlerts(tester, repository: UndeletableAlertsRepository());
+
+    await tester.fling(find.byKey(const Key('alert-1')), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.text('▲ Above €160.00').hitTestable(), findsOneWidget);
+    expect(find.text("Couldn't delete the alert (HTTP 500)."), findsOneWidget);
+  });
+
+  test('a refused switch gives the reason from the backend', () async {
+    final repository = ApiAlertsRepository(
+      BackendClient(
+        baseUrl: Uri.parse('http://localhost:5080'),
+        client: MockClient(
+          (_) async => http.Response(jsonEncode({'detail': 'SOL is already above it.'}), 400),
+        ),
+      ),
+    );
+
+    await expectLater(
+      repository.switchAlert('1', isEnabled: true),
+      throwsA(
+        isA<AlertRequestException>().having(
+          (e) => e.message,
+          'message',
+          'SOL is already above it.',
+        ),
+      ),
+    );
   });
 
   testWidgets('a new alert is saved and listed', (tester) async {

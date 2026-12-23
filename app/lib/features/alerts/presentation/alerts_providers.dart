@@ -96,7 +96,9 @@ final _pricedSymbolsProvider = Provider<String>((ref) {
   final alerted = ref.watch(
     alertsProvider.select((a) => _joined(a.value?.map((alert) => alert.symbol))),
   );
-  return _joined({...ref.watch(alertCoinChoicesProvider), ..._split(alerted)})!;
+  return _joined(
+    {..._split(alerted), ...ref.watch(alertCoinChoicesProvider)}.take(maxWatchedCoins),
+  )!;
 });
 
 Iterable<String> _split(String? joined) => (joined ?? '').split(',').where((s) => s.isNotEmpty);
@@ -112,4 +114,4 @@ final alertPricesProvider = StreamProvider<Map<String, PriceTick>>((ref) {
     keyOf: (tick) => tick.symbol,
     window: livePriceRefresh,
   );
-});
+}, retry: (_, _) => null);

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../../core/widgets/coin_badge.dart';
+import '../../../../core/widgets/section_heading.dart';
 import '../../../../core/widgets/split_wrap.dart';
 import '../../domain/coin_news.dart';
 import '../news_providers.dart';
@@ -28,15 +29,10 @@ class NewsDigest extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SuiteColors.of(context);
-    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'NEWS ON YOUR COINS',
-          style: text.headlineSmall?.copyWith(fontSize: Tokens.fontSizeLg, color: colors.accent),
-        ),
+        const SectionHeading('NEWS ON YOUR COINS'),
         const SizedBox(height: Tokens.space4),
         SplitWrap(
           children: [

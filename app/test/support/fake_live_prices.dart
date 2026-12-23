@@ -15,6 +15,8 @@ class FakeLivePriceSource implements LivePriceSource {
     return _ticks.stream;
   }
 
+  void drop() => _ticks.addError(const LivePricesUnavailableException('The line dropped.'));
+
   void send(String symbol, double priceEur, {double? change1dPercent}) => _ticks.add(
     PriceTick(
       symbol: symbol,
