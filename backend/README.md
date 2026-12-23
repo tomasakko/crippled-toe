@@ -1,6 +1,6 @@
 # backend/
 
-ASP.NET Core backend (.NET 10). Parts: Bitvavo and Kraken read-only integration behind an exchange interface (phase 3),
+ASP.NET Core backend (.NET 10). Parts: Bitvavo, Kraken and Coinbase read-only integration behind an exchange interface (phase 3),
 the news reader with an LLM take per coin refreshed in the background, live prices over SignalR, price alerts with
 FCM push (phase 6) and picks (phase 8), all stored in a built-in Postgres.
 
@@ -11,8 +11,8 @@ FCM push (phase 6) and picks (phase 8), all stored in a built-in Postgres.
 | `src/CrippledToe.News` | The free news reader (class library). |
 | `src/CrippledToe.News.Cli` | A small command-line tool to try the reader. |
 | `tests/CrippledToe.News.Tests` | xUnit tests with fixture feeds (no network). |
-| `src/CrippledToe.Portfolio` | Exchange interface, the read-only Bitvavo and Kraken connectors and the portfolio service (class library). |
-| `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo and Kraken (no network). |
+| `src/CrippledToe.Portfolio` | Exchange interface, the read-only Bitvavo, Kraken and Coinbase connectors and the portfolio service (class library). |
+| `tests/CrippledToe.Portfolio.Tests` | xUnit tests against fake exchanges (no network). |
 | `src/CrippledToe.Alerts` | Price alerts, the monitor that fires them on live prices, FCM push (class library). |
 | `tests/CrippledToe.Alerts.Tests` | xUnit tests with fake prices and notifiers. |
 | `src/CrippledToe.Picks` | Money rules, the picks engine (euro amounts inside the rules) and the pick log (class library). |
@@ -221,14 +221,15 @@ Every client IP gets 300 requests a minute, key endpoints 10 a minute (then `429
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a locked-down CSP; `/api` responses are `no-store`.
 Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint needs a login (see Login above).
 
-## Portfolio, Bitvavo and Kraken
+## Portfolio and exchanges
 
 `CrippledToe.Portfolio` (`AddPortfolio()`):
 
 - **`IExchangeConnector`**: one per place the user keeps coins. Returns balances per asset (available, in order,
   staked), euro cash as `EUR`. `BitvavoConnector` reads `/balance` and `/stakingBalance` with a signed request
   (HMAC-SHA256), `KrakenConnector` reads `BalanceEx` and `Ledgers` (HMAC-SHA512). `WalletConnector` reads
-  the public addresses on one network. Coinbase becomes one more connector.
+  the public addresses on one network. `CoinbaseConnector` reads the key's
+  portfolio and the transactions per account, with a signed token (JWT, ES256) per call.
 - **`IPriceSource`**: euro price plus 1D / 1W / 1Y change per coin. `BitvavoPriceSource` uses public market data,
   no key: `/ticker/24h` (price and 24h change, cached 15 s), daily candles per coin (1W and 1Y, cached 30 min) and
   `/assets` (names, cached 12 h). About 25 + 1 per coin weight points of Bitvavo's 1,000 a minute.
@@ -283,6 +284,24 @@ programs count up on the same key.
 
 - Kraken's own names become normal tickers (`XXBT` is BTC, `DOT28.S` is staked DOT); staked and reward balances count.
 - Other currencies than euros (dollars, pounds) show without a value.
+
+### Connecting Coinbase (view-only key)
+
+1. On [portal.cdp.coinbase.com](https://portal.cdp.coinbase.com/api-keys/secret), sign in with your Coinbase account
+   and open **API Keys › Secret API keys › Create API key**.
+2. Under **API restrictions**, tick only **View**. On your own server, also put that server's IP address in the allowlist.
+3. Under **Advanced settings**, choose **ECDSA** as the signature algorithm. Coinbase's account API doesn't take Ed25519.
+4. Create the key and paste its name (`organizations/.../apiKeys/...`) and the whole private key into the app:
+   **Settings › Exchanges › Coinbase › Connect**.
+
+The backend asks Coinbase what the key may do (`key_permissions`) and refuses one that can trade or transfer. Line breaks
+lost while pasting are no problem.
+
+- A key belongs to one Coinbase portfolio, and only that one counts. Staked coins count.
+- Buys for the budget: buys in the Coinbase app, and orders on a euro market with their fee. Only when euros are the
+  currency of your Coinbase account. Swaps from one coin to another are not buys.
+- Prices still come from Bitvavo and Kraken; a coin neither of them sells shows without a value.
+- Built from Coinbase's documentation, and not yet tried with a real account.
 
 ### Your own wallets (public addresses)
 

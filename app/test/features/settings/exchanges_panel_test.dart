@@ -42,6 +42,17 @@ void main() {
     expect(find.byKey(const Key('connect-kraken')), findsNothing);
   });
 
+  testWidgets('Coinbase asks for a key name and says which signature to choose', (tester) async {
+    await pumpPanel(tester);
+
+    await tester.tap(find.byKey(const Key('connect-button-coinbase')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('API key name'), findsOneWidget);
+    expect(find.textContaining('ECDSA'), findsOneWidget);
+    expect(find.textContaining('tick only View'), findsOneWidget);
+  });
+
   testWidgets('disconnecting asks first', (tester) async {
     final repository = await pumpPanel(tester);
 

@@ -69,7 +69,7 @@ public sealed class KrakenTests
         Assert.Equal((0.004m, 0.0016m, 0.0004m, 0.002m), (btc.Amount, btc.Available, btc.InOrder, btc.Staked));
         Assert.Equal(["bitvavo", "kraken"], btc.Sources);
         Assert.Equal(25.5m, snapshot.CashEur);
-        Assert.All(snapshot.Exchanges, e => Assert.Equal(ExchangeState.Connected, e.State));
+        Assert.All(snapshot.Exchanges.Where(e => btc.Sources.Contains(e.Id)), e => Assert.Equal(ExchangeState.Connected, e.State));
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 namespace CrippledToe.Portfolio.Exchanges;
 
 /// <summary>
-/// One place where the user keeps coins: an exchange account (Bitvavo, Kraken; Coinbase later)
+/// One place where the user keeps coins: an exchange account (Bitvavo, Kraken, Coinbase)
 /// or public wallet addresses. Adding a source means one new implementation of this
 /// interface; the portfolio service, the API and the app stay as they are.
 /// </summary>
