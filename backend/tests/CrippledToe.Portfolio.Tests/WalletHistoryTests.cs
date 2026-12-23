@@ -84,6 +84,6 @@ public sealed class WalletHistoryTests : IDisposable
             "EUR", DateTimeOffset.UnixEpoch, (Price ?? 0) * 2 + 10, 10,
             [new HoldingDto("BTC", "Bitcoin", 2, 2, 0, 0, Price, Price * 2, null, null, null, ["bitvavo"]), .. OtherCoin is null ? [] : new[] { OtherCoin }], [Exchange], []));
 
-        public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) => throw new NotSupportedException();
+        public Task<TradeHistory> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct) => throw new NotSupportedException();
     }
 }

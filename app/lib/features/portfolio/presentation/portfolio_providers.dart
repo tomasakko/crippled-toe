@@ -11,6 +11,7 @@ import '../domain/holding.dart';
 import '../domain/live_prices.dart';
 import '../domain/portfolio_repository.dart';
 import '../domain/price_history.dart';
+import '../domain/trade_year.dart';
 import '../domain/wallet_address.dart';
 
 /// The backend in normal runs, sample data in demo mode. Tests and Widgetbook
@@ -142,6 +143,12 @@ final priceHistoryProvider = FutureProvider.autoDispose
 /// The wallet's worth per saved day. Extra information, so the screen leaves it out when it can't load.
 final walletHistoryProvider = FutureProvider.autoDispose<List<PricePoint>>(
   (ref) => ref.watch(portfolioRepositoryProvider).fetchWalletHistory(),
+  retry: (_, _) => null,
+);
+
+/// The buys and sells of one year. No automatic retry: the sheet offers "Try again".
+final tradeYearProvider = FutureProvider.autoDispose.family<TradeYear, int>(
+  (ref, year) => ref.watch(portfolioRepositoryProvider).fetchTradeYear(year),
   retry: (_, _) => null,
 );
 

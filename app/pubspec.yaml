@@ -9,6 +9,7 @@ environment:
 dependencies:
   android_push:
     path: packages/android_push
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.5.0

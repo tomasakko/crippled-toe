@@ -150,7 +150,7 @@ public sealed class CoinbaseTests : IDisposable
     }
 
     [Fact]
-    public async Task Buys_count_euros_from_simple_buys_and_orders_since_the_start()
+    public async Task Trades_count_euros_from_simple_trades_and_orders_since_the_start()
     {
         _coinbase[Accounts] = """
             {"pagination":{"next_uri":null},"data":[
@@ -170,12 +170,19 @@ public sealed class CoinbaseTests : IDisposable
         _coinbase["/v2/accounts/btc-1/transactions?after=t6"] = $$"""
             {"pagination":{"next_uri":"/v2/more"},"data":[
               {{Transaction("t7", "buy", "completed", "0.001", "25", "2026-12-02T10:00:00Z")}},
+              {{Transaction("t7b", "sell", "completed", "-0.001", "-30", "2026-12-01T10:00:00Z")}},
               {{Transaction("t8", "buy", "completed", "0.001", "99", "2026-11-30T10:00:00Z")}}]}
             """;
 
-        var buys = await ConnectedAsync(c => c.GetBuysAsync(MonthStart, CancellationToken.None));
+        var read = await ConnectedAsync(c => c.GetTradesAsync(MonthStart, null, CancellationToken.None));
 
-        Assert.Equal([("BTC", 50m), ("BTC", 100.60m), ("BTC", 25m)], buys.Select(b => (b.Symbol, b.SpentEur)));
+        Assert.True(read.IsComplete);
+        Assert.Equal<(TradeSide, decimal, decimal, decimal?)>(
+            [
+                (TradeSide.Buy, 0.001m, 50m, null), (TradeSide.Buy, 0.002m, 100.60m, 0.60m), (TradeSide.Sell, 0.002m, 99.40m, 0.60m),
+                (TradeSide.Buy, 0.001m, 25m, null), (TradeSide.Sell, 0.001m, 30m, null),
+            ],
+            read.Trades.Select(t => (t.Side, t.Amount, t.TotalEur, t.FeeEur)));
         Assert.DoesNotContain(_coinbase.Requests, r => r.Path.Contains("SOL", StringComparison.Ordinal) || r.Path.Contains("eur-1", StringComparison.Ordinal));
         Assert.DoesNotContain(_coinbase.Requests, r => r.Query.Contains("t8", StringComparison.Ordinal));
     }

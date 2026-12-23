@@ -22,12 +22,15 @@ internal sealed class BitvavoClient(IHttpClientFactory httpClientFactory, IOptio
 
     public const int HistoryPageSize = 100;
 
-    /// <summary>One page of the account's buys since <paramref name="since"/>, newest first.</summary>
-    public Task<AccountHistoryDto> GetBuyHistoryAsync(ExchangeCredentials credentials, DateTimeOffset since, int page, CancellationToken ct) =>
-        SendAsync<AccountHistoryDto>(
-            string.Create(CultureInfo.InvariantCulture, $"account/history?type=buy&fromDate={since.ToUnixTimeMilliseconds()}&maxItems={HistoryPageSize}&page={page}"),
-            credentials,
-            ct);
+    /// <summary>One page of the account's transactions of one type: <c>buy</c> or <c>sell</c>.</summary>
+    public Task<AccountHistoryDto> GetHistoryAsync(
+        ExchangeCredentials credentials, string type, DateTimeOffset from, DateTimeOffset? until, int page, CancellationToken ct)
+    {
+        var query = string.Create(
+            CultureInfo.InvariantCulture, $"type={type}&fromDate={from.ToUnixTimeMilliseconds()}&maxItems={HistoryPageSize}&page={page}");
+        if (until is { } end) query += string.Create(CultureInfo.InvariantCulture, $"&toDate={end.ToUnixTimeMilliseconds()}");
+        return SendAsync<AccountHistoryDto>($"account/history?{query}", credentials, ct);
+    }
 
     // Public market data.
     public Task<List<Ticker24hDto>> GetTickers24hAsync(CancellationToken ct) => SendAsync<List<Ticker24hDto>>("ticker/24h", null, ct);
@@ -112,13 +115,14 @@ internal sealed record AssetDto(string Symbol, string? Name);
 
 internal sealed record AccountHistoryDto(List<TransactionDto>? Items, int CurrentPage, int TotalPages);
 
-/// <summary>A buy sends euros (<c>sentCurrency</c> EUR) and receives the coin; fees are separate.</summary>
+/// <summary>A buy sends euros and receives the coin, a sale the other way around; fees are separate.</summary>
 internal sealed record TransactionDto(
     string? Type,
     JsonElement ExecutedAt,
     string? SentCurrency,
     JsonElement SentAmount,
     string? ReceivedCurrency,
+    JsonElement ReceivedAmount,
     string? FeesCurrency,
     JsonElement FeesAmount);
 
