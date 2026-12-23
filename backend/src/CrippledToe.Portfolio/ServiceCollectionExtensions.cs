@@ -43,7 +43,7 @@ public static class ServiceCollectionExtensions
             var o = sp.GetRequiredService<IOptions<BitvavoOptions>>().Value;
             client.Timeout = o.RequestTimeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
-        });
+        }).RefuseRedirects();
 
         var kraken = services.AddOptions<KrakenOptions>();
         if (configuration is not null) kraken.Bind(configuration.GetSection(KrakenOptions.SectionName));
@@ -51,7 +51,7 @@ public static class ServiceCollectionExtensions
         {
             client.Timeout = sp.GetRequiredService<IOptions<KrakenOptions>>().Value.RequestTimeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
-        });
+        }).RefuseRedirects();
 
         var coinbase = services.AddOptions<CoinbaseOptions>();
         if (configuration is not null) coinbase.Bind(configuration.GetSection(CoinbaseOptions.SectionName));
@@ -59,7 +59,7 @@ public static class ServiceCollectionExtensions
         {
             client.Timeout = sp.GetRequiredService<IOptions<CoinbaseOptions>>().Value.RequestTimeout;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
-        });
+        }).RefuseRedirects();
 
         var store = services.AddOptions<CredentialStoreOptions>();
         if (configuration is not null) store.Bind(configuration.GetSection(CredentialStoreOptions.SectionName));
@@ -86,6 +86,10 @@ public static class ServiceCollectionExtensions
         }
         return services;
     }
+
+    /// <summary>A redirect would take the headers with the user's key along to another address.</summary>
+    private static IHttpClientBuilder RefuseRedirects(this IHttpClientBuilder client) =>
+        client.UseSocketsHttpHandler((handler, _) => handler.AllowAutoRedirect = false);
 
     /// <summary>Adds the user's public Bitcoin, Ethereum and Kaspa addresses to the portfolio. Needs <see cref="AddPortfolio"/>.</summary>
     public static IServiceCollection AddWalletAddresses(this IServiceCollection services, IConfiguration configuration)

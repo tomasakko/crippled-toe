@@ -2,6 +2,7 @@
 # backend, as one GitHub Release. Optional, free deploy of the web version and Widgetbook to Firebase Hosting.
 # Secrets (all optional): GOOGLE_SERVICES_JSON (push), ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD +
 # ANDROID_KEY_ALIAS + ANDROID_KEY_PASSWORD (stable signing), FIREBASE_SERVICE_ACCOUNT + vars.FIREBASE_PROJECT_ID (hosting).
+# Actions from others are pinned to a commit: this workflow holds the signing key, and a tag can be moved.
 name: Release
 
 on:
@@ -57,7 +58,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -100,7 +101,7 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -187,7 +188,7 @@ jobs:
           path: build/site
       - name: Deploy to Firebase Hosting (free Spark plan)
         if: env.FIREBASE_SERVICE_ACCOUNT != ''
-        uses: FirebaseExtended/action-hosting-deploy@v0
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a # v0.12.0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: ${{ vars.FIREBASE_PROJECT_ID }}
