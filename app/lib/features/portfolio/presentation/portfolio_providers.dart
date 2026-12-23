@@ -11,6 +11,7 @@ import '../domain/holding.dart';
 import '../domain/live_prices.dart';
 import '../domain/portfolio_repository.dart';
 import '../domain/price_history.dart';
+import '../domain/wallet_address.dart';
 
 /// The backend in normal runs, sample data in demo mode. Tests and Widgetbook
 /// swap it with an override.
@@ -44,6 +45,35 @@ class ExchangeKeys {
     await _ref.read(portfolioRepositoryProvider).disconnectExchange(exchangeId);
     _ref.invalidate(portfolioProvider);
   }
+}
+
+/// The public addresses that count towards the portfolio, read again each time Settings opens.
+final walletAddressesProvider = FutureProvider.autoDispose<List<WalletAddress>>(
+  (ref) => ref.watch(portfolioRepositoryProvider).fetchWalletAddresses(),
+  retry: (_, _) => null,
+);
+
+/// Adds and removes public addresses and reads the wallet again after a change.
+final walletChangesProvider = Provider<WalletChanges>(WalletChanges.new);
+
+class WalletChanges {
+  const WalletChanges(this._ref);
+
+  final Ref _ref;
+
+  Future<void> add(String address, String name) async {
+    await _ref.read(portfolioRepositoryProvider).addWalletAddress(address, name: name);
+    _refresh();
+  }
+
+  Future<void> remove(String id) async {
+    await _ref.read(portfolioRepositoryProvider).removeWalletAddress(id);
+    _refresh();
+  }
+
+  void _refresh() => _ref
+    ..invalidate(walletAddressesProvider)
+    ..invalidate(portfolioProvider);
 }
 
 /// The 1D / 1W / 1Y toggle on the portfolio screen.

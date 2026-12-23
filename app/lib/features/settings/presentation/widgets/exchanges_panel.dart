@@ -62,7 +62,7 @@ class _ExchangesPanelState extends ConsumerState<ExchangesPanel> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SectionHeading('EXCHANGES'),
-              for (final exchange in exchanges) ...[
+              for (final exchange in exchanges.where((e) => !e.isWallet)) ...[
                 const SizedBox(height: Tokens.space4),
                 _ExchangeRow(exchange: exchange, onAction: _show),
               ],

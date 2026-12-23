@@ -1,9 +1,9 @@
 import 'holding.dart';
 import 'price_history.dart';
+import 'wallet_address.dart';
 
 /// Where holdings come from. The app asks the backend, which merges every
-/// connected exchange (Bitvavo and Kraken; Coinbase and public wallet
-/// addresses later), so new exchanges don't touch the app.
+/// connected exchange and public wallet address (Coinbase later), so new exchanges don't touch the app.
 abstract interface class PortfolioRepository {
   /// Throws [BackendUnavailableException] when the backend can't be reached.
   Future<Portfolio> fetchPortfolio();
@@ -25,9 +25,18 @@ abstract interface class PortfolioRepository {
 
   /// Makes the backend forget the key entered in the app. Throws [ExchangeConnectException] when it can't.
   Future<void> disconnectExchange(String exchangeId);
+
+  /// The public addresses that count towards the portfolio.
+  Future<List<WalletAddress>> fetchWalletAddresses();
+
+  /// Follows a public address; the backend works out its network. Throws [ExchangeConnectException] when it's refused.
+  Future<void> addWalletAddress(String address, {String name = ''});
+
+  /// Stops following an address. Throws [ExchangeConnectException] when it can't.
+  Future<void> removeWalletAddress(String id);
 }
 
-/// The backend didn't accept a key. [message] says why, for the user.
+/// The backend didn't accept a key or address. [message] says why, for the user.
 class ExchangeConnectException implements Exception {
   const ExchangeConnectException(this.message);
 
