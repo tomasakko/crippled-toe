@@ -30,7 +30,7 @@ public sealed class NewsRefresherTests
             : Task.FromResult(new PortfolioSnapshot("EUR", DateTimeOffset.UnixEpoch, 0, 0,
                 [.. held.Select(s => new HoldingDto(s, s, 1, 1, 0, 0, 10, 10, null, null, null, ["bitvavo"]))], [], []));
 
-        public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) => throw new NotSupportedException();
+        public Task<TradeHistory> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private static NewsRefresher Refresher(ICoinNews news, IPortfolioService wallet) =>

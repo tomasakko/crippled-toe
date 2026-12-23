@@ -29,14 +29,17 @@ internal sealed class KrakenClient(IHttpClientFactory httpClientFactory, IOption
         SendSignedAsync<Dictionary<string, KrakenBalanceDto>>("BalanceEx", [], credentials, ct);
 
     /// <summary>One page of trades and instant buys and sells, newest first. Needs Query ledger entries.</summary>
-    public Task<LedgerPageDto> GetTradeLedgerAsync(ExchangeCredentials credentials, DateTimeOffset since, string? cursor, CancellationToken ct)
+    public Task<LedgerPageDto> GetTradeLedgerAsync(ExchangeCredentials credentials, DateTimeOffset from, DateTimeOffset? until, string? cursor, CancellationToken ct)
     {
+        // Kraken leaves out the start itself, so ask from a second earlier.
+        var start = from.ToUnixTimeSeconds() - 1;
         var form = new Dictionary<string, string>
         {
             ["type"] = "trade,sale",
-            ["start"] = since.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+            ["start"] = start.ToString(CultureInfo.InvariantCulture),
             ["with_cursor"] = "true",
         };
+        if (until is { } end) form["end"] = end.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
         if (cursor is not null) form["cursor"] = cursor;
         return SendSignedAsync<LedgerPageDto>("Ledgers", form, credentials, ct);
     }

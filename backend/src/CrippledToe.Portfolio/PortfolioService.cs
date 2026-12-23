@@ -8,12 +8,15 @@ public interface IPortfolioService
 {
     Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct);
 
-    /// <summary>Buys with euros since <paramref name="since"/> on every connected source.</summary>
-    Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct);
+    /// <summary>
+    /// Coins bought and sold for euros on every connected source, newest first, from <paramref name="from"/> up to
+    /// but not including <paramref name="until"/> (now when null).
+    /// </summary>
+    Task<TradeHistory> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct);
 }
 
-/// <param name="Warnings">Sources whose history could not be read; their buys are missing.</param>
-public sealed record BuyHistory(IReadOnlyList<ExchangeBuy> Buys, IReadOnlyList<string> Warnings);
+/// <param name="Warnings">Which trades are missing and why, safe to show to the user.</param>
+public sealed record TradeHistory(IReadOnlyList<ExchangeTrade> Trades, IReadOnlyList<string> Warnings);
 
 internal sealed partial class PortfolioService(
     IEnumerable<IExchangeConnector> connectors,
@@ -84,24 +87,29 @@ internal sealed partial class PortfolioService(
         return new PortfolioSnapshot("EUR", clock.GetUtcNow(), Math.Round(total, 2), Math.Round(cash, 2), holdings, statuses, warnings);
     }
 
-    public async Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct)
+    public async Task<TradeHistory> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct)
     {
-        var warnings = new List<string>();
-        var reads = connectors.Where(c => c.IsConfigured).Select(async c =>
+        var reads = await Task.WhenAll(connectors.Where(c => c.IsConfigured).Select(c => ReadTradesAsync(c, from, until, ct))).ConfigureAwait(false);
+        return new TradeHistory(
+            [.. reads.SelectMany(r => r.Trades).Where(t => t.At >= from && !(t.At >= until)).OrderByDescending(t => t.At)],
+            [.. reads.Select(r => r.Warning).OfType<string>()]);
+    }
+
+    private async Task<(IEnumerable<ExchangeTrade> Trades, string? Warning)> ReadTradesAsync(
+        IExchangeConnector connector, DateTimeOffset from, DateTimeOffset? until, CancellationToken ct)
+    {
+        try
         {
-            try
-            {
-                return await c.GetBuysAsync(since, ct).ConfigureAwait(false);
-            }
-            catch (ExchangeException ex)
-            {
-                LogSourceFailed(logger, c.Id, ex.Kind, ex.Message);
-                lock (warnings) warnings.Add($"Your {c.DisplayName} buys could not be read ({ex.Message}), so they don't count against the budget.");
-                return [];
-            }
-        });
-        var buys = await Task.WhenAll(reads).ConfigureAwait(false);
-        return new BuyHistory([.. buys.SelectMany(b => b)], warnings);
+            var read = await connector.GetTradesAsync(from, until, ct).ConfigureAwait(false);
+            return (
+                read.Trades.Select(t => t with { Exchange = connector.DisplayName }),
+                read.IsComplete ? null : $"You have more trades on {connector.DisplayName} than this app reads at once, so the oldest are missing.");
+        }
+        catch (ExchangeException ex)
+        {
+            LogSourceFailed(logger, connector.Id, ex.Kind, ex.Message);
+            return ([], $"Your {connector.DisplayName} buys and sells could not be read. {ex.Message}");
+        }
     }
 
     /// <summary>Balances of one source, read alongside the others so a slow exchange doesn't hold up the rest.</summary>

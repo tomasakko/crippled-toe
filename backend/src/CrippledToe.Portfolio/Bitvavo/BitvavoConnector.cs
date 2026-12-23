@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CrippledToe.Portfolio.Exchanges;
 using Microsoft.Extensions.Options;
 
@@ -22,8 +23,8 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
         store.Find(ExchangeId)
         ?? (options.Value.IsConfigured ? new ExchangeCredentials(options.Value.ApiKey, options.Value.ApiSecret) : null);
 
-    /// <summary>Enough pages for any month of personal buying; older pages are never needed for one period.</summary>
-    public const int MaxHistoryPages = 5;
+    /// <summary>2,000 buys and as many sales: far more than a year of personal trading.</summary>
+    public const int MaxHistoryPages = 20;
 
     public async Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct)
     {
@@ -55,31 +56,44 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
         return [.. bySymbol.Values.Where(b => b.Total > 0)];
     }
 
-    public async Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct)
+    public async Task<ExchangeTrades> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct)
     {
         var credentials = RequireCredentials();
-        var buys = new List<ExchangeBuy>();
-        for (var page = 1; page <= MaxHistoryPages; page++)
-        {
-            var history = await client.GetBuyHistoryAsync(credentials, since, page, ct).ConfigureAwait(false);
-            buys.AddRange((history.Items ?? []).Select(ToBuy).OfType<ExchangeBuy>());
-            if (page >= history.TotalPages) break;
-        }
-        return buys;
+        var reads = await Task.WhenAll(
+            ReadTradesAsync(TradeSide.Buy, credentials, from, until, ct),
+            ReadTradesAsync(TradeSide.Sell, credentials, from, until, ct)).ConfigureAwait(false);
+        return new ExchangeTrades([.. reads.SelectMany(r => r.Trades)], reads.All(r => r.IsComplete));
     }
 
-    private static ExchangeBuy? ToBuy(TransactionDto t)
+    private async Task<ExchangeTrades> ReadTradesAsync(
+        TradeSide side, ExchangeCredentials credentials, DateTimeOffset from, DateTimeOffset? until, CancellationToken ct)
     {
-        if (!string.Equals(t.Type, "buy", StringComparison.OrdinalIgnoreCase)
-            || !IsEuro(t.SentCurrency)
-            || t.ReceivedCurrency is not { Length: > 0 } coin
-            || JsonText.ReadTime(t.ExecutedAt) is not { } at)
+        var type = side == TradeSide.Buy ? "buy" : "sell";
+        var trades = new List<ExchangeTrade>();
+        for (var page = 1; page <= MaxHistoryPages; page++)
         {
-            return null;
+            var history = await client.GetHistoryAsync(credentials, type, from, until, page, ct).ConfigureAwait(false);
+            trades.AddRange((history.Items ?? []).Where(t => string.Equals(t.Type, type, StringComparison.OrdinalIgnoreCase))
+                .Select(t => ToTrade(side, t)).OfType<ExchangeTrade>());
+            if (page >= history.TotalPages) return new ExchangeTrades(trades, IsComplete: true);
         }
-        var fees = IsEuro(t.FeesCurrency) ? JsonText.ParseDecimal(JsonText.ReadText(t.FeesAmount)) : 0;
-        return new ExchangeBuy(coin.ToUpperInvariant(), JsonText.ParseDecimal(JsonText.ReadText(t.SentAmount)) + fees, at);
+        return new ExchangeTrades(trades, IsComplete: false);
     }
+
+    /// <summary>Null for a trade against another coin.</summary>
+    private static ExchangeTrade? ToTrade(TradeSide side, TransactionDto t)
+    {
+        var isBuy = side == TradeSide.Buy;
+        var (coin, amount, currency, euros) = isBuy
+            ? (t.ReceivedCurrency, t.ReceivedAmount, t.SentCurrency, t.SentAmount)
+            : (t.SentCurrency, t.SentAmount, t.ReceivedCurrency, t.ReceivedAmount);
+        if (!IsEuro(currency) || string.IsNullOrEmpty(coin) || JsonText.ReadTime(t.ExecutedAt) is not { } at) return null;
+
+        var fee = IsEuro(t.FeesCurrency) ? ReadAmount(t.FeesAmount) : 0;
+        return new ExchangeTrade(side, coin.ToUpperInvariant(), ReadAmount(amount), ReadAmount(euros) + (isBuy ? fee : -fee), fee, at);
+    }
+
+    private static decimal ReadAmount(JsonElement value) => JsonText.ParseDecimal(JsonText.ReadText(value));
 
     private static bool IsEuro(string? currency) => string.Equals(currency, "EUR", StringComparison.OrdinalIgnoreCase);
 
