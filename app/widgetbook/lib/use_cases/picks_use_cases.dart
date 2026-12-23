@@ -22,7 +22,8 @@ final picksFolder = wb.WidgetbookFolder(
           ('Add more', SamplePicksRepository.samplePicks[0]),
           ('Hold', SamplePicksRepository.samplePicks[1]),
           ('Steady buy', SamplePicksRepository.samplePicks[2]),
-          ('New idea', SamplePicksRepository.samplePicks[3]),
+          ('Not now', SamplePicksRepository.samplePicks[3]),
+          ('New idea', SamplePicksRepository.newIdea),
         ])
           wb.WidgetbookUseCase(
             name: name,
