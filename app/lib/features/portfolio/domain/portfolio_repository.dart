@@ -3,7 +3,7 @@ import 'price_history.dart';
 import 'wallet_address.dart';
 
 /// Where holdings come from. The app asks the backend, which merges every
-/// connected exchange and public wallet address (Coinbase later), so new exchanges don't touch the app.
+/// connected exchange and public wallet address, so new exchanges don't touch the app.
 abstract interface class PortfolioRepository {
   /// Throws [BackendUnavailableException] when the backend can't be reached.
   Future<Portfolio> fetchPortfolio();

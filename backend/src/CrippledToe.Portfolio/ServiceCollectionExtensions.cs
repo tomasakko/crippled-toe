@@ -1,5 +1,6 @@
 using CrippledToe.Core;
 using CrippledToe.Portfolio.Bitvavo;
+using CrippledToe.Portfolio.Coinbase;
 using CrippledToe.Portfolio.Demo;
 using CrippledToe.Portfolio.Exchanges;
 using CrippledToe.Portfolio.Kraken;
@@ -21,8 +22,8 @@ public static class ServiceCollectionExtensions
     private const int MaxWalletAnswerBytes = 64 * 1024;
 
     /// <summary>
-    /// Registers <see cref="IPortfolioService"/> with Bitvavo and Kraken, and their public market
-    /// data as the price source. Settings come from <c>Exchanges:Bitvavo</c> and <c>Exchanges:Kraken</c>.
+    /// Registers <see cref="IPortfolioService"/> with Bitvavo, Kraken and Coinbase, and the public market data
+    /// of the first two as the price source. Settings come from <c>Exchanges:Bitvavo</c>, <c>Exchanges:Kraken</c> and <c>Exchanges:Coinbase</c>.
     /// Keys entered in the app are stored encrypted with ASP.NET Core Data Protection under <c>Exchanges:DataDirectory</c>.
     /// Later exchanges register one more <see cref="IExchangeConnector"/> here.
     /// </summary>
@@ -51,6 +52,14 @@ public static class ServiceCollectionExtensions
             client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
         });
 
+        var coinbase = services.AddOptions<CoinbaseOptions>();
+        if (configuration is not null) coinbase.Bind(configuration.GetSection(CoinbaseOptions.SectionName));
+        services.AddHttpClient(CoinbaseClient.ClientName, (sp, client) =>
+        {
+            client.Timeout = sp.GetRequiredService<IOptions<CoinbaseOptions>>().Value.RequestTimeout;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
+        });
+
         var store = services.AddOptions<CredentialStoreOptions>();
         if (configuration is not null) store.Bind(configuration.GetSection(CredentialStoreOptions.SectionName));
         services.AddDataProtection();
@@ -62,6 +71,8 @@ public static class ServiceCollectionExtensions
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, BitvavoConnector>());
         services.TryAddSingleton<KrakenClient>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, KrakenConnector>());
+        services.TryAddSingleton<CoinbaseClient>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, CoinbaseConnector>());
         services.TryAddSingleton<BitvavoPriceSource>();
         services.TryAddSingleton<KrakenPriceSource>();
         services.TryAddSingleton<ExchangePrices>();

@@ -93,6 +93,8 @@ public sealed class ExchangeConnectionsTests
     [InlineData("key with spaces", "secret")]
     [InlineData("key", "")]
     [InlineData("key", null)]
+    [InlineData("key\nwith a line break", "secret")]
+    [InlineData("key", "secret\u0000")]
     public void Malformed_keys_are_refused(string? apiKey, string? apiSecret) =>
         Assert.NotNull(ExchangeCredentials.Problem(apiKey, apiSecret));
 
