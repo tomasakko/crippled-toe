@@ -10,7 +10,8 @@ class BackendSettings {
   const BackendSettings({required this.baseUrl, this.token});
 
   /// The build's default: `API_BASE_URL`, no login.
-  factory BackendSettings.defaults() => BackendSettings(baseUrl: Uri.parse(AppConfig.apiBaseUrl));
+  factory BackendSettings.defaults() =>
+      BackendSettings(baseUrl: Uri.base.resolve(AppConfig.apiBaseUrl));
 
   final Uri baseUrl;
 
