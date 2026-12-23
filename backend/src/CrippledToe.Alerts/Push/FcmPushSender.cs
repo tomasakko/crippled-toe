@@ -45,38 +45,55 @@ internal sealed partial class FcmPushSender(
 
         foreach (var device in targets)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, url)
+            try
             {
-                Content = JsonContent.Create(new
-                {
-                    message = new
-                    {
-                        token = device.Token,
-                        notification = new { title = message.Title, body = message.Body },
-                        data = message.Data,
-                        android = new { priority = "high", notification = new { channel_id = "price_alerts" } },
-                    },
-                }),
-            };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode) continue;
+                await SendToAsync(client, url, accessToken, device, message, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                // The other phones must still get the alert.
+                LogUnreachable(logger, ex);
+            }
+        }
+    }
 
-            // 404 UNREGISTERED / 400 INVALID_ARGUMENT: the app was removed or the token is stale.
-            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+    private async Task SendToAsync(
+        HttpClient client, Uri url, string accessToken, PushDevice device, PushMessage message, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = JsonContent.Create(new
             {
-                devices.Remove(device.Token);
-                LogDropped(logger, device.Platform, (int)response.StatusCode);
-            }
-            else
-            {
-                LogFailed(logger, (int)response.StatusCode);
-            }
+                message = new
+                {
+                    token = device.Token,
+                    notification = new { title = message.Title, body = message.Body },
+                    data = message.Data,
+                    android = new { priority = "high", notification = new { channel_id = "price_alerts" } },
+                },
+            }),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
+        if (response.IsSuccessStatusCode) return;
+
+        // 404 UNREGISTERED / 400 INVALID_ARGUMENT: the app was removed or the token is stale.
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
+        {
+            devices.Remove(device.Token);
+            LogDropped(logger, device.Platform, (int)response.StatusCode);
+        }
+        else
+        {
+            LogFailed(logger, (int)response.StatusCode);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Removed a {Platform} push token FCM rejected (HTTP {Status}).")]
     private static partial void LogDropped(ILogger logger, string platform, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "FCM could not be reached for one device.")]
+    private static partial void LogUnreachable(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "FCM did not take a push message (HTTP {Status}).")]
     private static partial void LogFailed(ILogger logger, int status);

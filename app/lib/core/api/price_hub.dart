@@ -16,13 +16,36 @@ HubConnection buildPriceHub(Uri baseUrl, {String? token}) => HubConnectionBuilde
     .withAutomaticReconnect(reconnectPolicy: _KeepRetrying())
     .build();
 
+/// Opens [hub], trying again until it works or [isCancelled]; true when open.
+/// The hub reconnects by itself only after a first connection. [onFailed] hears every failure.
+Future<bool> openPriceHub(
+  HubConnection hub, {
+  required bool Function() isCancelled,
+  void Function(Object error)? onFailed,
+}) async {
+  for (
+    var delaySeconds = 1;
+    !isCancelled();
+    delaySeconds = math.min(delaySeconds * 2, _maxDelaySeconds)
+  ) {
+    try {
+      await hub.start();
+      return true;
+    } on Object catch (error) {
+      if (!isCancelled()) onFailed?.call(error);
+      await Future<void>.delayed(Duration(seconds: delaySeconds));
+    }
+  }
+  return false;
+}
+
+const _maxDelaySeconds = 30;
+
 /// Retries forever, waiting 0, 1, 2, 4 ... seconds, at most 30.
 class _KeepRetrying implements IRetryPolicy {
-  static const _maxDelayMs = 30000;
-
   @override
   int? nextRetryDelayInMilliseconds(RetryContext retryContext) =>
       retryContext.previousRetryCount == 0
       ? 0
-      : math.min(_maxDelayMs, 1000 * math.pow(2, retryContext.previousRetryCount - 1).toInt());
+      : 1000 * math.min(_maxDelaySeconds, math.pow(2, retryContext.previousRetryCount - 1).toInt());
 }

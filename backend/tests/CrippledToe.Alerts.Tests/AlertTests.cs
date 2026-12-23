@@ -72,7 +72,11 @@ public sealed class AlertTests
         Assert.Equal(_clock.GetUtcNow(), fired.TriggeredAt);
         Assert.Equal(["BTC"], _prices.Watched);
 
-        var rearmed = service.Switch(alert.Id, enabled: true);
+        var refused = await Assert.ThrowsAsync<AlertRequestException>(() => service.SwitchAsync(alert.Id, enabled: true));
+        Assert.Contains("already above €160 (now €161.5)", refused.Message, StringComparison.Ordinal);
+
+        _prices.Now["SOL"] = 158m;
+        var rearmed = await service.SwitchAsync(alert.Id, enabled: true);
         Assert.NotNull(rearmed);
         Assert.True(rearmed.Enabled);
         Assert.Null(rearmed.TriggeredAt);
@@ -93,12 +97,23 @@ public sealed class AlertTests
     }
 
     [Fact]
+    public async Task A_pass_that_cannot_save_does_not_stop_the_monitor()
+    {
+        var notifier = new RecordingNotifier();
+        var monitor = new AlertMonitor(new BrokenAlerts(), _prices, [notifier], Options.Create(new AlertOptions()), NullLogger<AlertMonitor>.Instance);
+
+        await monitor.TryCheckAsync(CancellationToken.None);
+
+        Assert.Empty(notifier.Fired);
+    }
+
+    [Fact]
     public async Task Switched_off_and_deleted_alerts_are_not_watched()
     {
         var service = Service();
         var off = await service.CreateAsync(new NewPriceAlert("SOL", AlertDirection.Above, 150m));
         var gone = await service.CreateAsync(new NewPriceAlert("BTC", AlertDirection.Above, 90_000m));
-        service.Switch(off.Id, enabled: false);
+        await service.SwitchAsync(off.Id, enabled: false);
         Assert.True(service.Delete(gone.Id));
         Assert.False(service.Delete(gone.Id));
         var notifier = new RecordingNotifier();
@@ -139,6 +154,27 @@ public sealed class AlertTests
         Assert.Equal("ADA is below €0.42", message.Title);
         Assert.StartsWith("ADA is now €0.419.", message.Body, StringComparison.Ordinal);
         Assert.Equal(alert.Id.ToString(), message.Data["alertId"]);
+    }
+
+    [Theory]
+    [InlineData("0.00001234", "€0.00001234")]
+    [InlineData("0.42", "€0.42")]
+    [InlineData("83250.5", "€83,250.5")]
+    public void Prices_keep_the_decimals_that_matter(string price, string expected) =>
+        Assert.Equal(expected, EuroPrice.Format(decimal.Parse(price, System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>Storage that went down after the alerts were read.</summary>
+    private sealed class BrokenAlerts : IAlertService
+    {
+        public IReadOnlyList<PriceAlert> List() => [new(Guid.NewGuid(), "SOL", AlertDirection.Above, 100m, true, DateTimeOffset.UnixEpoch)];
+
+        public PriceAlert? MarkTriggered(Guid id, decimal priceEur) => throw new InvalidOperationException("The database is gone.");
+
+        public Task<PriceAlert> CreateAsync(NewPriceAlert request, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<PriceAlert?> SwitchAsync(Guid id, bool enabled, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public bool Delete(Guid id) => throw new NotSupportedException();
     }
 
     private sealed class RecordingNotifier : IAlertNotifier

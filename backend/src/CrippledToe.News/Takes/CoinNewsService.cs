@@ -41,6 +41,7 @@ internal sealed partial class CoinNewsService(
     private const int MaxCachedCoins = 100;
     private static readonly TimeSpan ErrorRetryAfter = TimeSpan.FromMinutes(1);
 
+    private readonly Lock _loadGate = new();
     private readonly ConcurrentDictionary<string, CachedNews> _news = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, StoredTake> _takes = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Task> _restored = new(StringComparer.Ordinal);
@@ -50,12 +51,7 @@ internal sealed partial class CoinNewsService(
         var coin = Find(symbol);
         await RestoreOnceAsync(coin, ct).ConfigureAwait(false);
 
-        // A load that failed after its caller gave up stays cached; never serve that.
-        if (_news.TryGetValue(coin.Symbol, out var cached) && cached.ExpiresAt > clock.GetUtcNow() && !cached.Load.IsFaulted)
-        {
-            return await cached.Load.WaitAsync(ct).ConfigureAwait(false);
-        }
-        return await LoadAsync(coin, ct).ConfigureAwait(false);
+        return await CachedOrNew(coin, IsFresh).WaitAsync(ct).ConfigureAwait(false);
     }
 
     public async Task<CoinNews> RefreshAsync(string symbol, CancellationToken ct = default)
@@ -64,34 +60,41 @@ internal sealed partial class CoinNewsService(
         await RestoreOnceAsync(coin, ct).ConfigureAwait(false);
 
         // Join a read that is already under way instead of reading the feeds twice.
-        if (_news.TryGetValue(coin.Symbol, out var cached) && !cached.Load.IsCompleted)
-        {
-            return await cached.Load.WaitAsync(ct).ConfigureAwait(false);
-        }
-        return await LoadAsync(coin, ct).ConfigureAwait(false);
+        return await CachedOrNew(coin, cached => !cached.Load.IsCompleted).WaitAsync(ct).ConfigureAwait(false);
     }
 
     private static Coin Find(string symbol) =>
         KnownCoins.IsTicker(symbol) ? KnownCoins.Find(symbol) : throw new ArgumentException($"'{symbol}' is not a coin ticker.", nameof(symbol));
 
-    private async Task<CoinNews> LoadAsync(Coin coin, CancellationToken ct)
+    /// <summary>
+    /// Callers share one load, so it doesn't stop when one of them gives up. Checked and started under one lock,
+    /// because two loads at once would pay for two takes.
+    /// </summary>
+    private Task<CoinNews> CachedOrNew(Coin coin, Func<CachedNews, bool> canUse)
     {
-        var now = clock.GetUtcNow();
-        // Callers share one load, so it must not stop when one of them gives up.
-        var entry = new CachedNews(ReadAsync(coin), now + options.Value.NewsCacheDuration);
-        _news[coin.Symbol] = entry;
-        DropExpired(now);
-        try
+        lock (_loadGate)
         {
-            var news = await entry.Load.WaitAsync(ct).ConfigureAwait(false);
-            if (news.Take.State == TakeState.Error) _news.TryUpdate(coin.Symbol, entry with { ExpiresAt = now + ErrorRetryAfter }, entry);
-            return news;
+            if (_news.TryGetValue(coin.Symbol, out var cached) && canUse(cached)) return cached.Load;
+            var load = ReadAsync(coin);
+            _news[coin.Symbol] = new CachedNews(load, clock.GetUtcNow());
+            DropStale();
+            return load;
         }
-        catch (Exception) when (!ct.IsCancellationRequested)
+    }
+
+    private bool IsFresh(CachedNews cached) => cached.LoadedAt + KeepFor(cached.Load) > clock.GetUtcNow();
+
+    private TimeSpan KeepFor(Task<CoinNews> load)
+    {
+        if (!load.IsCompleted) return options.Value.NewsCacheDuration;
+        if (!load.IsCompletedSuccessfully) return TimeSpan.Zero;
+        return load.Result.Take.State switch
         {
-            _news.TryRemove(new KeyValuePair<string, CachedNews>(coin.Symbol, entry));
-            throw;
-        }
+            TakeState.Error => ErrorRetryAfter,
+            // Saved before the key was added: read again to get a take.
+            TakeState.NotConfigured when summarizer.IsConfigured => TimeSpan.Zero,
+            _ => options.Value.NewsCacheDuration,
+        };
     }
 
     private async Task<CoinNews> ReadAsync(Coin coin)
@@ -153,8 +156,7 @@ internal sealed partial class CoinNewsService(
         {
             if (await archive.LatestAsync(coin).ConfigureAwait(false) is not { } saved) return;
             if (saved.Take is not null) _takes.TryAdd(coin.Symbol, saved.Take);
-            var keepFor = saved.News.Take.State == TakeState.Error ? ErrorRetryAfter : options.Value.NewsCacheDuration;
-            _news.TryAdd(coin.Symbol, new CachedNews(Task.FromResult(saved.News), saved.News.FetchedAt + keepFor));
+            _news.TryAdd(coin.Symbol, new CachedNews(Task.FromResult(saved.News), saved.News.FetchedAt));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -162,12 +164,12 @@ internal sealed partial class CoinNewsService(
         }
     }
 
-    private void DropExpired(DateTimeOffset now)
+    private void DropStale()
     {
         if (_news.Count <= MaxCachedCoins) return;
         foreach (var (symbol, entry) in _news)
         {
-            if (entry.ExpiresAt > now) continue;
+            if (IsFresh(entry)) continue;
             _news.TryRemove(symbol, out _);
             _takes.TryRemove(symbol, out _);
             _restored.TryRemove(symbol, out _);
@@ -180,5 +182,5 @@ internal sealed partial class CoinNewsService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not {Action} the saved news for {Symbol}")]
     private static partial void LogArchiveFailed(ILogger logger, string action, string symbol, Exception exception);
 
-    private sealed record CachedNews(Task<CoinNews> Load, DateTimeOffset ExpiresAt);
+    private sealed record CachedNews(Task<CoinNews> Load, DateTimeOffset LoadedAt);
 }

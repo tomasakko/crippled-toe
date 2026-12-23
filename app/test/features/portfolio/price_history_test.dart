@@ -6,6 +6,7 @@ import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/price_history.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/price_chart.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -169,6 +170,32 @@ void main() {
       await gesture.up();
       await tester.pump();
       expect(find.text('now'), findsOneWidget);
+    });
+
+    testWidgets('a chart that gets shorter while a point is held shows the latest price', (
+      tester,
+    ) async {
+      Widget chart(int count) => MaterialApp(
+        theme: SuiteTheme.cyber(),
+        home: Scaffold(
+          body: PriceChart(
+            points: [
+              for (var i = 0; i < count; i++) PricePoint(DateTime.utc(2026, 12, 20, i), 100.0 + i),
+            ],
+            color: Tokens.colorCoinBtc,
+            range: HistoryRange.day,
+          ),
+        ),
+      );
+      await tester.pumpWidget(chart(20));
+      final corner = tester.getBottomRight(find.byType(PriceChart)) - const Offset(2, 20);
+      final gesture = await tester.startGesture(corner);
+      await tester.pump(kPressTimeout);
+      await tester.pumpWidget(chart(5));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('€104.00'), findsOneWidget);
+      await gesture.up();
     });
 
     testWidgets('a chart that fails to load offers to try again', (tester) async {

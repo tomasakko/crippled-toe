@@ -13,7 +13,8 @@ public interface IAlertService
     Task<PriceAlert> CreateAsync(NewPriceAlert request, CancellationToken ct = default);
 
     /// <summary>Switches an alert on (re-arming a triggered one) or off. Null when there is no such alert.</summary>
-    PriceAlert? Switch(Guid id, bool enabled);
+    /// <exception cref="AlertRequestException">The price is still past the target, so the alert would fire again at once.</exception>
+    Task<PriceAlert?> SwitchAsync(Guid id, bool enabled, CancellationToken ct = default);
 
     bool Delete(Guid id);
 
@@ -36,21 +37,23 @@ internal sealed class AlertService(IPriceSource prices, IValueStore store, TimeP
         if (request.TargetEur <= 0) throw new AlertRequestException("The price must be more than €0.");
         if (_alerts.Read().Count >= MaxAlerts) throw TooMany();
 
-        var now = await CurrentPriceAsync(symbol, ct).ConfigureAwait(false);
         var alert = new PriceAlert(Guid.NewGuid(), symbol, request.Direction, request.TargetEur, Enabled: true, clock.GetUtcNow());
-        if (now is { } price && alert.IsMetBy(price))
-        {
-            var side = request.Direction == AlertDirection.Above ? "above" : "below";
-            throw new AlertRequestException($"{symbol} is already {side} €{request.TargetEur} (now €{price}). Pick a price it hasn't reached yet.");
-        }
+        await RefuseWhenPassedAsync(alert, "Pick a price it hasn't reached yet.", ct).ConfigureAwait(false);
 
         // Checked again under the lock, in case another request added one meanwhile.
         _alerts.Update(all => all.Count >= MaxAlerts ? throw TooMany() : [.. all, alert]);
         return alert;
     }
 
-    public PriceAlert? Switch(Guid id, bool enabled) =>
-        Change(id, a => a.Enabled == enabled ? a : enabled ? a with { Enabled = true, TriggeredAt = null, TriggeredPriceEur = null } : a with { Enabled = false });
+    public async Task<PriceAlert?> SwitchAsync(Guid id, bool enabled, CancellationToken ct = default)
+    {
+        if (_alerts.Read().Find(a => a.Id == id) is not { } alert) return null;
+        if (alert.Enabled == enabled) return alert;
+        if (!enabled) return Change(id, a => a with { Enabled = false });
+
+        await RefuseWhenPassedAsync(alert, "Switch it on again once the price has moved back.", ct).ConfigureAwait(false);
+        return Change(id, a => a with { Enabled = true, TriggeredAt = null, TriggeredPriceEur = null });
+    }
 
     public bool Delete(Guid id) => _alerts.Update(all =>
     {
@@ -79,6 +82,14 @@ internal sealed class AlertService(IPriceSource prices, IValueStore store, TimeP
         copy[index] = updated;
         return (copy, updated);
     });
+
+    private async Task RefuseWhenPassedAsync(PriceAlert alert, string advice, CancellationToken ct)
+    {
+        if (await CurrentPriceAsync(alert.Symbol, ct).ConfigureAwait(false) is not { } price || !alert.IsMetBy(price)) return;
+        var side = alert.Direction == AlertDirection.Above ? "above" : "below";
+        throw new AlertRequestException(
+            $"{alert.Symbol} is already {side} {EuroPrice.Format(alert.TargetEur)} (now {EuroPrice.Format(price)}). {advice}");
+    }
 
     private async Task<decimal?> CurrentPriceAsync(string symbol, CancellationToken ct)
     {

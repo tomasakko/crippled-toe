@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../core/api/backend_client.dart';
+import '../../../core/layout/page_list_view.dart';
+import '../../../core/widgets/load_error_panel.dart';
 import '../domain/price_alert.dart';
 import 'alerts_providers.dart';
 import 'widgets/alert_tile.dart';
@@ -86,16 +88,11 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         AsyncValue(:final error?) => ListView(
           padding: const EdgeInsets.all(Tokens.space55),
           children: [
-            SuiteMessagePanel(
+            LoadErrorPanel(
               key: const Key('alerts-unreachable'),
-              icon: Icons.cloud_off,
-              iconColor: SuiteColors.of(context).warning,
               title: "CAN'T LOAD YOUR ALERTS",
-              body: error is BackendUnavailableException
-                  ? error.toString()
-                  : 'Something went wrong: $error',
-              primaryLabel: 'Try again',
-              onPrimary: () => ref.invalidate(alertsProvider),
+              error: error,
+              onRetry: () => ref.invalidate(alertsProvider),
             ),
           ],
         ),
@@ -124,7 +121,7 @@ class _AlertsBody extends ConsumerWidget {
   final bool isDesktop;
   final String? error;
   final void Function(PriceAlert alert, bool isEnabled) onSwitch;
-  final ValueChanged<PriceAlert> onDelete;
+  final Future<void> Function(PriceAlert alert) onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -191,32 +188,24 @@ class _AlertsBody extends ConsumerWidget {
       ],
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) => ListView(
-        padding: EdgeInsets.symmetric(
-          horizontal: constraints.maxWidth > Tokens.sizeContentMax + 2 * Tokens.space7
-              ? (constraints.maxWidth - Tokens.sizeContentMax) / 2
-              : Tokens.space55,
-          vertical: Tokens.space4,
-        ),
-        children: [
-          if (isDesktop)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: list),
-                const SizedBox(width: Tokens.space7),
-                SizedBox(width: Tokens.sizeSidePanel, child: form),
-              ],
-            )
-          else ...[
-            list,
-            const SizedBox(height: Tokens.space6),
-            form,
-          ],
-          const SizedBox(height: Tokens.space7),
+    return PageListView(
+      children: [
+        if (isDesktop)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: list),
+              const SizedBox(width: Tokens.space7),
+              SizedBox(width: Tokens.sizeSidePanel, child: form),
+            ],
+          )
+        else ...[
+          list,
+          const SizedBox(height: Tokens.space6),
+          form,
         ],
-      ),
+        const SizedBox(height: Tokens.space7),
+      ],
     );
   }
 }

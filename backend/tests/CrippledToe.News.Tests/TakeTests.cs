@@ -266,6 +266,31 @@ public class TakeTests
     }
 
     [Fact]
+    public async Task News_saved_before_the_key_was_added_is_read_again_for_a_take()
+    {
+        var reader = new FakeReader { Articles = TwoArticles };
+        var archive = new MemoryArchive();
+        await Service(reader, new CountingSummarizer(isConfigured: false), new Clock(), archive).GetAsync("BTC");
+
+        var withKey = await Service(reader, new CountingSummarizer(), new Clock(), archive).GetAsync("BTC");
+
+        Assert.Equal(TakeState.Ready, withKey.Take.State);
+    }
+
+    [Fact]
+    public async Task Callers_at_the_same_time_share_one_load()
+    {
+        var reader = new FailingOnceReader();
+        var service = Service(reader, new CountingSummarizer(), new Clock());
+
+        var both = Task.WhenAll(service.GetAsync("BTC"), service.RefreshAsync("BTC"));
+        reader.FirstRead.SetResult(new NewsReadResult(Start, new Dictionary<string, IReadOnlyList<NewsArticle>> { ["BTC"] = TwoArticles }, []));
+        await both;
+
+        Assert.Equal(1, reader.Reads);
+    }
+
+    [Fact]
     public async Task Refresh_reads_the_feeds_even_when_the_news_is_fresh()
     {
         var reader = new FakeReader { Articles = TwoArticles };
@@ -328,7 +353,7 @@ public class TakeTests
         var first = service.GetAsync("BTC", gaveUp.Token);
         await gaveUp.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
-        reader.FirstRead.SetException(new HttpRequestException("feeds down"));
+        await Task.Run(() => reader.FirstRead.SetException(new HttpRequestException("feeds down"))); // the load ends before this returns
 
         var second = await service.GetAsync("BTC");
 

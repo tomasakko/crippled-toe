@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../../../core/format/euro_input.dart';
 import '../../../../core/format/money.dart';
 import '../../../../core/theme/coin_colors.dart';
+import '../../../../core/widgets/section_heading.dart';
 import '../../domain/price_alert.dart';
 
 /// Saves an alert; throws [AlertRequestException] with a reason when refused.
@@ -34,19 +35,14 @@ class _NewAlertFormState extends State<NewAlertForm> {
   var _isSaving = false;
   String? _error;
 
-  /// Accepts "160", "160.5" and "160,5".
-  static final _priceInput = FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'));
-
   @override
   void dispose() {
     _price.dispose();
     super.dispose();
   }
 
-  double? get _target => double.tryParse(_price.text.replaceAll(',', '.'));
-
   Future<void> _save() async {
-    final target = _target;
+    final target = parseEur(_price.text);
     if (target == null || target <= 0) {
       setState(() => _error = 'Enter a price in euros, e.g. 160 or 0.42.');
       return;
@@ -57,7 +53,7 @@ class _NewAlertFormState extends State<NewAlertForm> {
     });
     try {
       await widget.onSave(_coin, _direction, target);
-      _price.clear();
+      if (mounted) _price.clear();
     } on AlertRequestException catch (e) {
       _error = e.message;
     } on Object catch (e) {
@@ -69,7 +65,6 @@ class _NewAlertFormState extends State<NewAlertForm> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SuiteColors.of(context);
     final text = Theme.of(context).textTheme;
     final now = widget.prices[_coin];
     final error = _error;
@@ -78,10 +73,7 @@ class _NewAlertFormState extends State<NewAlertForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'NEW ALERT',
-            style: text.headlineSmall?.copyWith(fontSize: Tokens.fontSizeLg, color: colors.accent),
-          ),
+          const SectionHeading('NEW ALERT'),
           const SizedBox(height: Tokens.space5),
           Text('COIN', style: text.labelSmall),
           const SizedBox(height: Tokens.space3),
@@ -124,7 +116,7 @@ class _NewAlertFormState extends State<NewAlertForm> {
             key: const Key('alert-price'),
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [_priceInput],
+            inputFormatters: [euroInputFormatter],
             decoration: const InputDecoration(labelText: 'Price (€)'),
             onSubmitted: (_) => _save(),
           ),

@@ -26,7 +26,10 @@ class BackendSettingsNotifier extends Notifier<BackendSettings> {
   BackendSettings build() => ref.watch(initialBackendSettingsProvider);
 
   /// Points the app at another backend; its login doesn't carry over.
-  Future<void> setBaseUrl(Uri baseUrl) => _update(BackendSettings(baseUrl: baseUrl));
+  Future<void> setBaseUrl(Uri baseUrl) async {
+    if (baseUrl == state.baseUrl) return;
+    await _update(BackendSettings(baseUrl: baseUrl));
+  }
 
   /// Throws [LoginException] with a readable reason when the backend says no.
   Future<void> signIn(String password) async {

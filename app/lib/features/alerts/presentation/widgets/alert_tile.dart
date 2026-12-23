@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
@@ -25,7 +26,9 @@ class AlertTile extends StatelessWidget {
   /// The coin's current price, when known.
   final double? nowEur;
   final ValueChanged<bool> onSwitch;
-  final VoidCallback onDelete;
+
+  /// Deletes the alert; the tile stays when that fails.
+  final AsyncCallback onDelete;
 
   /// The current time, for "fired 2 h ago"; tests pin it.
   final DateTime? now;
@@ -53,7 +56,11 @@ class AlertTile extends StatelessWidget {
     return Dismissible(
       key: ValueKey('dismiss-${alert.id}'),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => onDelete(),
+      // The list drops the tile once the alert is gone, so the swipe itself never does.
+      confirmDismiss: (_) async {
+        await onDelete();
+        return false;
+      },
       child: Semantics(
         customSemanticsActions: {CustomSemanticsAction(label: 'Delete $label'): onDelete},
         child: SuitePanel(

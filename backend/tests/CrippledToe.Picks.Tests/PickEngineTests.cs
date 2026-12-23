@@ -178,6 +178,45 @@ public class PickEngineTests
     }
 
     [Fact]
+    public void A_monthly_steady_buy_under_a_weekly_budget_is_made_once_a_month()
+    {
+        var rules = MoneyRules.Starter with
+        {
+            BudgetPeriod = BudgetPeriod.Week,
+            SteadyBuyingFrequency = BuyFrequency.Month,
+            MaxPerCoinPercent = 100,
+        };
+        var thisMonth = new Dictionary<string, decimal> { ["BTC"] = 10m };
+
+        // Bought last week: nothing spent from this week's budget, but this month's buy is done.
+        var btc = Assert.Single(PickEngine.Suggest(rules, 10, [Coin("BTC", null, held: 10)], new Dictionary<string, decimal>(), thisMonth));
+
+        Assert.Equal((PickAction.Hold, 0m), (btc.Action, btc.SuggestedEur));
+        Assert.Contains("this month, so this one is done", btc.RuleNote, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(BudgetPeriod.Month, BuyFrequency.Week, BudgetPeriod.Month)]
+    [InlineData(BudgetPeriod.Month, BuyFrequency.Month, BudgetPeriod.Month)]
+    [InlineData(BudgetPeriod.Week, BuyFrequency.Week, BudgetPeriod.Week)]
+    [InlineData(BudgetPeriod.Week, BuyFrequency.Month, BudgetPeriod.Month)]
+    [InlineData(BudgetPeriod.None, BuyFrequency.Week, BudgetPeriod.Week)]
+    [InlineData(BudgetPeriod.None, BuyFrequency.Month, BudgetPeriod.Month)]
+    public void Steady_buys_count_per_month_or_week(BudgetPeriod budget, BuyFrequency frequency, BudgetPeriod expected) =>
+        Assert.Equal(expected, PickEngine.SteadyWindow(MoneyRules.Starter with { BudgetPeriod = budget, SteadyBuyingFrequency = frequency }));
+
+    [Theory]
+    [InlineData(Sentiment.Positive)]
+    [InlineData(Sentiment.Mixed)]
+    public void A_max_per_pick_below_the_smallest_buy_suggests_nothing(Sentiment sentiment)
+    {
+        var sol = Assert.Single(PickEngine.Suggest(NoBrakes with { MaxPerPickPercent = 5 }, 0, [Coin("SOL", sentiment)]));
+
+        Assert.Equal((PickAction.Hold, 0m), (sol.Action, sol.SuggestedEur));
+        Assert.StartsWith("Your max per pick (€5) is below your smallest buy of €10", sol.RuleNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Buys_this_month_use_up_their_part_of_the_budget()
     {
         // €20 of €100 is for small coins, and €25 already went into KAS: no room for more KAS or SOL now.
@@ -246,6 +285,7 @@ public class PickEngineTests
             MaxPerPickPercent = cap,
         };
         Assert.Contains(expected, rules.Problem(), StringComparison.Ordinal);
+        Assert.NotNull((MoneyRules.Starter with { BudgetEur = 0.5m }).Problem());
         Assert.Null(MoneyRules.Starter.Problem());
         Assert.Null(MoneyRules.RiskTaker.Problem());
     }

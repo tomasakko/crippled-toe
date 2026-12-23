@@ -57,7 +57,7 @@ class TakePanel extends StatelessWidget {
               ],
               const SizedBox(height: Tokens.space5),
               Text(
-                'Not financial advice · by ${take.model} · from the ${news.articles.length} articles below',
+                'Not financial advice · by ${take.model} · from the ${news.articles.length == 1 ? 'article' : '${news.articles.length} articles'} below',
                 style: text.bodySmall,
               ),
             ],
