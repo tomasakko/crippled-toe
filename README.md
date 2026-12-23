@@ -15,7 +15,7 @@ news per coin, suggests buy amounts that stay inside your own money rules, and w
 
 ## What it does
 
-- **Live portfolio.** Holdings from Bitvavo and Kraken through read-only keys, with profit and loss over a day, week or year.
+- **Live portfolio.** Holdings from Bitvavo and Kraken through read-only keys and from your own Bitcoin, Ethereum and Kaspa addresses, with profit and loss over a day, week or year.
   Prices stream in over SignalR.
 - **News you can check.** Free feeds (publishers, Google News, YouTube, forums) are merged and deduplicated per coin.
   Claude Haiku 5.5 writes a short take, and every linked claim opens the article it came from. It also says where
@@ -37,7 +37,7 @@ flowchart LR
     Portfolio & Live[Live prices] & News & Picks & Alerts
   end
   UI -- "HTTPS + SignalR" --> API
-  Portfolio & Live --> Exchanges[(Bitvavo and Kraken)]
+  Portfolio & Live --> Exchanges[(Bitvavo, Kraken and public addresses)]
   News --> Feeds[(RSS and news feeds)]
   News --> Claude[(Claude Haiku 5.5)]
   Alerts --> FCM[(Firebase push)]

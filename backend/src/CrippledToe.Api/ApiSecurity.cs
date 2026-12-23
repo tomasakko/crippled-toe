@@ -7,7 +7,7 @@ namespace CrippledToe.Api;
 /// <summary>CORS, rate limits, security headers and HTTPS for every endpoint.</summary>
 internal static class ApiSecurity
 {
-    /// <summary>Rate-limit policy for endpoints that take an exchange key.</summary>
+    /// <summary>Rate-limit policy for endpoints that take an exchange key or a wallet address, which is checked elsewhere first.</summary>
     public const string CredentialsPolicy = "credentials";
 
     /// <summary>Each news read can cost an LLM call, so it gets its own, tighter limit.</summary>

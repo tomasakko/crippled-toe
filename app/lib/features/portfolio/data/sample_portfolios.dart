@@ -4,6 +4,7 @@ import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 import '../domain/price_history.dart';
+import '../domain/wallet_address.dart';
 
 /// Fixed portfolios for demo mode (`--dart-define=DEMO_DATA=true`), tests and
 /// Widgetbook. One per state the portfolio screen handles.
@@ -206,6 +207,9 @@ class SamplePortfolioRepository implements PortfolioRepository {
   Portfolio portfolio;
   final BackendUnavailableException? error;
 
+  /// Addresses followed through this repository.
+  final walletAddresses = <WalletAddress>[];
+
   /// Exchanges connected through this repository, for tests.
   final connectedIds = <String>{};
 
@@ -250,6 +254,22 @@ class SamplePortfolioRepository implements PortfolioRepository {
     connectedIds.remove(exchangeId);
     portfolio = SamplePortfolios.notConfigured;
   }
+
+  @override
+  Future<List<WalletAddress>> fetchWalletAddresses() async => [...walletAddresses];
+
+  @override
+  Future<void> addWalletAddress(String address, {String name = ''}) async {
+    if (address == 'bad') throw const ExchangeConnectException('This is not an address.');
+    walletAddresses.add(
+      WalletAddress(id: address, symbol: 'BTC', address: address, name: name, amount: 0.05),
+    );
+    portfolio = SamplePortfolios.full;
+  }
+
+  @override
+  Future<void> removeWalletAddress(String id) async =>
+      walletAddresses.removeWhere((wallet) => wallet.id == id);
 }
 
 /// Demo mode's wallet: synced on every refresh, like the real one.
