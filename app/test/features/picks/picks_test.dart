@@ -70,7 +70,8 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('pick-amount-SOL'))).data, '€20');
     expect(find.text('▲ Add more'), findsOneWidget);
     expect(find.text('▼ Hold, don’t add'), findsOneWidget);
-    expect(find.text('● Steady buy'), findsOneWidget);
+    expect(find.text('▲ Steady buy'), findsOneWidget);
+    expect(find.text('● Not now'), findsOneWidget);
     expect(find.text('Counterpoint: The price already rose 9% this week.'), findsOneWidget);
     expect(find.byKey(const Key('track-record')), findsOneWidget);
     final btc = find.byKey(const Key('pick-BTC'));
@@ -192,6 +193,19 @@ void main() {
     );
     expect(idea(isHeld: false).actionLabel, 'Not now');
     expect(idea(isHeld: true).actionLabel, 'Hold, don’t add');
+  });
+
+  test('the sample picks fit the sample wallet and the Starter rules', () async {
+    final wallet = SamplePortfolios.full;
+    final held = {for (final h in wallet.holdings) h.symbol};
+    final result = await SamplePicksRepository().fetchPicks();
+
+    for (final pick in result.picks) {
+      expect(pick.isHeld, held.contains(pick.symbol), reason: pick.symbol);
+      expect(pick.sources.map((s) => s.title), everyElement(startsWith('[Sample]')));
+    }
+    expect(result.suggestedTotalEur, lessThanOrEqualTo(result.budgetLeftEur!));
+    expect(result.warnings.single, contains('deposit €17.50'));
   });
 
   test('formatWholeEur rounds and groups thousands', () {

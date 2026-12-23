@@ -75,6 +75,21 @@ abstract final class SamplePortfolios {
     updatedAt: _synced,
   );
 
+  /// [full] for demo mode: named as a demo and synced at [now].
+  static Portfolio demo(DateTime now) => Portfolio(
+    holdings: holdings,
+    cashEur: full.cashEur,
+    exchanges: [
+      ExchangeStatus(
+        id: 'demo',
+        name: 'Demo wallet',
+        state: ExchangeState.connected,
+        syncedAt: now,
+      ),
+    ],
+    updatedAt: now,
+  );
+
   /// Connected, but nothing in the account yet (a brand-new Bitvavo account).
   static final empty = Portfolio(
     holdings: const [],
@@ -195,4 +210,10 @@ class SamplePortfolioRepository implements PortfolioRepository {
     }
     portfolio = SamplePortfolios.empty;
   }
+}
+
+/// Demo mode's wallet: synced on every refresh, like the real one.
+class DemoPortfolioRepository extends SamplePortfolioRepository {
+  @override
+  Future<Portfolio> fetchPortfolio() async => SamplePortfolios.demo(DateTime.now());
 }
