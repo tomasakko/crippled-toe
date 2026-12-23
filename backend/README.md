@@ -88,13 +88,13 @@ machine the backend uses the client address the proxy passes on (`X-Forwarded-Fo
 3. In the app: Settings › Backend › Server address `http://192.168.1.20:5080`, then sign in.
 4. For the hosted web version also allow its origin: `--Cors:Origins:0 https://<project>.web.app`.
 
-Plain http is fine on a home network; away from home the backend runs on its own server with https:
+Plain http is fine on a home network; away from home the backend runs on its own server or Raspberry Pi with https:
 
 ## Your own server
 
 `deploy.bat` in the repo folder puts the backend on a small Linux server (Debian 12/13 or Ubuntu 24.04, 2 GB memory is
 plenty), so the app and alerts work without your PC. Run it again to update; the old version comes back by itself when
-the new one doesn't start.
+the new one doesn't start. Have a Raspberry Pi? See "On a Raspberry Pi" below instead.
 
 **Once:**
 
@@ -123,6 +123,60 @@ traffic in; SSH by key only; automatic security updates (restarting at 04:30 whe
 - `start.bat` only starts the app from then on, against the server (`-Demo` and `start-phone.bat` still use this PC).
   To go back to a backend on this PC, delete `%LOCALAPPDATA%\CrippledToe\server-address.txt`.
 - Logs: `ssh -i ~/.ssh/crippled_toe root@<yours>.duckdns.org journalctl -u crippled-toe -n 100`.
+
+## On a Raspberry Pi
+
+A Raspberry Pi at home can do the same job as a rented server, for only the electricity. `deploy.bat` puts the
+backend on it, and [Tailscale](https://tailscale.com) (free for personal use) lets your own phone and PC reach it from
+anywhere. Nothing on your router changes, and nobody else can see the backend.
+
+**What you need**
+
+- A **Raspberry Pi 4 or 5** with 2 GB memory or more. A Pi 3 or Zero 2 W should also work, more slowly. A Pi 1, 2 or
+  the first Zero does not: they can't run the 64-bit system the backend needs.
+- Its power supply and a microSD card of 16 GB or more. A network cable to the router is steadier than Wi-Fi.
+
+**1. Prepare the card** (on your PC)
+
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/), start it and choose your Pi model.
+2. As system choose *Raspberry Pi OS (other)* › **Raspberry Pi OS Lite (64-bit)**, then your card. The card is wiped.
+3. Fill in the settings it asks for: hostname **`crippled-toe`**, a user name and password (remember both), your Wi-Fi
+   if you don't use a cable, and under remote access turn on **SSH** with password.
+4. Write the card, put it in the Pi and plug in the power. The first start takes a few minutes.
+
+**2. Set up Tailscale** (on your PC and phone)
+
+1. Make a free account at [tailscale.com](https://tailscale.com) and install the app on your PC and on your phone.
+2. Sign in with the same account on both and leave Tailscale on.
+
+**3. Put the backend on it** (on your PC, on the same network as the Pi)
+
+1. Set a backend password of at least 12 characters, if you haven't yet (see Login above).
+2. Double-click `deploy.bat`. As address type `crippled-toe.local`, then the user name and password from step 1.3.
+3. A Tailscale link appears: open it and sign in, so the Pi joins your devices. A second link asks to turn on https:
+   allow it.
+4. At the end it shows the web address, like `https://crippled-toe.<something>.ts.net`. In the app on every device:
+   Settings › Backend › Server address, then sign in.
+5. On Tailscale's [Machines page](https://login.tailscale.com/admin/machines), open the menu behind the Pi and choose
+   **Disable key expiry**. Otherwise the Pi drops off after 180 days until you sign it in again.
+6. Make a new **View access only** key at Bitvavo with the IP address `deploy.bat` shows in its whitelist, and enter it
+   in the app. That is your home's address, and your provider can change it: if Bitvavo starts refusing the key, put
+   the new address in the whitelist.
+
+Updating is double-clicking `deploy.bat` again, from anywhere with Tailscale on. Everything under "What it sets up" and
+the list below it holds for the Pi too, with Tailscale in the place of Caddy. For the log and backup commands use
+`root@crippled-toe.local`.
+
+**Good to know**
+
+- **Tailscale must be on** on the phone to open the app's data, also at home. Alert notifications arrive without it.
+- **Copy the backups** to your PC now and then (command above): memory cards wear out, and the backups are on the same card.
+- **Without Tailscale on the phone:** `ssh -i ~/.ssh/crippled_toe root@crippled-toe.local tailscale funnel --bg 5080`
+  opens the same address to the whole internet, so only your password protects it. Undo it with
+  `tailscale serve --bg 5080` in the same way.
+- **Name not found?** Look up the Pi's IP address in your router and type that instead of `crippled-toe.local`.
+- **New card in the Pi?** Run `ssh-keygen -R crippled-toe.local` first, because the Pi then has a new identity.
+- **Switching from a server to a Pi:** run `deploy.bat crippled-toe.local`, then turn the old server off, or both send alerts.
 
 ## Live prices (phase 4)
 
