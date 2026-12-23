@@ -25,11 +25,17 @@ internal static class PickEngine
     private static readonly CultureInfo Euro = CultureInfo.GetCultureInfo("nl-NL");
 
     /// <param name="coinsValueEur">What all coins held are worth now.</param>
-    /// <param name="spentEur">Euros already spent per coin this budget period; it comes off the budget, its pools and steady buying.</param>
+    /// <param name="spentEur">Euros already spent per coin this budget period; it comes off the budget and its pools.</param>
+    /// <param name="steadySpentEur">Euros already spent per coin in the <see cref="SteadyWindow"/>; the same as <paramref name="spentEur"/> when left out.</param>
     public static IReadOnlyList<Pick> Suggest(
-        MoneyRules rules, decimal coinsValueEur, IReadOnlyList<CoinSignal> coins, IReadOnlyDictionary<string, decimal>? spentEur = null)
+        MoneyRules rules,
+        decimal coinsValueEur,
+        IReadOnlyList<CoinSignal> coins,
+        IReadOnlyDictionary<string, decimal>? spentEur = null,
+        IReadOnlyDictionary<string, decimal>? steadySpentEur = null)
     {
         spentEur ??= new Dictionary<string, decimal>();
+        steadySpentEur ??= spentEur;
         var budget = rules.HasBudget ? rules.BudgetEur : (decimal?)null;
         var spentBig = spentEur.Where(s => BigCoins.Contains(s.Key)).Sum(s => s.Value);
         var spentSmall = spentEur.Values.Sum() - spentBig;
@@ -40,7 +46,7 @@ internal static class PickEngine
         };
         var budgetLeft = budget is { } b ? Math.Max(0, b - spentBig - spentSmall) : (decimal?)null;
 
-        var drafts = coins.Select(c => Draft(rules, budget, budgetLeft, coinsValueEur, spentEur.GetValueOrDefault(c.Symbol), c))
+        var drafts = coins.Select(c => Draft(rules, budget, budgetLeft, coinsValueEur, steadySpentEur.GetValueOrDefault(c.Symbol), c))
             .OrderByDescending(d => d.Wanted > 0)
             .ThenByDescending(d => d.Confidence)
             .ThenByDescending(d => d.Signal.IsHeld)
@@ -74,6 +80,13 @@ internal static class PickEngine
         return [.. picks.OrderByDescending(p => p.IsHeld).ThenByDescending(p => p.SuggestedEur)];
     }
 
+    /// <summary>
+    /// The period one round of steady buys covers: a month of weekly buys at once for a monthly budget, else the
+    /// buying frequency itself (a monthly buy under a weekly budget is still made once a month).
+    /// </summary>
+    internal static BudgetPeriod SteadyWindow(MoneyRules rules) =>
+        rules is { BudgetPeriod: not BudgetPeriod.Month, SteadyBuyingFrequency: BuyFrequency.Week } ? BudgetPeriod.Week : BudgetPeriod.Month;
+
     /// <summary>The share of the budget for big or small coins: <see cref="Size"/> is null without a budget.</summary>
     private sealed class Pool(decimal? size, decimal spent)
     {
@@ -91,7 +104,7 @@ internal static class PickEngine
         CoinSignal Signal, CoinTake? Take, PickConfidence Confidence, decimal Wanted, bool IsSteady, decimal? Room, List<string> Notes);
 
     private static DraftPick Draft(
-        MoneyRules rules, decimal? budget, decimal? budgetLeft, decimal coinsValueEur, decimal spentOnCoin, CoinSignal coin)
+        MoneyRules rules, decimal? budget, decimal? budgetLeft, decimal coinsValueEur, decimal steadySpent, CoinSignal coin)
     {
         var take = coin.News?.Take is { State: TakeState.Ready, Take: { } t } ? t : null;
         var articleCount = coin.News?.Articles.Count ?? 0;
@@ -105,7 +118,7 @@ internal static class PickEngine
         {
             wanted = perPickCap * Weight(confidence);
             notes.Add(budget is { } total
-                ? $"Up to {rules.MaxPerPickPercent}% of your {Money(total)} a {PeriodWord(rules)} per pick, scaled by confidence."
+                ? $"Up to {rules.MaxPerPickPercent}% of your {Money(total)} a {PeriodWord(rules.BudgetPeriod)} per pick, scaled by confidence."
                 : $"Up to {NoBudgetPickMultiple} smallest buys per pick, scaled by confidence.");
         }
         else if (take?.Sentiment == Sentiment.Negative)
@@ -122,11 +135,19 @@ internal static class PickEngine
             notes.Add($"No news take, so no reason to {(coin.IsHeld ? "add" : "start now")}.");
         }
 
+        if (wanted > 0 && perPickCap < rules.MinBuyEur)
+        {
+            wanted = 0;
+            notes.Clear();
+            notes.Add($"Your max per pick ({Money(perPickCap)}) is below your smallest buy of {Money(rules.MinBuyEur)}, so there is nothing to suggest.");
+        }
+
         if (rules.SteadyBuying && BigCoins.Contains(coin.Symbol))
         {
-            var buys = rules is { BudgetPeriod: BudgetPeriod.Month, SteadyBuyingFrequency: BuyFrequency.Week } ? WeeksPerMonth : 1;
+            var window = SteadyWindow(rules);
+            var buys = window == BudgetPeriod.Month && rules.SteadyBuyingFrequency == BuyFrequency.Week ? WeeksPerMonth : 1;
             var steadyPlan = rules.MinBuyEur * buys;
-            var steady = Math.Max(0, steadyPlan - spentOnCoin);
+            var steady = Math.Max(0, steadyPlan - steadySpent);
             var every = rules.SteadyBuyingFrequency == BuyFrequency.Week ? "week" : "month";
             var plan = buys > 1
                 ? $"Steady buying: {Money(rules.MinBuyEur)} every {every} ({Money(steadyPlan)} this month), whatever the news."
@@ -136,11 +157,11 @@ internal static class PickEngine
                 wanted = steady;
                 isSteady = true;
                 notes.Clear();
-                notes.Add(spentOnCoin > 0 ? $"{plan} You already bought {Money(spentOnCoin)}, so {Money(steady)} is left." : plan);
+                notes.Add(steadySpent > 0 ? $"{plan} You already bought {Money(steadySpent)}, so {Money(steady)} is left." : plan);
             }
-            else if (spentOnCoin >= steadyPlan && wanted == 0)
+            else if (steadySpent >= steadyPlan && wanted == 0)
             {
-                notes.Add($"{plan} You already bought {Money(spentOnCoin)} this {PeriodWord(rules)}, so this one is done.");
+                notes.Add($"{plan} You already bought {Money(steadySpent)} this {PeriodWord(window)}, so this one is done.");
             }
         }
 
@@ -176,7 +197,7 @@ internal static class PickEngine
             var kind = isBig ? "big" : "small";
             var share = isBig ? rules.BigCoinSharePercent : 100 - rules.BigCoinSharePercent;
             draft.Notes.Add(pool.Spent > 0 && pool.Size is { } size
-                ? $"You already spent {Money(pool.Spent)} of the {Money(size)} for {kind} coins this {PeriodWord(rules)}."
+                ? $"You already spent {Money(pool.Spent)} of the {Money(size)} for {kind} coins this {PeriodWord(rules.BudgetPeriod)}."
                 : $"Limited by the {share}% of your budget for {kind} coins.");
         }
 
@@ -246,7 +267,7 @@ internal static class PickEngine
     private static IReadOnlyList<PickSource> Sources(CoinNews? news) =>
         [.. (news?.Articles ?? []).Take(MaxSources).Select(a => new PickSource(a.Title, a.Source, a.Url))];
 
-    private static string PeriodWord(MoneyRules rules) => rules.BudgetPeriod == BudgetPeriod.Week ? "week" : "month";
+    private static string PeriodWord(BudgetPeriod period) => period == BudgetPeriod.Week ? "week" : "month";
 
     internal static string Money(decimal eur) => "€" + eur.ToString("#,0.##", Euro);
 }

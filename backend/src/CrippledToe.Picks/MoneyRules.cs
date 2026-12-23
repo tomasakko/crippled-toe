@@ -61,7 +61,7 @@ public sealed record MoneyRules(
     {
         _ when !Enum.IsDefined(Profile) || !Enum.IsDefined(BudgetPeriod) || !Enum.IsDefined(SteadyBuyingFrequency) =>
             "Unknown profile, budget period or buying frequency.",
-        { HasBudget: true, BudgetEur: <= 0 or > MaxBudgetEur } => $"The budget must be between €1 and €{MaxBudgetEur:N0}.",
+        { HasBudget: true, BudgetEur: < 1 or > MaxBudgetEur } => $"The budget must be between €1 and €{MaxBudgetEur:N0}.",
         { BigCoinSharePercent: < 0 or > 100 } => "The big coin share must be between 0% and 100%.",
         { MaxPerCoinPercent: < 1 or > 100 } => "The max in one coin must be between 1% and 100%.",
         { MinBuyEur: < 1 or > MaxBudgetEur } => "The smallest buy must be at least €1.",

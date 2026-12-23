@@ -1,7 +1,8 @@
 namespace CrippledToe.News.Sources;
 
 /// <summary>A read-only stream that throws once more than <paramref name="maxBytes"/> have been read.</summary>
-internal sealed class LimitedStream(Stream inner, long maxBytes, Func<Exception> tooBig) : Stream
+/// <remarks>Reads stop at <paramref name="timeout"/> themselves, because XmlReader doesn't pass its token on.</remarks>
+internal sealed class LimitedStream(Stream inner, long maxBytes, Func<Exception> tooBig, CancellationToken timeout) : Stream
 {
     private long _read;
 
@@ -19,7 +20,7 @@ internal sealed class LimitedStream(Stream inner, long maxBytes, Func<Exception>
     public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-        Count(await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false));
+        Count(await inner.ReadAsync(buffer, timeout).ConfigureAwait(false));
 
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
         ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();

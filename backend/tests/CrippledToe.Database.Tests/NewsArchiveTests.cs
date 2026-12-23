@@ -81,6 +81,22 @@ public sealed class NewsArchiveTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task An_article_about_two_coins_keeps_both()
+    {
+        var (database, archive) = await ArchiveAsync();
+        await using var _ = database;
+        var article = Article("and ether rally", 1);
+        var asEther = article with { Coins = ["ETH", "BTC"], FoundVia = ["rss:Decrypt", "google:ETH"] };
+
+        await archive.SaveAsync(new CoinNews("BTC", "Bitcoin", Now, [article], new TakeResult(TakeState.NotConfigured)), take: null, newTake: false);
+        await archive.SaveAsync(new CoinNews("ETH", "Ethereum", Now, [asEther], new TakeResult(TakeState.NotConfigured)), take: null, newTake: false);
+
+        var saved = Assert.Single((await archive.LatestAsync(Bitcoin))!.News.Articles);
+        Assert.Equal(["BTC", "ETH"], saved.Coins);
+        Assert.Equal(["rss:Decrypt", "google:BTC", "google:ETH"], saved.FoundVia);
+    }
+
+    [Fact]
     public async Task Articles_older_than_a_year_are_dropped()
     {
         var (database, archive) = await ArchiveAsync();

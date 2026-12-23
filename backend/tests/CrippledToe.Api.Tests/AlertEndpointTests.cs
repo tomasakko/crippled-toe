@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Channels;
 using CrippledToe.Alerts;
+using CrippledToe.Portfolio.Exchanges;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CrippledToe.Api.Tests;
@@ -45,6 +47,43 @@ public sealed class AlertEndpointTests(ApiFactory factory) : IClassFixture<ApiFa
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("already above", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Switching_on_an_alert_the_price_already_passed_is_refused_with_a_reason()
+    {
+        var prices = new MovingPrice { Now = 80_000m };
+        await using var app = TestApps.Simulated(factory).WithWebHostBuilder(b => b
+            .ConfigureTestServices(s => s.AddSingleton<IPriceSource>(prices)));
+        using var client = app.CreateClient();
+        var alerts = app.Services.GetRequiredService<IAlertService>();
+        var alert = await alerts.CreateAsync(new NewPriceAlert("BTC", AlertDirection.Below, 79_000m));
+        alerts.MarkTriggered(alert.Id, 78_900m);
+        prices.Now = 78_000m;
+
+        var response = await client.PutAsJsonAsync(new Uri($"/api/alerts/{alert.Id}", UriKind.Relative), new { enabled = true });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("already below", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_direction_must_be_a_name_not_a_number()
+    {
+        await using var app = TestApps.Simulated(factory);
+        using var client = app.CreateClient();
+
+        var response = await client.PostAsJsonAsync(Alerts, new { symbol = "BTC", direction = 7, targetEur = 90_000 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private sealed class MovingPrice : IPriceSource
+    {
+        public decimal Now { get; set; }
+
+        public Task<IReadOnlyDictionary<string, CoinQuote>> GetQuotesAsync(IReadOnlyCollection<string> symbols, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, CoinQuote>>(symbols.ToDictionary(s => s, s => new CoinQuote(s, s, Now, null, null, null)));
     }
 
     [Fact]

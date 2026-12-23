@@ -47,7 +47,7 @@ public class NewsReaderTests
         return response;
     };
 
-    private static INewsReader Build(FakeHandler handler, List<FeedOptions>? feeds = null)
+    private static INewsReader Build(FakeHandler handler, List<FeedOptions>? feeds = null, TimeSpan? timeout = null)
     {
         var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(new FixedClock())
@@ -59,6 +59,7 @@ public class NewsReaderTests
                     new() { Name = "Broken", Url = "https://broken.example/rss" },
                     new() { Name = "Off", Url = "https://off.example/rss", Enabled = false },
                 ];
+                if (timeout is { } t) o.RequestTimeout = t;
                 o.YouTube.Channels = [new() { Name = "Example", ChannelId = "UCexample" }];
             });
         services.AddHttpClient(FeedFetcher.ClientName).ConfigurePrimaryHttpMessageHandler(() => handler);
@@ -215,6 +216,32 @@ public class NewsReaderTests
         Assert.False(example.Ok);
         Assert.Contains("larger than", example.Error, StringComparison.Ordinal);
         Assert.True(result.Sources.Single(s => s.Id == "rss:Broken").Ok);
+    }
+
+    [Fact]
+    public async Task A_feed_that_stalls_after_its_headers_times_out_alone()
+    {
+        var handler = new FakeHandler();
+        handler.Add("https://example.com/rss", () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) });
+        handler.Add("https://broken.example/rss", Body("publisher-rss.xml"));
+
+        var result = await Build(handler, timeout: TimeSpan.FromMilliseconds(500)).ReadAsync([new Coin("BTC", "Bitcoin")]).WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Contains(result.Sources, s => s is { Id: "rss:Example", Ok: false, Error: "Timed out" });
+        Assert.True(result.Sources.Single(s => s.Id == "rss:Broken").Ok);
+    }
+
+    /// <summary>A body that never arrives.</summary>
+    private sealed class StalledStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
     [Fact]

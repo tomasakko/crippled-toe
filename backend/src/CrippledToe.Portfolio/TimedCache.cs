@@ -1,22 +1,44 @@
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CrippledToe.Portfolio;
 
-/// <summary>Tiny in-memory cache with per-entry expiry. Concurrent misses may both fetch; the last one wins.</summary>
+/// <summary>Tiny in-memory cache with per-entry expiry. Concurrent misses for one key share a single fetch.</summary>
 internal sealed class TimedCache(TimeProvider clock)
 {
     private readonly ConcurrentDictionary<string, (DateTimeOffset Expires, object Value)> _entries = new();
 
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
+
     public async Task<T> GetOrAddAsync<T>(string key, TimeSpan duration, Func<Task<T>> fetch)
         where T : notnull
     {
-        var now = clock.GetUtcNow();
-        if (_entries.TryGetValue(key, out var hit) && hit.Expires > now && hit.Value is T cached)
+        if (TryGetFresh<T>(key, out var cached)) return cached;
+
+        var gate = _gates.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            return cached;
+            if (TryGetFresh<T>(key, out cached)) return cached;
+            var value = await fetch().ConfigureAwait(false);
+            _entries[key] = (clock.GetUtcNow() + duration, value);
+            return value;
         }
-        var value = await fetch().ConfigureAwait(false);
-        _entries[key] = (clock.GetUtcNow() + duration, value);
-        return value;
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private bool TryGetFresh<T>(string key, [MaybeNullWhen(false)] out T value)
+        where T : notnull
+    {
+        if (_entries.TryGetValue(key, out var hit) && hit.Expires > clock.GetUtcNow() && hit.Value is T cached)
+        {
+            value = cached;
+            return true;
+        }
+        value = default;
+        return false;
     }
 }

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 namespace CrippledToe.Api;
 
-/// <summary>Rate limits, security headers and HTTPS for every endpoint.</summary>
+/// <summary>CORS, rate limits, security headers and HTTPS for every endpoint.</summary>
 internal static class ApiSecurity
 {
     /// <summary>Rate-limit policy for endpoints that take an exchange key.</summary>
@@ -47,6 +47,8 @@ internal static class ApiSecurity
             app.UseHttpsRedirection();
         }
         app.Use(AddSecurityHeaders);
+        // Before the rate limiter, so the web app can read a 429 and preflights don't count.
+        app.UseCors();
         app.UseRateLimiter();
         return app;
     }
