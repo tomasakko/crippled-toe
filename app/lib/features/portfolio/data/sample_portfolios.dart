@@ -11,11 +11,10 @@ import '../domain/wallet_address.dart';
 abstract final class SamplePortfolios {
   static final _synced = DateTime.utc(2026, 12, 18, 12);
 
-  static const _krakenOff = ExchangeStatus(
-    id: 'kraken',
-    name: 'Kraken',
-    state: ExchangeState.notConfigured,
-  );
+  static const _othersOff = [
+    ExchangeStatus(id: 'kraken', name: 'Kraken', state: ExchangeState.notConfigured),
+    ExchangeStatus(id: 'coinbase', name: 'Coinbase', state: ExchangeState.notConfigured),
+  ];
 
   static ExchangeStatus _bitvavo(ExchangeState state, {String? message}) => ExchangeStatus(
     id: 'bitvavo',
@@ -78,7 +77,7 @@ abstract final class SamplePortfolios {
   static final full = Portfolio(
     holdings: holdings,
     cashEur: 42.5,
-    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
+    exchanges: [_bitvavo(ExchangeState.connected), ..._othersOff],
     updatedAt: _synced,
   );
 
@@ -100,7 +99,7 @@ abstract final class SamplePortfolios {
   /// Connected, but nothing in the account yet (a brand-new Bitvavo account).
   static final empty = Portfolio(
     holdings: const [],
-    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
+    exchanges: [_bitvavo(ExchangeState.connected), ..._othersOff],
     updatedAt: _synced,
   );
 
@@ -108,14 +107,14 @@ abstract final class SamplePortfolios {
   static final cashOnly = Portfolio(
     holdings: const [],
     cashEur: 150,
-    exchanges: [_bitvavo(ExchangeState.connected), _krakenOff],
+    exchanges: [_bitvavo(ExchangeState.connected), ..._othersOff],
     updatedAt: _synced,
   );
 
   /// No API key set up yet.
   static final notConfigured = Portfolio(
     holdings: const [],
-    exchanges: [_bitvavo(ExchangeState.notConfigured), _krakenOff],
+    exchanges: [_bitvavo(ExchangeState.notConfigured), ..._othersOff],
     updatedAt: _synced,
   );
 
@@ -129,7 +128,7 @@ abstract final class SamplePortfolios {
             'Bitvavo refused the API key. Check the key and secret, that the key has '
             'View access, and the IP whitelist. Bitvavo says: "No active API key found." (code 305).',
       ),
-      _krakenOff,
+      ..._othersOff,
     ],
     updatedAt: _synced,
   );

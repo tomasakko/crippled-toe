@@ -5,6 +5,7 @@ class ExchangeSetup {
     required this.name,
     required this.steps,
     required this.secretLabel,
+    this.keyLabel = 'API key',
   });
 
   /// The id the backend uses, e.g. `kraken`.
@@ -13,6 +14,9 @@ class ExchangeSetup {
 
   /// How to make a key that can only read.
   final List<String> steps;
+
+  /// The exchange's name for the public part of the key.
+  final String keyLabel;
 
   /// The exchange's name for the secret part of the key.
   final String secretLabel;
@@ -39,7 +43,20 @@ class ExchangeSetup {
     ],
   );
 
-  static const all = [bitvavo, kraken];
+  static const coinbase = ExchangeSetup(
+    id: 'coinbase',
+    name: 'Coinbase',
+    keyLabel: 'API key name',
+    secretLabel: 'Private key',
+    steps: [
+      'On portal.cdp.coinbase.com, sign in with your Coinbase account, then open API Keys › Secret API keys › Create API key.',
+      'Name it "Crippled Toe". Under API restrictions, tick only View. Leave Trade and Transfer off.',
+      'Under Advanced settings, choose ECDSA as the signature algorithm. The other one does not work here.',
+      'Create the key, then copy its name and the whole private key below, the BEGIN and END parts included.',
+    ],
+  );
+
+  static const all = [bitvavo, kraken, coinbase];
 
   /// Null for a source without a key, like the demo wallet.
   static ExchangeSetup? find(String id) {
