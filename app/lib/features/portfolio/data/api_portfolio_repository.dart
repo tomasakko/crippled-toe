@@ -1,3 +1,5 @@
+import 'package:http/http.dart' as http;
+
 import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
@@ -40,14 +42,26 @@ class ApiPortfolioRepository implements PortfolioRepository {
     required String apiKey,
     required String apiSecret,
   }) async {
-    final response = await _backend.putJson(
-      '/api/exchanges/${Uri.encodeComponent(exchangeId)}/credentials',
-      {'apiKey': apiKey, 'apiSecret': apiSecret},
+    _requireDone(
+      await _backend.putJson(_credentialsPath(exchangeId), {
+        'apiKey': apiKey,
+        'apiSecret': apiSecret,
+      }),
     );
+  }
+
+  @override
+  Future<void> disconnectExchange(String exchangeId) async =>
+      _requireDone(await _backend.delete(_credentialsPath(exchangeId)));
+
+  static String _credentialsPath(String exchangeId) =>
+      '/api/exchanges/${Uri.encodeComponent(exchangeId)}/credentials';
+
+  static void _requireDone(http.Response response) {
     if (response.statusCode == 204) return;
     throw ExchangeConnectException(
       BackendClient.problemDetail(response) ??
-          'The backend refused the key (HTTP ${response.statusCode}).',
+          'The backend refused this (HTTP ${response.statusCode}).',
     );
   }
 }

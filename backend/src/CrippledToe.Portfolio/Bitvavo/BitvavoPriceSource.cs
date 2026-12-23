@@ -9,12 +9,9 @@ namespace CrippledToe.Portfolio.Bitvavo;
 /// About 25 weight points for the tickers plus 1 per coin and chart, out of 1,000 a minute.
 /// </summary>
 internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoOptions> options, TimeProvider clock)
-    : IPriceSource, IPriceHistory
+    : IPriceHistory
 {
     private const int MaxParallelCandleRequests = 4;
-
-    // Enough daily candles to reach a year back, with a little slack.
-    private const int CandleLimit = 368;
 
     private readonly TimedCache _cache = new(clock);
 
@@ -29,16 +26,15 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
         using var gate = new SemaphoreSlim(MaxParallelCandleRequests);
         var quotes = await Task.WhenAll(symbols.Distinct(StringComparer.OrdinalIgnoreCase).Select(async symbol =>
         {
-            var market = $"{symbol.ToUpperInvariant()}-EUR";
+            var market = MarketOf(symbol);
             if (!tickers.TryGetValue(market, out var ticker)) return null;
-            var last = BitvavoClient.ParseNullableDecimal(ticker.Last);
-            if (last is not { } price || price <= 0) return null;
+            if (LastPrice(ticker) is not { } price) return null;
 
             await gate.WaitAsync(ct).ConfigureAwait(false);
             IReadOnlyList<Candle> candles;
             try
             {
-                candles = await GetCandlesAsync(market, DailyCandles, ct).ConfigureAwait(false);
+                candles = await GetCandlesAsync(market, CandlePlan.Year, ct).ConfigureAwait(false);
             }
             catch (ExchangeException)
             {
@@ -54,9 +50,9 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
                 Symbol: symbol.ToUpperInvariant(),
                 Name: names.GetValueOrDefault(symbol) ?? symbol.ToUpperInvariant(),
                 PriceEur: price,
-                Change1DPercent: PercentChange(BitvavoClient.ParseNullableDecimal(ticker.Open), price),
-                Change1WPercent: PercentChange(PriceAt(candles, now - TimeSpan.FromDays(7)), price),
-                Change1YPercent: PercentChange(PriceAt(candles, now - TimeSpan.FromDays(365)), price));
+                Change1DPercent: Candles.PercentChange(JsonText.ParseNullableDecimal(ticker.Open), price),
+                Change1WPercent: Candles.ChangeSince(candles, CandlePlan.Year, TimeSpan.FromDays(7), price, now),
+                Change1YPercent: Candles.ChangeSince(candles, CandlePlan.Year, TimeSpan.FromDays(365), price, now));
         })).ConfigureAwait(false);
 
         foreach (var quote in quotes)
@@ -66,40 +62,31 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
         return result;
     }
 
+    /// <summary>Whether Bitvavo trades this coin for euros. A stopped market stays in its list, without a price.</summary>
+    public async Task<bool> IsListedAsync(string symbol, CancellationToken ct) =>
+        (await GetTickersAsync(ct).ConfigureAwait(false)).GetValueOrDefault(MarketOf(symbol)) is { } ticker && LastPrice(ticker) is not null;
+
     public async Task<IReadOnlyList<PricePoint>> GetHistoryAsync(string symbol, HistoryRange range, CancellationToken ct)
     {
-        var market = $"{symbol.ToUpperInvariant()}-EUR";
-        var tickers = await GetTickersAsync(ct).ConfigureAwait(false);
-        if (!tickers.ContainsKey(market)) return [];
+        if (!await IsListedAsync(symbol, ct).ConfigureAwait(false)) return [];
 
-        var plan = range switch
-        {
-            HistoryRange.Day => DayCandles,
-            HistoryRange.Week => WeekCandles,
-            HistoryRange.Month => MonthCandles,
-            _ => DailyCandles,
-        };
-        var candles = await GetCandlesAsync(market, plan, ct).ConfigureAwait(false);
-        var from = clock.GetUtcNow() - plan.Span;
-        return [.. candles
-            .Where(c => c.Start >= from && c.Close > 0)
-            .OrderBy(c => c.Start)
-            .Select(c => new PricePoint(c.Start, c.Close))];
+        var plan = CandlePlan.For(range);
+        var candles = await GetCandlesAsync(MarketOf(symbol), plan, ct).ConfigureAwait(false);
+        return Candles.ToHistory(candles, plan, clock.GetUtcNow());
     }
 
-    /// <summary>Which candles to ask Bitvavo for, how far back they're shown, and how long they're reused.</summary>
-    private sealed record CandlePlan(string Interval, int Limit, TimeSpan Span, Func<BitvavoOptions, TimeSpan> CacheDuration);
+    private static decimal? LastPrice(Ticker24hDto ticker) =>
+        JsonText.ParseNullableDecimal(ticker.Last) is { } price && price > 0 ? price : null;
 
-    private static readonly CandlePlan DayCandles = new("15m", 96, TimeSpan.FromDays(1), _ => TimeSpan.FromMinutes(1));
-    private static readonly CandlePlan WeekCandles = new("1h", 168, TimeSpan.FromDays(7), _ => TimeSpan.FromMinutes(5));
-    private static readonly CandlePlan MonthCandles = new("4h", 180, TimeSpan.FromDays(30), _ => TimeSpan.FromMinutes(15));
-
-    // Also behind the 1W and 1Y change, so the year chart costs no extra request.
-    private static readonly CandlePlan DailyCandles = new("1d", CandleLimit, TimeSpan.FromDays(365), o => o.CandleCacheDuration);
+    private static string MarketOf(string symbol) => $"{symbol.ToUpperInvariant()}-EUR";
 
     private Task<IReadOnlyList<Candle>> GetCandlesAsync(string market, CandlePlan plan, CancellationToken ct) =>
-        _cache.GetOrAddAsync($"candles:{market}:{plan.Interval}", plan.CacheDuration(options.Value),
-            () => client.GetCandlesAsync(market, plan.Interval, plan.Limit, ct));
+        _cache.GetOrAddAsync($"candles:{market}:{plan.Interval}", plan.CacheDuration,
+            () => client.GetCandlesAsync(market, IntervalName(plan.Interval), plan.Count, ct));
+
+    /// <summary>Bitvavo's name for a candle length, e.g. <c>15m</c>, <c>4h</c> or <c>1d</c>.</summary>
+    private static string IntervalName(TimeSpan interval) =>
+        interval.TotalDays >= 1 ? $"{interval.Days}d" : interval.TotalHours >= 1 ? $"{interval.Hours}h" : $"{interval.Minutes}m";
 
     private Task<Dictionary<string, Ticker24hDto>> GetTickersAsync(CancellationToken ct) =>
         _cache.GetOrAddAsync("tickers", options.Value.TickerCacheDuration, async () =>
@@ -121,20 +108,4 @@ internal sealed class BitvavoPriceSource(BitvavoClient client, IOptions<BitvavoO
             return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // names fall back to the ticker
         }
     }
-
-    /// <summary>
-    /// Closing price of the newest whole day that ended at or before <paramref name="at"/>, or null when
-    /// the candles don't reach that far back (a coin listed recently). Days without trades have no candle.
-    /// </summary>
-    internal static decimal? PriceAt(IReadOnlyList<Candle> candlesNewestFirst, DateTimeOffset at)
-    {
-        foreach (var candle in candlesNewestFirst)
-        {
-            if (candle.Start + TimeSpan.FromDays(1) <= at) return candle.Close > 0 ? candle.Close : null;
-        }
-        return null;
-    }
-
-    internal static decimal? PercentChange(decimal? then, decimal now) =>
-        then is { } t && t > 0 ? Math.Round((now - t) / t * 100m, 2) : null;
 }

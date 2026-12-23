@@ -23,6 +23,29 @@ final portfolioProvider = FutureProvider<Portfolio>(
   (ref) => ref.watch(portfolioRepositoryProvider).fetchPortfolio(),
 );
 
+/// Hands keys to the backend and reads the wallet again after a change.
+final exchangeKeysProvider = Provider<ExchangeKeys>(ExchangeKeys.new);
+
+class ExchangeKeys {
+  const ExchangeKeys(this._ref);
+
+  final Ref _ref;
+
+  /// A form callback that connects [exchangeId] with the key and secret it gets.
+  Future<void> Function(String apiKey, String apiSecret) connectTo(String exchangeId) =>
+      (apiKey, apiSecret) async {
+        await _ref
+            .read(portfolioRepositoryProvider)
+            .connectExchange(exchangeId, apiKey: apiKey, apiSecret: apiSecret);
+        _ref.invalidate(portfolioProvider);
+      };
+
+  Future<void> disconnect(String exchangeId) async {
+    await _ref.read(portfolioRepositoryProvider).disconnectExchange(exchangeId);
+    _ref.invalidate(portfolioProvider);
+  }
+}
+
 /// The 1D / 1W / 1Y toggle on the portfolio screen.
 final changePeriodProvider = NotifierProvider<ChangePeriodNotifier, ChangePeriod>(
   ChangePeriodNotifier.new,
@@ -76,7 +99,7 @@ final livePricesProvider = StreamProvider<Map<String, PriceTick>>((ref) {
 }, retry: (_, _) => null);
 
 /// Price charts for a comma-separated set of tickers over one range. Read
-/// again when the screen refreshes (the backend caches Bitvavo's candles).
+/// again when the screen refreshes (the backend caches the candles).
 /// No automatic retry: a chart that can't load offers "Try again".
 final priceHistoryProvider = FutureProvider.autoDispose
     .family<PriceHistory, ({String symbols, HistoryRange range})>(

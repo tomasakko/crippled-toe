@@ -75,7 +75,7 @@ internal sealed partial class PortfolioService(
 
         if (quotes.Count > 0 && holdings.Any(h => h.PriceEur is null))
         {
-            warnings.Add("Some coins have no euro price on Bitvavo, so they are not in the total.");
+            warnings.Add("Some coins have no euro price on Bitvavo or Kraken, so they are not in the total.");
         }
 
         var total = holdings.Sum(h => h.ValueEur ?? 0) + cash;

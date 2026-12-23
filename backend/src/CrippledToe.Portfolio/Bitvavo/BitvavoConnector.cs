@@ -41,15 +41,15 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
             var entry = bySymbol.GetValueOrDefault(symbol) ?? new ExchangeBalance(symbol, 0);
             bySymbol[symbol] = entry with
             {
-                Available = entry.Available + BitvavoClient.ParseDecimal(b.Available),
-                InOrder = entry.InOrder + BitvavoClient.ParseDecimal(b.InOrder),
+                Available = entry.Available + JsonText.ParseDecimal(b.Available),
+                InOrder = entry.InOrder + JsonText.ParseDecimal(b.InOrder),
             };
         }
         foreach (var s in staking)
         {
             var symbol = s.Symbol.ToUpperInvariant();
             var entry = bySymbol.GetValueOrDefault(symbol) ?? new ExchangeBalance(symbol, 0);
-            bySymbol[symbol] = entry with { Staked = entry.Staked + BitvavoClient.ParseDecimal(s.Amount) };
+            bySymbol[symbol] = entry with { Staked = entry.Staked + JsonText.ParseDecimal(s.Amount) };
         }
 
         return [.. bySymbol.Values.Where(b => b.Total > 0)];
@@ -73,12 +73,12 @@ internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOpt
         if (!string.Equals(t.Type, "buy", StringComparison.OrdinalIgnoreCase)
             || !IsEuro(t.SentCurrency)
             || t.ReceivedCurrency is not { Length: > 0 } coin
-            || BitvavoClient.ReadTime(t.ExecutedAt) is not { } at)
+            || JsonText.ReadTime(t.ExecutedAt) is not { } at)
         {
             return null;
         }
-        var fees = IsEuro(t.FeesCurrency) ? BitvavoClient.ParseDecimal(BitvavoClient.ReadText(t.FeesAmount)) : 0;
-        return new ExchangeBuy(coin.ToUpperInvariant(), BitvavoClient.ParseDecimal(BitvavoClient.ReadText(t.SentAmount)) + fees, at);
+        var fees = IsEuro(t.FeesCurrency) ? JsonText.ParseDecimal(JsonText.ReadText(t.FeesAmount)) : 0;
+        return new ExchangeBuy(coin.ToUpperInvariant(), JsonText.ParseDecimal(JsonText.ReadText(t.SentAmount)) + fees, at);
     }
 
     private static bool IsEuro(string? currency) => string.Equals(currency, "EUR", StringComparison.OrdinalIgnoreCase);
