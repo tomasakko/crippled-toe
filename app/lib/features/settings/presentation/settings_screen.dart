@@ -8,8 +8,9 @@ import '../../picks/presentation/widgets/rules_summary.dart';
 import 'widgets/backend_panel.dart';
 import 'widgets/demo_panel.dart';
 import 'widgets/exchanges_panel.dart';
+import 'widgets/wallets_panel.dart';
 
-/// Settings: the money rules, the connected exchanges, and the backend connection and sign-in.
+/// Settings: the money rules, the connected exchanges, your own wallets, and the backend connection and sign-in.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -35,6 +36,7 @@ class SettingsScreen extends ConsumerWidget {
                     const DemoPanel()
                   else ...[
                     const ExchangesPanel(),
+                    const WalletsPanel(),
                     const BackendPanel(),
                   ],
                 ],

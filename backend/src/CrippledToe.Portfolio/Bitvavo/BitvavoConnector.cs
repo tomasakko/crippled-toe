@@ -8,7 +8,7 @@ namespace CrippledToe.Portfolio.Bitvavo;
 /// The key entered in the app wins over one in configuration (user secrets, environment).
 /// </summary>
 internal sealed class BitvavoConnector(BitvavoClient client, IOptions<BitvavoOptions> options, IExchangeCredentialStore store)
-    : IExchangeConnector
+    : IKeyedExchangeConnector
 {
     public const string ExchangeId = "bitvavo";
 
