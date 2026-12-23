@@ -2,51 +2,68 @@
 
 *(Say it fast: "crypto".)*
 
-A personal crypto helper: follow your Bitvavo wallet, read the news per coin summarised by an LLM,
-get euro-level suggestions that stay inside your own money rules, and set price alerts.
-Personal use and portfolio project.
+A personal crypto helper for Android, desktop and the web. It follows your Bitvavo wallet live, lets an LLM sum up the
+news per coin, suggests buy amounts that stay inside your own money rules, and warns you when a coin hits your price.
 
-## Status
+![Portfolio on desktop: profit and loss, allocation donut and a list of coins with live prices](docs/images/desktop-portfolio.webp)
 
-Phases 1 to 6 are done (design, foundation, portfolio, live prices, news, price alerts); phase 7 adds releases and a
-login. See [CLAUDE.md](CLAUDE.md) for the full plan of action, decisions and current status.
+| Portfolio | News and AI take | Picks | Price chart |
+|---|---|---|---|
+| ![Portfolio on a phone](docs/images/phone-portfolio.webp) | ![Bitcoin news with an AI summary, good and bad news](docs/images/phone-news.webp) | ![Suggested amounts within a monthly budget](docs/images/phone-picks.webp) | ![Bitcoin price chart](docs/images/phone-chart.webp) |
 
-## Start it on your PC
+*All screenshots show the built-in demo mode: made-up wallet and news, simulated prices.*
 
-Double-click **`start.bat`** in the repo folder (Windows). It updates the code from `main` (skipped when you have local
-changes or are on another branch), starts the backend in its own window, waits until it answers on
-`http://localhost:5080`, then runs the desktop app. Closing the app stops the backend too. Needs Git, the .NET 10 SDK and
-Flutter on your PATH.
+## What it does
 
-**With your phone:** double-click **`start-phone.bat`** instead. It does the same, but the backend also listens on your
-home network, and it prints the server address for the app's Settings › Backend. Set a backend password first
-(`Auth:Password`, see [backend/README.md](backend/README.md)); without one the backend refuses other devices.
+- **Live portfolio.** Holdings from Bitvavo through a view-only key, with profit and loss over a day, week or year.
+  Prices stream in over SignalR.
+- **News you can check.** Free feeds (publishers, Google News, YouTube, forums) are merged and deduplicated per coin.
+  Claude Haiku 5.5 writes a short take, and every linked claim opens the article it came from. It also says where
+  sources disagree.
+- **Picks inside your rules.** Plain, tested code sets every euro amount from your budget, limits and cool-downs. The
+  LLM only judges the news. Each pick shows its counterpoint and is checked against the price a week later.
+- **Price alerts** by push notification and in every open app.
+- **Information-only mode** without buy amounts, meant for a public release, where concrete advice falls under the
+  EU's MiCA rules.
 
-**Without your PC:** double-click **`deploy.bat`** to put the backend on your own small server, or to update it there. See
-"Your own server" in [backend/README.md](backend/README.md). After that, `start.bat` only starts the app.
+## How it's built
 
-From a terminal, `start.bat -Demo` uses the demo wallet (sample coins at real prices) and `start.bat -NoPull` skips the
-update. The script itself is `tools/start/start.ps1`.
+```mermaid
+flowchart LR
+  subgraph App["Flutter app: Android, desktop, web"]
+    UI[Riverpod · go_router · feature-first]
+  end
+  subgraph API["ASP.NET Core backend"]
+    Portfolio & Live[Live prices] & News & Picks & Alerts
+  end
+  UI -- "HTTPS + SignalR" --> API
+  Portfolio & Live --> Bitvavo[(Bitvavo)]
+  News --> Feeds[(RSS and news feeds)]
+  News --> Claude[(Claude Haiku 5.5)]
+  Alerts --> FCM[(Firebase push)]
+  API --> PG[(Postgres)]
+  Suite[App suite: tokens and shared widgets] --> UI
+```
 
-## Releases
-
-Every change on `main` builds a [GitHub Release](../../releases) (`.github/workflows/release.yml`) with:
-
-| File | What |
+| Part | Choice |
 |---|---|
-| `crippled-toe.apk` | The Android app. Install it on the phone (allow "install unknown apps" once). |
-| `crippled-toe-web.zip` | The web version, with Widgetbook under `/widgetbook/`. |
-| `crippled-toe-backend-win-x64.zip` / `-linux-x64.zip` | The backend; needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run `CrippledToe.Api.exe --urls http://localhost:5080`. |
+| App | Flutter, Riverpod, go_router, Widgetbook for every component |
+| Backend | ASP.NET Core (.NET 10) minimal APIs, SignalR, a built-in Postgres |
+| Design | Figma, then design tokens from the shared [app suite](https://github.com/tomasakko/app-suite) |
+| Quality | GitHub Actions: format, analyze, tests and an APK build on every pull request |
 
-Optional repository secrets turn on more, all free:
+The choices behind it, and what they cost, are in **[docs/architecture.md](docs/architecture.md)**.
 
-| Secret / variable | Effect |
-|---|---|
-| `GOOGLE_SERVICES_JSON` (contents of `google-services.json`) | Push notifications in the APK. |
-| `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | A fixed signing key, so a new APK installs over the old one. Without them each build is signed with that runner's debug key and the old app must be uninstalled first. Make one with `keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias crippled-toe`, then `base64 -w0 release.jks`. |
-| `FIREBASE_SERVICE_ACCOUNT` + variable `FIREBASE_PROJECT_ID` | Deploys the web version and Widgetbook to Firebase Hosting (`https://<project>.web.app`, Spark plan). |
-| Variable `API_BASE_URL` | The backend address the builds start with (default `http://localhost:5080`; changeable in the app). |
-| Variable `RECOMMENDATIONS` = `false` | Builds the information-only APK and web version (no picks, money rules or euro amounts), as a public release needs under MiCA. See backend/README.md. |
+## Try it
+
+The demo needs only [Flutter](https://docs.flutter.dev/get-started/install), no backend and no keys:
+
+```sh
+cd app
+flutter run -d chrome --dart-define=DEMO_DATA=true
+```
+
+To run the whole thing, see [docs/running.md](docs/running.md).
 
 ## Layout
 
@@ -54,6 +71,7 @@ Optional repository secrets turn on more, all free:
 |---|---|
 | `app/` | Flutter app: Riverpod, go_router, feature-first, cyber theme from the app suite |
 | `backend/` | ASP.NET Core API + the free RSS news reader |
+| `docs/` | Architecture, and how to run and release it |
 | `.github/workflows/` | CI (format, analyze, test, APK build) and the release workflow |
 | `tools/start/` | The script behind `start.bat` |
 | `tools/llm-test/` | Side-by-side test of shortlisted LLMs on real headlines (needs your own API keys, run locally) |
@@ -61,9 +79,13 @@ Optional repository secrets turn on more, all free:
 Design tokens and shared components live in the app suite, [`tomasakko/app-suite`](https://github.com/tomasakko/app-suite),
 shared with Dragon These Dungeons and future apps.
 
-## Stack
+[app/README.md](app/README.md) and [backend/README.md](backend/README.md) go into detail; [CLAUDE.md](CLAUDE.md) holds
+the plan, the decisions and the current status.
 
-Flutter · Riverpod · Widgetbook · ASP.NET Core · SignalR · Postgres · Firebase Cloud Messaging · GitHub Actions
+## Built with AI
+
+The code is written together with Claude Code. The plan, the product decisions and the design direction are Toma's;
+every change goes through a pull request with automated checks.
 
 ## Disclaimer
 

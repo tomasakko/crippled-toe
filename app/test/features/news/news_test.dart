@@ -201,9 +201,9 @@ void main() {
     expect(find.text('You hold €1,839.83 · 3 articles'), findsOneWidget);
     expect(find.text('▲ POSITIVE'), findsOneWidget);
     expect(find.textContaining('Sources disagree'), findsOneWidget);
-    // The pick for this coin: steady buying inside the Starter rules.
+    // The pick for this coin: already at its max inside the Starter rules.
     expect(find.byKey(const Key('suggested-amount')), findsOneWidget);
-    expect(find.text('€30'), findsOneWidget);
+    expect(find.text('€0'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.byKey(const Key('article-2')),

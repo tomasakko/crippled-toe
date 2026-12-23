@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../picks/presentation/picks_providers.dart';
 import '../../picks/presentation/widgets/rules_summary.dart';
 import 'widgets/backend_panel.dart';
+import 'widgets/demo_panel.dart';
 
 /// Settings: the backend connection and sign-in, and the money rules.
 class SettingsScreen extends ConsumerWidget {
@@ -28,7 +30,7 @@ class SettingsScreen extends ConsumerWidget {
                     MoneyRulesPanel(rules: rules.rules, isSet: rules.isSet),
                     const SizedBox(height: Tokens.space5),
                   ],
-                  const BackendPanel(),
+                  if (AppConfig.demoData) const DemoPanel() else const BackendPanel(),
                 ],
               ),
             ),
