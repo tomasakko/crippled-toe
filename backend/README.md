@@ -75,8 +75,8 @@ expire after 90 days (`Auth:SessionLifetime`) and carry a fingerprint of the pas
 every device out**.
 
 **Setup mode:** without a password, only calls from this machine (loopback) get in, without login, so the desktop app
-keeps working out of the box. Set a password before anything else can reach the backend, and always before putting it
-behind a reverse proxy (a proxy on the same machine looks like loopback).
+keeps working out of the box. Set a password before anything else can reach the backend. Behind a proxy on the same
+machine the backend uses the client address the proxy passes on (`X-Forwarded-For`), for this and for rate limits.
 
 ### Using the backend from a phone or the web version
 
@@ -87,7 +87,39 @@ behind a reverse proxy (a proxy on the same machine looks like loopback).
 3. In the app: Settings › Backend › Server address `http://192.168.1.20:5080`, then sign in.
 4. For the hosted web version also allow its origin: `--Cors:Origins:0 https://<project>.web.app`.
 
-Plain http is fine on a home network for now; use https once the backend is hosted.
+Plain http is fine on a home network; away from home the backend runs on its own server with https:
+
+## Your own server
+
+`deploy.bat` in the repo folder puts the backend on a small Linux server (Debian 12/13 or Ubuntu 24.04, 2 GB memory is
+plenty), so the app and alerts work without your PC. Run it again to update; the old version comes back by itself when
+the new one doesn't start.
+
+**Once:**
+
+1. Order a server with its own IPv4 address, e.g. netcup's
+   [VPS nano](https://www.netcup.com/en/server/vps/vps-nano-g11.5s-iv-6m-nue). You get its IP address and root password by email.
+2. Get a free name for it at [duckdns.org](https://www.duckdns.org): sign in, pick a name, put the server's IP address
+   in **current ip** and press **update ip**. https needs a name.
+3. Set a backend password of at least 12 characters on your PC (see Login above), if you haven't yet.
+4. Double-click `deploy.bat` and give it the name (`<yours>.duckdns.org`) and, once, the root password.
+5. In the app on every device: Settings › Backend › Server address `https://<yours>.duckdns.org`, then sign in.
+6. Make a new **View access only** key at Bitvavo with the server's IP address in the IP whitelist, and enter it in the
+   app. Then delete the old key.
+
+**What it sets up** (`tools/server/install.sh`): the backend as a service that restarts by itself, under its own user
+with few rights; [Caddy](https://caddyserver.com) in front with automatic https; a firewall that only lets SSH and web
+traffic in; SSH by key only; automatic security updates (restarting at 04:30 when needed).
+
+- **Settings** are your PC's user secrets (password, Anthropic key, Firebase), sent on every deploy to
+  `/etc/crippled-toe`. Change them on the PC and deploy again.
+- **Data** (alerts, money rules, news, the exchange key) is in `/var/lib/crippled-toe`, readable by the backend only.
+  Linux has no DPAPI, so the key that decrypts the exchange key is in that folder too: that is why the Bitvavo key
+  must be view-only and tied to the server's IP. Alerts and rules on your PC don't move along; set them again.
+- **Backups:** turn on the provider's daily backups; the script makes none.
+- `start.bat` only starts the app from then on, against the server (`-Demo` and `start-phone.bat` still use this PC).
+  To go back to a backend on this PC, delete `%LOCALAPPDATA%\CrippledToe\server-address.txt`.
+- Logs: `ssh -i ~/.ssh/crippled_toe root@<yours>.duckdns.org journalctl -u crippled-toe -n 100`.
 
 ## Live prices (phase 4)
 
@@ -144,7 +176,7 @@ Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint ne
 
 1. On bitvavo.com (website, not the app), turn on two-factor login, then **Settings › API › Add new API key**.
 2. Name it "Crippled Toe" and tick **View access only**. Leave Trade and Withdraw off. The IP whitelist is optional
-   for now (the backend runs on your own PC); set it once the backend has a fixed server IP (phase 7).
+   while the backend runs on your own PC; with your own server, enter that server's IP address.
 3. Confirm with your 2FA code and copy the key and the secret. The secret is shown only once.
 4. Start the backend (`dotnet run --project src/CrippledToe.Api`), open the app and paste both into the
    **Connect Bitvavo** form on the portfolio screen.
@@ -152,8 +184,8 @@ Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint ne
 The app sends the key once to `PUT /api/exchanges/bitvavo/credentials` and never keeps it. The backend checks it
 with a signed `/balance` call first; a refused key is not stored and the form shows Bitvavo's reason. An accepted
 key is encrypted with ASP.NET Core Data Protection (DPAPI on Windows, keys in your user profile) and saved to
-`%LOCALAPPDATA%\CrippledToe\exchange-credentials.json` (`Exchanges:DataDirectory` to change the folder). The file
-is useless on another machine or user account. When the portfolio shows a rejected key, the app offers a
+`%LOCALAPPDATA%\CrippledToe\exchange-credentials.json` (`Exchanges:DataDirectory` to change the folder). On Windows
+the file is useless on another machine or user account. When the portfolio shows a rejected key, the app offers a
 form to enter a new one.
 
 Without the app, a key in configuration still works, and a key entered in the app wins over it:

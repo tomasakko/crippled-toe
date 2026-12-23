@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace CrippledToe.Api;
@@ -35,12 +36,17 @@ internal static class ApiSecurity
             o.AddPolicy(NewsPolicy, context =>
                 RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(NewsReadsPerMinute)));
         });
+        // Only a proxy on this machine is believed (the default), so nobody can make up an address.
+        services.Configure<ForwardedHeadersOptions>(o =>
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
         services.AddHsts(o => o.MaxAge = TimeSpan.FromDays(365));
         return services;
     }
 
     public static WebApplication UseApiSecurity(this WebApplication app)
     {
+        // First: https redirects, rate limits and setup mode all need the real client behind the proxy.
+        app.UseForwardedHeaders();
         if (!app.Environment.IsDevelopment())
         {
             app.UseHsts();
