@@ -11,8 +11,8 @@ Flutter on your PATH.
 home network, and it prints the server address for the app's Settings › Backend. Set a backend password first
 (`Auth:Password`, see [backend/README.md](../backend/README.md)); without one the backend refuses other devices.
 
-**Without your PC:** double-click **`deploy.bat`** to put the backend on your own small server, or to update it there. See
-"Your own server" in [backend/README.md](../backend/README.md). After that, `start.bat` only starts the app.
+**Without your PC:** double-click **`deploy.bat`** to put the backend on your own small server or a Raspberry Pi at home,
+or to update it there. See "Your own server" and "On a Raspberry Pi" in [backend/README.md](../backend/README.md). After that, `start.bat` only starts the app.
 
 From a terminal, `start.bat -Demo` uses the demo wallet (sample coins at real prices) and `start.bat -NoPull` skips the
 update. The script itself is `tools/start/start.ps1`.
@@ -27,7 +27,7 @@ Release › Run workflow. Each release holds:
 |---|---|
 | `crippled-toe.apk` | The Android app. Install it on the phone (allow "install unknown apps" once). |
 | `crippled-toe-web.zip` | The web version, with Widgetbook under `/widgetbook/`. |
-| `crippled-toe-backend-win-x64.zip` / `-linux-x64.zip` | The backend; needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run `CrippledToe.Api.exe --urls http://localhost:5080`. |
+| `crippled-toe-backend-win-x64.zip` / `-linux-x64.zip` / `-linux-arm64.zip` (Raspberry Pi) | The backend; needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Run `CrippledToe.Api.exe --urls http://localhost:5080`. |
 
 Optional repository secrets turn on more, all free:
 
