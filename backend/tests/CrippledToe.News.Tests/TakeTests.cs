@@ -116,6 +116,40 @@ public class TakeTests
     }
 
     [Fact]
+    public async Task Claude_is_sent_a_schema_with_references_only_to_its_definitions()
+    {
+        var fake = new FakeClaude("""{"summary":"Quiet week.","sentiment":"mixed","links":[],"upsides":[],"downsides":[],"disagreements":[]}""");
+        using var summarizer = Claude(fake);
+
+        await summarizer.SummarizeAsync(Bitcoin, TwoArticles);
+
+        // The API refuses a schema with any other reference, and then every take fails.
+        var schema = Assert.Single(fake.Requests)["output_config"]!["format"]!["schema"]!;
+        var references = References(schema).ToList();
+        Assert.NotEmpty(references);
+        Assert.All(references, r =>
+        {
+            Assert.StartsWith("#/$defs/", r, StringComparison.Ordinal);
+            Assert.NotNull(schema["$defs"]![r["#/$defs/".Length..]]);
+        });
+    }
+
+    private static IEnumerable<string> References(JsonNode? node) => node switch
+    {
+        JsonObject o => o.SelectMany(p => p.Key == "$ref" ? [(string)p.Value!] : References(p.Value)),
+        JsonArray a => a.SelectMany(References),
+        _ => [],
+    };
+
+    [Fact]
+    public async Task Claude_reply_that_is_not_json_is_a_summarizer_error()
+    {
+        using var summarizer = Claude(new FakeClaude("not json"));
+
+        await Assert.ThrowsAsync<SummarizerException>(() => summarizer.SummarizeAsync(Bitcoin, TwoArticles));
+    }
+
+    [Fact]
     public async Task Claude_take_drops_unknown_article_numbers_and_unknown_sentiment()
     {
         var fake = new FakeClaude("""{"summary":"Quiet week.","sentiment":"bullish","disagreements":[{"point":"Made up","articles":[7,1,1]}]}""");
