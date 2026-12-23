@@ -8,6 +8,7 @@ import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart
 import 'package:crippled_toe/features/portfolio/domain/price_history.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
+import 'package:crippled_toe/features/portfolio/presentation/trade_year_sheet.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/add_wallet_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/allocation_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/coin_row.dart';
@@ -244,6 +245,18 @@ final portfolioFolder = wb.WidgetbookFolder(
           name: 'First day',
           builder: (context) => _padded(
             WalletHistoryPanel(points: SamplePortfolios.walletHistory(_chartEnd).take(1).toList()),
+          ),
+        ),
+      ],
+    ),
+    wb.WidgetbookComponent(
+      name: 'TradeYearSheet',
+      useCases: [
+        wb.WidgetbookUseCase(
+          name: 'A year with trades',
+          builder: (context) => ProviderScope(
+            overrides: [portfolioRepositoryProvider.overrideWithValue(SamplePortfolioRepository())],
+            child: const TradeYearSheet(),
           ),
         ),
       ],

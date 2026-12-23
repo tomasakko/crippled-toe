@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'holding.dart';
 import 'price_history.dart';
+import 'trade_year.dart';
 import 'wallet_address.dart';
 
 /// Where holdings come from. The app asks the backend, which merges every
@@ -14,6 +17,12 @@ abstract interface class PortfolioRepository {
 
   /// What the whole wallet was worth on every saved day, oldest first.
   Future<List<PricePoint>> fetchWalletHistory();
+
+  /// Everything bought and sold for euros in [year]. Throws [BackendUnavailableException] when it can't be read.
+  Future<TradeYear> fetchTradeYear(int year);
+
+  /// [year] as an Excel file. Throws [BackendUnavailableException] when it can't be made.
+  Future<Uint8List> exportTradeYear(int year);
 
   /// Hands an API key to the backend, which checks it with the exchange and
   /// stores it encrypted. Throws [ExchangeConnectException] when it's refused.

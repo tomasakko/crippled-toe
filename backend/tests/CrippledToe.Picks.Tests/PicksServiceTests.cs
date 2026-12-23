@@ -23,7 +23,7 @@ public sealed class PicksServiceTests : IDisposable
     [Fact]
     public async Task A_buy_last_week_counts_for_the_monthly_steady_buy_but_not_for_the_weekly_budget()
     {
-        _wallet.Buys = [new ExchangeBuy("BTC", 10m, _clock.GetUtcNow().AddDays(-10))];
+        _wallet.Trades = [new ExchangeTrade(TradeSide.Buy, "BTC", 0.0001m, 10m, 0, _clock.GetUtcNow().AddDays(-10))];
         using var service = Service(MoneyRules.Starter with { BudgetPeriod = BudgetPeriod.Week, SteadyBuyingFrequency = BuyFrequency.Month });
 
         var result = await service.GetAsync();
@@ -36,7 +36,7 @@ public sealed class PicksServiceTests : IDisposable
     [Fact]
     public async Task Steady_buying_without_a_budget_stops_once_bought()
     {
-        _wallet.Buys = [new ExchangeBuy("BTC", 10m, _clock.GetUtcNow().AddHours(-1))];
+        _wallet.Trades = [new ExchangeTrade(TradeSide.Buy, "BTC", 0.0001m, 10m, 0, _clock.GetUtcNow().AddHours(-1))];
         using var service = Service(MoneyRules.Starter with { BudgetPeriod = BudgetPeriod.None });
 
         var result = await service.GetAsync();
@@ -101,7 +101,7 @@ public sealed class PicksServiceTests : IDisposable
 
     private sealed class FakeWallet : IPortfolioService
     {
-        public IReadOnlyList<ExchangeBuy> Buys { get; set; } = [];
+        public IReadOnlyList<ExchangeTrade> Trades { get; set; } = [];
         public string? Error { get; set; }
         public IReadOnlyList<string> Held { get; set; } = [];
 
@@ -110,8 +110,8 @@ public sealed class PicksServiceTests : IDisposable
             [.. Held.Select(s => new HoldingDto(s, s, 1, 1, 0, 0, 10, 10, null, null, null, ["kraken"]))],
             [new ExchangeStatusDto("bitvavo", "Bitvavo", Error is null ? ExchangeState.Connected : ExchangeState.Error, null, Error)], []));
 
-        public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) =>
-            Task.FromResult(new BuyHistory([.. Buys.Where(b => b.At >= since)], []));
+        public Task<TradeHistory> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct) =>
+            Task.FromResult(new TradeHistory([.. Trades.Where(t => t.At >= from)], []));
     }
 
     private sealed class NoPrices : IPriceSource

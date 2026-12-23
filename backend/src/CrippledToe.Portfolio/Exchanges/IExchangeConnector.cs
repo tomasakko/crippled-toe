@@ -23,11 +23,12 @@ public interface IExchangeConnector
     Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct);
 
     /// <summary>
-    /// Coins bought with euros since <paramref name="since"/>, so picks know how much of this period's budget is spent.
-    /// Sources without a trade history return none. Throws <see cref="ExchangeException"/> like <see cref="GetBalancesAsync"/>.
+    /// Coins bought and sold for euros from <paramref name="from"/> up to <paramref name="until"/> (now when null); a few just
+    /// outside may come along. Swaps between coins are left out, and sources without a trade history return none.
+    /// Throws <see cref="ExchangeException"/> like <see cref="GetBalancesAsync"/>.
     /// </summary>
-    Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<ExchangeBuy>>([]);
+    Task<ExchangeTrades> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct) =>
+        Task.FromResult(ExchangeTrades.None);
 }
 
 /// <summary>A source that needs an API key from the user.</summary>

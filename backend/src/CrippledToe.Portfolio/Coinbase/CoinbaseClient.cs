@@ -114,5 +114,4 @@ internal sealed record TransactionDto(
 
 internal sealed record FillDto(
     [property: JsonPropertyName("product_id")] string? ProductId,
-    [property: JsonPropertyName("order_side")] string? Side,
     JsonElement Commission);

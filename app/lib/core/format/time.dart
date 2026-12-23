@@ -1,3 +1,16 @@
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// Day and local time, for lists within one year: `3 Mar, 09:05`.
+String formatDayAndTime(DateTime moment) {
+  final local = moment.toLocal();
+  String twoDigits(int value) => value.toString().padLeft(2, '0');
+  return '${local.day} ${_months[local.month - 1]}, '
+      '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
+}
+
 /// "just now", "2 min ago", "3 h ago", "2 days ago".
 String formatAgo(DateTime then, DateTime now) {
   final d = now.difference(then);

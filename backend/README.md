@@ -54,6 +54,8 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /api/picks` | `{ madeAt, rules, rulesSet, suggestedTotalEur, picks, warnings }`. Each pick: `action` buy/hold, `suggestedEur`, `isHeld` (false = "Start with"), `isSteadyBuy`, `confidence`, `reason`, `ruleNote`, `counterpoint`, `sources`. Cached 15 minutes; the first call reads every coin's news (up to a minute or two). |
 | `GET /api/picks/history` | `{ scores, recent }`: how the picks did after 7 and after 30 days, next to Bitcoin and Ethereum, and the latest 100 logged picks (first one per coin per day). |
 | `GET /api/portfolio/history` | `{ days: [{ readAt, totalEur }] }`: what the wallet was worth on every saved day, oldest first. |
+| `GET /api/portfolio/years/{year}` | `{ year, spentEur, receivedEur, feesEur, coins, trades, warnings }`: every coin bought and sold for euros in that year (this one and the five before it), fees included, with totals and the average buy price per coin. `warnings` says which trades are missing. |
+| `GET /api/portfolio/years/{year}/export` | The same year as an Excel file, plus the wallet at the start and end of it (see "Year export"). |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
@@ -253,6 +255,20 @@ Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint ne
 reading of each day in the backend's own time zone (checked every 10 minutes), so on a server that is the value just
 after midnight, also on 1 January. A day is only saved when every connected exchange answered with prices, and never
 with the demo wallet. Days the backend was off are missing. `GET /api/portfolio/history` gives the totals.
+
+### Year export
+
+The app shows buys and sells per year (the receipt button on the portfolio screen) and saves a year as an Excel file with
+four sheets: a summary, totals per coin, every trade, and the wallet at both ends of the year. That is what the Dutch tax
+office [asks for](https://www.belastingdienst.nl/wps/wcm/connect/nl/werk-en-inkomen/content/aangifte-doen-en-belasting-betalen-met-cryptos):
+the value on 1 January and, for the actual return, the value on 31 December and all purchases and sales. It is an overview, not tax advice.
+
+- The wallet values come from the wallet history, so the backend has to run on 1 January. A missing day is named in the file.
+- Not in it: swaps between coins, staking rewards, deposits and withdrawals.
+- Most that is read per year: 2,000 buys and 2,000 sales on Bitvavo, about 125 trades on Kraken (its rate limit), and on
+  Coinbase the latest 1,000 transactions per coin. Beyond that the app and the file say that the oldest are missing.
+- Not yet checked with real trades: whether Bitvavo's `receivedAmount` of a sale is before the fee (assumed here), and
+  whether a simple Coinbase trade already counts its fee.
 
 ### Connecting Bitvavo (view-only key)
 
@@ -457,7 +473,7 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
   what you bought in its own period: with a monthly budget and weekly buys that is the month (4 buys at once),
   otherwise the week or month you picked, also with a weekly budget or none.
 - **What you already bought counts:** euros spent on buys since the period started (1st of the month or Monday,
-  the backend's local time; Bitvavo `/account/history?type=buy`, euros sent plus euro fees) come off the budget,
+  the backend's local time; from the same trade history as the year export, fees included) come off the budget,
   the big/small split and steady buying. A source whose history can't be read gives a warning.
 - **Limits, in order:** cool-down after a day's jump, max in one coin (of the money in coins plus what is left of
   this period's budget), the big/small coin split of the budget, then the smallest buy (a small signal rounds up to it when

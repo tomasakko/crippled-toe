@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -50,6 +51,10 @@ class BackendClient {
   /// GETs [path] and decodes the JSON array, or throws [BackendUnavailableException].
   Future<List<dynamic>> getJsonList(String path, {Duration timeout = defaultTimeout}) async =>
       _decoded<List<dynamic>>(await _getOk(path, timeout));
+
+  /// GETs [path] and returns the file as it is, or throws [BackendUnavailableException].
+  Future<Uint8List> getBytes(String path, {Duration timeout = defaultTimeout}) async =>
+      (await _getOk(path, timeout)).bodyBytes;
 
   Future<http.Response> _getOk(String path, Duration timeout) async {
     final response = await send(

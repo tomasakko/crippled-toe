@@ -93,7 +93,7 @@ public sealed class KrakenTests
     }
 
     [Fact]
-    public async Task Buys_count_trades_and_instant_buys_with_their_euro_fees()
+    public async Task Trades_and_instant_buys_count_with_their_euro_fees()
     {
         var kraken = new FakeKrakenHandler()
             .On("Ledgers", """
@@ -111,13 +111,17 @@ public sealed class KrakenTests
                 """);
         await using var sp = await ConnectedAsync(kraken);
 
-        var history = await sp.GetRequiredService<IPortfolioService>().GetBuysAsync(Now - TimeSpan.FromDays(9), CancellationToken.None);
+        var history = await sp.GetRequiredService<IPortfolioService>().GetTradesAsync(DateTimeOffset.FromUnixTimeSeconds(1765400000), Now, CancellationToken.None);
 
         Assert.Empty(history.Warnings);
-        Assert.Equal([("BTC", 20.08m), ("KAS", 10m)], history.Buys.Select(b => (b.Symbol, b.SpentEur)));
-        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1765400000), history.Buys[0].At);
+        Assert.Equal(
+            [(TradeSide.Buy, "KAS", 400m, 10m), (TradeSide.Sell, "ETH", 0.02m, 49.8m), (TradeSide.Buy, "BTC", 0.00025m, 20.08m)],
+            history.Trades.Select(t => (t.Side, t.Symbol, t.Amount, t.TotalEur)));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1765400000), history.Trades[^1].At);
         var pages = kraken.Requests.Where(r => r.Path == "/0/private/Ledgers").Select(r => r.Body).ToList();
         Assert.Contains("type=trade%2Csale", pages[0], StringComparison.Ordinal);
+        Assert.Contains("start=1765399999", pages[0], StringComparison.Ordinal);
+        Assert.Contains($"end={Now.ToUnixTimeSeconds()}", pages[0], StringComparison.Ordinal);
         Assert.Contains("cursor=page%20two", pages[1], StringComparison.Ordinal);
     }
 
