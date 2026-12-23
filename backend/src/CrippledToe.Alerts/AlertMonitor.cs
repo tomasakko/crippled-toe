@@ -1,4 +1,3 @@
-using System.Globalization;
 using CrippledToe.Alerts.Push;
 using CrippledToe.Portfolio.Live;
 using Microsoft.Extensions.Hosting;
@@ -42,7 +41,7 @@ internal sealed partial class AlertMonitor(
         {
             do
             {
-                await CheckAsync(stoppingToken).ConfigureAwait(false);
+                await TryCheckAsync(stoppingToken).ConfigureAwait(false);
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
         }
@@ -53,6 +52,19 @@ internal sealed partial class AlertMonitor(
         finally
         {
             prices.Unwatch(WatcherId);
+        }
+    }
+
+    /// <summary>A failed pass (e.g. storage is down) is logged and the next one tries again; it must never stop the backend.</summary>
+    internal async Task TryCheckAsync(CancellationToken ct)
+    {
+        try
+        {
+            await CheckAsync(ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogCheckFailed(logger, ex);
         }
     }
 
@@ -74,7 +86,7 @@ internal sealed partial class AlertMonitor(
                 {
                     await notifier.NotifyAsync(fired, ct).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     // One broken channel (e.g. FCM down) must not stop the others or the monitor.
                     LogNotifyFailed(logger, ex, notifier.GetType().Name);
@@ -85,6 +97,9 @@ internal sealed partial class AlertMonitor(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Alert fired: {Symbol} {Direction} {Target} at {Price}.")]
     private static partial void LogFired(ILogger logger, string symbol, AlertDirection direction, decimal target, decimal price);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Checking the price alerts failed; trying again on the next pass.")]
+    private static partial void LogCheckFailed(ILogger logger, Exception ex);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not send an alert through {Notifier}.")]
     private static partial void LogNotifyFailed(ILogger logger, Exception ex, string notifier);
@@ -98,11 +113,9 @@ internal sealed class PushAlertNotifier(IPushSender push) : IAlertNotifier
         var price = alert.TriggeredPriceEur ?? alert.TargetEur;
         var side = alert.Direction == AlertDirection.Above ? "above" : "below";
         var message = new PushMessage(
-            $"{alert.Symbol} is {side} {Euro(alert.TargetEur)}",
-            $"{alert.Symbol} is now {Euro(price)}. This alert is now off; switch it on again in Alerts.",
+            $"{alert.Symbol} is {side} {EuroPrice.Format(alert.TargetEur)}",
+            $"{alert.Symbol} is now {EuroPrice.Format(price)}. This alert is now off; you can switch it on again once the price has moved back.",
             new Dictionary<string, string> { ["alertId"] = alert.Id.ToString(), ["symbol"] = alert.Symbol });
         return push.SendAsync(message, ct);
     }
-
-    private static string Euro(decimal amount) => "€" + amount.ToString(amount < 1 ? "0.####" : "#,0.##", CultureInfo.InvariantCulture);
 }

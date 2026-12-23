@@ -99,16 +99,16 @@ class BackendClient {
   /// Runs a request, turning "backend not running" into [BackendUnavailableException]
   /// and "not signed in" into [BackendLoginRequiredException].
   Future<http.Response> send(Future<http.Response> Function() request, Duration timeout) async {
+    final http.Response response;
     try {
-      final response = await request().timeout(timeout);
-      if (response.statusCode == _unauthorized) throw const BackendLoginRequiredException();
-      return response;
+      response = await request().timeout(timeout);
     } on TimeoutException {
       throw BackendUnavailableException(
         'The backend at $baseUrl took too long to answer.',
         hint: 'Check that it is running, then try again.',
       );
-    } on http.ClientException {
+    } on Exception {
+      // Not only http.ClientException: a refused certificate is a HandshakeException.
       throw BackendUnavailableException(
         "Can't reach the backend at $baseUrl.",
         hint:
@@ -116,6 +116,8 @@ class BackendClient {
             'then pull down to refresh.',
       );
     }
+    if (response.statusCode == _unauthorized) throw const BackendLoginRequiredException();
+    return response;
   }
 
   /// The `detail` of an RFC 7807 problem response, if there is one.

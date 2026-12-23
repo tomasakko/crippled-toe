@@ -24,9 +24,8 @@ class _MaxRowsListState extends State<MaxRowsList> {
   final _firstHidden = GlobalKey();
   final _scroll = ScrollController();
 
-  /// Height of the first rows, measured after they are laid out once.
+  /// Height of the first rows, measured after each layout: it changes with the window and the text size.
   double? _height;
-  int? _measuredFor;
 
   @override
   void dispose() {
@@ -50,23 +49,25 @@ class _MaxRowsListState extends State<MaxRowsList> {
     );
     if (!_overflows) return column;
 
-    final height = _height;
-    if (height == null || _measuredFor != widget.children.length) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-      return column;
-    }
-    return SizedBox(
-      height: height,
-      child: Scrollbar(
-        controller: _scroll,
-        thumbVisibility: true,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          // Keeps the scrollbar clear of the rows' buttons.
-          padding: const EdgeInsets.only(right: Tokens.space4),
-          child: column,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, _) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+        final height = _height;
+        if (height == null) return column;
+        return SizedBox(
+          height: height,
+          child: Scrollbar(
+            controller: _scroll,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _scroll,
+              // Keeps the scrollbar clear of the rows' buttons.
+              padding: const EdgeInsets.only(right: Tokens.space4),
+              child: column,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -74,10 +75,7 @@ class _MaxRowsListState extends State<MaxRowsList> {
     final row = _firstHidden.currentContext?.findRenderObject() as RenderBox?;
     final list = _column.currentContext?.findRenderObject() as RenderBox?;
     if (!mounted || row == null || list == null) return;
-    final top = row.localToGlobal(Offset.zero, ancestor: list).dy;
-    setState(() {
-      _height = top - widget.gap;
-      _measuredFor = widget.children.length;
-    });
+    final height = row.localToGlobal(Offset.zero, ancestor: list).dy - widget.gap;
+    if (height != _height) setState(() => _height = height);
   }
 }

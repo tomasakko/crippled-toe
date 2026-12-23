@@ -3,9 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/load_error_panel.dart';
 import '../../../core/widgets/split_wrap.dart';
 import '../domain/pick.dart';
 import 'picks_providers.dart';
@@ -35,16 +35,11 @@ class PicksScreen extends ConsumerWidget {
       AsyncValue(:final error?, isLoading: false) => ListView(
         padding: const EdgeInsets.all(Tokens.space55),
         children: [
-          SuiteMessagePanel(
+          LoadErrorPanel(
             key: const Key('picks-unreachable'),
-            icon: Icons.cloud_off,
-            iconColor: SuiteColors.of(context).warning,
             title: "CAN'T LOAD YOUR PICKS",
-            body: error is BackendUnavailableException
-                ? error.toString()
-                : 'Something went wrong: $error',
-            primaryLabel: 'Try again',
-            onPrimary: () => ref.invalidate(picksProvider),
+            error: error,
+            onRetry: () => ref.invalidate(picksProvider),
           ),
         ],
       ),

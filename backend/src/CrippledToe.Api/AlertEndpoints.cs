@@ -15,25 +15,18 @@ internal static class AlertEndpoints
             .WithName("ListAlerts")
             .WithSummary("Every price alert, newest first: armed ones and ones that fired (with when and at what price).");
 
-        alerts.MapPost("", async Task<IResult> (NewPriceAlert body, IAlertService service, CancellationToken ct) =>
+        alerts.MapPost("", (NewPriceAlert body, IAlertService service, CancellationToken ct) => OrProblemAsync(async () =>
             {
-                try
-                {
-                    var alert = await service.CreateAsync(body, ct).ConfigureAwait(false);
-                    return Results.Created($"/api/alerts/{alert.Id}", alert);
-                }
-                catch (AlertRequestException ex)
-                {
-                    return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
-                }
-            })
+                var alert = await service.CreateAsync(body, ct).ConfigureAwait(false);
+                return Results.Created($"/api/alerts/{alert.Id}", alert);
+            }))
             .WithName("CreateAlert")
             .WithSummary("Creates an armed alert. Refused when the price is already past the target.");
 
-        alerts.MapPut("/{id:guid}", (Guid id, AlertSwitch body, IAlertService service) =>
-                service.Switch(id, body.Enabled) is { } alert ? Results.Ok(alert) : Results.NotFound())
+        alerts.MapPut("/{id:guid}", (Guid id, AlertSwitch body, IAlertService service, CancellationToken ct) => OrProblemAsync(async () =>
+                await service.SwitchAsync(id, body.Enabled, ct).ConfigureAwait(false) is { } alert ? Results.Ok(alert) : Results.NotFound()))
             .WithName("SwitchAlert")
-            .WithSummary("Switches an alert on (re-arming one that fired) or off.");
+            .WithSummary("Switches an alert on (re-arming one that fired) or off. Refused when the price is still past the target.");
 
         alerts.MapDelete("/{id:guid}", (Guid id, IAlertService service) =>
                 service.Delete(id) ? Results.NoContent() : Results.NotFound())
@@ -65,6 +58,18 @@ internal static class AlertEndpoints
             .WithName("UnregisterPushDevice");
 
         return app;
+    }
+
+    private static async Task<IResult> OrProblemAsync(Func<Task<IResult>> handle)
+    {
+        try
+        {
+            return await handle().ConfigureAwait(false);
+        }
+        catch (AlertRequestException ex)
+        {
+            return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
     }
 }
 

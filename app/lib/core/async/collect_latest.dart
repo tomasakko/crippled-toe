@@ -23,7 +23,14 @@ Stream<Map<K, V>> collectLatest<K, V>(
         latest[keyOf(value)] = value;
         pendingEmit ??= Timer(window, emit);
       },
-      onError: controller.addError,
+      onError: (Object error, StackTrace stackTrace) {
+        // The values before the error go first, or they would seem to come after it.
+        if (pendingEmit != null) {
+          pendingEmit!.cancel();
+          emit();
+        }
+        controller.addError(error, stackTrace);
+      },
       onDone: () {
         pendingEmit?.cancel();
         if (latest.isNotEmpty) emit();

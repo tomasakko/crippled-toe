@@ -6,8 +6,10 @@ public sealed class StorageOptions
     public const string SectionName = "Storage";
 
     /// <summary>Default: <c>%LOCALAPPDATA%\CrippledToe</c> (Windows) or <c>~/.local/share/CrippledToe</c>.</summary>
-    public string DataDirectory { get; set; } =
+    public static readonly string DefaultDataDirectory =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrippledToe");
+
+    public string DataDirectory { get; set; } = DefaultDataDirectory;
 
     public string PathFor(string fileName) => Path.Combine(DataDirectory, fileName);
 

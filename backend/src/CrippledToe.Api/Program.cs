@@ -17,7 +17,7 @@ builder.Services.AddApiAuth(builder.Configuration);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 
 // Exchange keys: entered in the app (stored encrypted, see backend/README.md) or set with dotnet user-secrets.
 // A fixed application name keeps the Data Protection key ring, and so the stored keys, readable across runs.
@@ -45,10 +45,13 @@ builder.Services.AddPicks(builder.Configuration);
 var app = builder.Build();
 await app.Services.GetRequiredService<Database>().StartAsync(app.Lifetime.ApplicationStopping);
 
-app.UseExceptionHandler();
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    // In Development unreadable JSON arrives here as an exception; it's still the caller's mistake, not a 500.
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
+});
 app.UseStatusCodePages();
 app.UseApiSecurity();
-app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 

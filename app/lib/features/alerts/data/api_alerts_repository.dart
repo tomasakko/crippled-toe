@@ -41,7 +41,10 @@ class ApiAlertsRepository implements AlertsRepository {
       'enabled': isEnabled,
     });
     if (response.statusCode == 200) return parsePriceAlert(_decode(response.bodyBytes));
-    throw AlertRequestException("Couldn't switch the alert (HTTP ${response.statusCode}).");
+    throw AlertRequestException(
+      BackendClient.problemDetail(response) ??
+          "Couldn't switch the alert (HTTP ${response.statusCode}).",
+    );
   }
 
   @override

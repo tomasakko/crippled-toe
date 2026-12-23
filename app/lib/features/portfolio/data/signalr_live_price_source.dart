@@ -14,6 +14,7 @@ class SignalRLivePriceSource implements LivePriceSource {
   @override
   Stream<PriceTick> watch(Set<String> symbols) {
     late final StreamController<PriceTick> controller;
+    var isCancelled = false;
     final hub = buildPriceHub(baseUrl, token: token);
 
     Future<void> sendWatchList() async {
@@ -35,17 +36,19 @@ class SignalRLivePriceSource implements LivePriceSource {
         });
         // A reconnect gets a new connection id, so the server forgot what we watch.
         hub.onreconnected(({connectionId}) => sendWatchList().catchError(fail));
-        hub.onclose(({error}) {
-          if (error != null && !controller.isClosed) fail(error);
-        });
+        hub.onreconnecting(({error}) => fail(error ?? 'reconnecting'));
         try {
-          await hub.start();
-          await sendWatchList();
+          if (await openPriceHub(hub, isCancelled: () => isCancelled, onFailed: fail)) {
+            await sendWatchList();
+          }
         } on Object catch (error) {
           fail(error);
         }
       },
-      onCancel: hub.stop,
+      onCancel: () {
+        isCancelled = true;
+        return hub.stop();
+      },
     );
     return controller.stream;
   }

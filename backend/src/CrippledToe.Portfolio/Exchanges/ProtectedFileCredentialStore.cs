@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CrippledToe.Core.Storage;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 
@@ -9,9 +10,8 @@ public sealed class CredentialStoreOptions
 {
     public const string SectionName = "Exchanges";
 
-    /// <summary>Folder for the encrypted key file. Default: <c>%LOCALAPPDATA%\CrippledToe</c> (Windows) or <c>~/.local/share/CrippledToe</c>.</summary>
-    public string DataDirectory { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrippledToe");
+    /// <summary>Folder for the encrypted key file.</summary>
+    public string DataDirectory { get; set; } = StorageOptions.DefaultDataDirectory;
 
     public string FilePath => Path.Combine(DataDirectory, "exchange-credentials.json");
 }
@@ -91,12 +91,7 @@ internal sealed class ProtectedFileCredentialStore(IDataProtectionProvider prote
 
     private void Write(Dictionary<string, ExchangeCredentials> all)
     {
-        var path = options.Value.FilePath;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var payloads = all.ToDictionary(e => e.Key, e => _protector.Protect(JsonSerializer.Serialize(e.Value)));
-        var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(payloads));
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        File.Move(temp, path, overwrite: true);
+        PrivateFile.Write(options.Value.FilePath, JsonSerializer.Serialize(payloads));
     }
 }

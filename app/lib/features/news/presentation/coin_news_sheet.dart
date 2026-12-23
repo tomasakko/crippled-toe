@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
-import '../../../core/api/backend_client.dart';
 import '../../../core/format/money.dart';
 import '../../../core/widgets/coin_badge.dart';
+import '../../../core/widgets/load_error_panel.dart';
+import '../../../core/widgets/section_heading.dart';
 import '../../picks/presentation/picks_providers.dart';
 import '../domain/coin_news.dart';
 import 'news_providers.dart';
@@ -78,7 +79,6 @@ class _NewsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final now = DateTime.now();
     return ListView(
       padding: const EdgeInsets.fromLTRB(Tokens.space55, 0, Tokens.space55, Tokens.space55),
@@ -87,16 +87,7 @@ class _NewsList extends StatelessWidget {
         _SuggestedAmount(symbol: news.symbol),
         if (news.articles.isNotEmpty) ...[
           const SizedBox(height: Tokens.space7),
-          Semantics(
-            header: true,
-            child: Text(
-              'ARTICLES',
-              style: text.headlineSmall?.copyWith(
-                fontSize: Tokens.fontSizeLg,
-                color: SuiteColors.of(context).accent,
-              ),
-            ),
-          ),
+          const SectionHeading('ARTICLES'),
           const SizedBox(height: Tokens.space4),
           for (final (i, article) in news.articles.indexed) ...[
             ArticleTile(number: i + 1, article: article, now: now),
@@ -132,18 +123,11 @@ class _NewsError extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(Tokens.space55),
     children: [
-      SuiteMessagePanel(
+      LoadErrorPanel(
         key: const Key('news-error'),
-        icon: Icons.cloud_off,
-        iconColor: SuiteColors.of(context).warning,
         title: "CAN'T LOAD THE NEWS",
-        body: switch (error) {
-          BackendUnavailableException(:final message, :final hint) =>
-            hint == null ? message : '$message\n$hint',
-          _ => 'Something went wrong: $error',
-        },
-        primaryLabel: 'Try again',
-        onPrimary: onRetry,
+        error: error,
+        onRetry: onRetry,
       ),
     ],
   );

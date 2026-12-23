@@ -48,28 +48,32 @@ final livePriceSourceProvider = Provider<LivePriceSource>((ref) {
   return SignalRLivePriceSource(baseUrl: backend.baseUrl, token: backend.token);
 });
 
-/// The tickers on screen, sorted and joined, so the live stream restarts only
-/// when the set of coins changes, not on every refresh.
-final _watchedSymbolsProvider = Provider<String>((ref) {
+/// The most coins the backend streams to one connection and charts in one call.
+const maxWatchedCoins = 50;
+const maxChartedCoins = 25;
+
+/// The tickers of the biggest holdings, sorted and joined, so what depends on them
+/// restarts only when the set of coins changes, not on every refresh.
+final _biggestSymbolsProvider = Provider.family<String, int>((ref, max) {
   final holdings = ref.watch(portfolioProvider.select((portfolio) => portfolio.value?.holdings));
-  return ((holdings ?? const <Holding>[]).map((holding) => holding.symbol).toList()..sort()).join(
-    ',',
-  );
+  final symbols = (holdings ?? const <Holding>[]).take(max).map((holding) => holding.symbol);
+  return (symbols.toList()..sort()).join(',');
 });
 
 /// How often the screen takes in new live prices; a burst of ticks costs one rebuild.
 const livePriceRefresh = Duration(milliseconds: 500);
 
-/// Latest live price per ticker for the coins in the portfolio.
+/// Latest live price per ticker for the coins in the portfolio. Has an error while the
+/// line is down; the source keeps retrying, so Riverpod must not restart it as well.
 final livePricesProvider = StreamProvider<Map<String, PriceTick>>((ref) {
-  final watched = ref.watch(_watchedSymbolsProvider);
+  final watched = ref.watch(_biggestSymbolsProvider(maxWatchedCoins));
   if (watched.isEmpty) return Stream.value(const {});
   return collectLatest(
     ref.watch(livePriceSourceProvider).watch(watched.split(',').toSet()),
     keyOf: (tick) => tick.symbol,
     window: livePriceRefresh,
   );
-});
+}, retry: (_, _) => null);
 
 /// Price charts for a comma-separated set of tickers over one range. Read
 /// again when the screen refreshes (the backend caches Bitvavo's candles).
@@ -85,7 +89,7 @@ final priceHistoryProvider = FutureProvider.autoDispose
 /// The price line in each coin row: the coins on screen over the selected
 /// period. Empty while loading or when the charts can't be read.
 final rowPriceHistoryProvider = Provider.autoDispose<PriceHistory>((ref) {
-  final symbols = ref.watch(_watchedSymbolsProvider);
+  final symbols = ref.watch(_biggestSymbolsProvider(maxChartedCoins));
   if (symbols.isEmpty) return const {};
   final range = ref.watch(changePeriodProvider).historyRange;
   return ref.watch(priceHistoryProvider((symbols: symbols, range: range))).value ?? const {};

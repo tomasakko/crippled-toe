@@ -190,13 +190,18 @@ class Portfolio {
       [for (final h in holdings) '${h.symbol}=${h.amount}', 'EUR=$cashEur'].join(',');
 
   /// The same portfolio with live prices applied, in the same order (rows
-  /// shouldn't jump around while prices move).
-  Portfolio withLivePrices(Map<String, PriceTick> livePrices) {
+  /// shouldn't jump around while prices move). Once the line has dropped
+  /// ([isLive] false), a price older than this portfolio's own is skipped.
+  Portfolio withLivePrices(Map<String, PriceTick> livePrices, {bool isLive = true}) {
     if (livePrices.isEmpty) return this;
+    bool isUsable(PriceTick tick) => isLive || updatedAt == null || tick.at.isAfter(updatedAt!);
     return Portfolio(
       holdings: [
         for (final holding in holdings)
-          if (livePrices[holding.symbol] case final tick?) holding.withLivePrice(tick) else holding,
+          if (livePrices[holding.symbol] case final tick? when isUsable(tick))
+            holding.withLivePrice(tick)
+          else
+            holding,
       ],
       cashEur: cashEur,
       exchanges: exchanges,

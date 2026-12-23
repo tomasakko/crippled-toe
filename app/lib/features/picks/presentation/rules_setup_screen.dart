@@ -3,7 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../../core/format/euro_input.dart';
 import '../../../core/router/app_router.dart';
+import '../../../core/widgets/load_error_panel.dart';
 import '../domain/money_rules.dart';
 import 'picks_providers.dart';
 import 'widgets/rules_summary.dart';
@@ -19,13 +21,10 @@ class RulesSetupScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('SETUP')),
       body: Padding(
         padding: const EdgeInsets.all(Tokens.space55),
-        child: SuiteMessagePanel(
-          icon: Icons.cloud_off,
-          iconColor: SuiteColors.of(context).warning,
+        child: LoadErrorPanel(
           title: "CAN'T LOAD YOUR RULES",
-          body: '$error',
-          primaryLabel: 'Try again',
-          onPrimary: () => ref.invalidate(rulesProvider),
+          error: error,
+          onRetry: () => ref.invalidate(rulesProvider),
         ),
       ),
     ),
@@ -50,10 +49,11 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
   static const jumpChoices = [10, 15, 25];
   static const capChoices = [10, 20, 50, 100];
   static const percentStep = 5;
+  static const minBudget = 1.0;
 
   late var _step = widget.startStep;
   late var _rules = widget.view.rules;
-  late final _ownAmount = TextEditingController();
+  late final _ownAmount = TextEditingController(text: _ownAmountText);
   var _isSaving = false;
   String? _error;
 
@@ -69,11 +69,25 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
   void _change(MoneyRules Function(MoneyRules rules) edit) =>
       setState(() => _rules = edit(_rules).copyWith(profile: RulesProfile.custom));
 
-  void _pickProfile(RulesProfile profile) => setState(
-    () => _rules = profile == RulesProfile.custom
-        ? _rules.copyWith(profile: RulesProfile.custom)
-        : widget.view.preset(profile),
-  );
+  void _pickProfile(RulesProfile profile) => setState(() {
+    if (profile == RulesProfile.custom) {
+      _rules = _rules.copyWith(profile: RulesProfile.custom);
+    } else {
+      _usePreset(widget.view.preset(profile));
+    }
+  });
+
+  void _usePreset(MoneyRules preset) {
+    _rules = preset;
+    _ownAmount.text = _ownAmountText;
+  }
+
+  /// The budget when it isn't one of the choices, for the "type your own" field.
+  String get _ownAmountText {
+    final budget = _rules.budgetEur;
+    if (!_rules.hasBudget || budgetChoices.contains(budget)) return '';
+    return budget == budget.roundToDouble() ? '${budget.round()}' : '$budget';
+  }
 
   Future<void> _save() async {
     setState(() {
@@ -115,6 +129,7 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
           LinearProgressIndicator(value: _step / lastStep),
           Expanded(
             child: ListView(
+              key: ValueKey(_step), // each step starts at the top
               padding: const EdgeInsets.all(Tokens.space55),
               children: [
                 Center(
@@ -159,7 +174,7 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
                     TextButton(
                       key: const Key('setup-skip'),
                       onPressed: () => setState(() {
-                        _rules = widget.view.starter;
+                        _usePreset(widget.view.starter);
                         _step = lastStep;
                       }),
                       child: const Text('Skip, use Starter rules'),
@@ -253,11 +268,13 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
           TextField(
             key: const Key('own-amount'),
             controller: _ownAmount,
-            keyboardType: TextInputType.number,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [euroInputFormatter],
             decoration: const InputDecoration(labelText: 'Or type your own (€)'),
             onChanged: (value) {
-              final amount = double.tryParse(value.replaceAll(',', '.'));
-              if (amount != null && amount > 0) _change((r) => r.copyWith(budgetEur: amount));
+              final amount = parseEur(value);
+              if (amount == null || amount < minBudget) return;
+              _change((r) => r.copyWith(budgetEur: amount));
             },
           ),
         ] else ...[

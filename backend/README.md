@@ -45,7 +45,7 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /api/news/{symbol}` | Recent articles about one coin (newest first) and the AI take on them: `take.state` is `ready`, `notConfigured` (no Anthropic key), `noNews` or `error` (phase 5). `400` for anything that isn't a ticker; 30 reads a minute per client. |
 | `GET /api/alerts` | Every price alert, newest first: `{ id, symbol, direction (above/below), targetEur, enabled, createdAt, triggeredAt, triggeredPriceEur }` (phase 6). |
 | `POST /api/alerts` | Body `{ "symbol", "direction", "targetEur" }`. `201` with the alert, or `400` with a reason (not a ticker, price ≤ 0, no euro market, already past the target, more than 100 alerts). |
-| `PUT /api/alerts/{id}` | Body `{ "enabled" }`: switch off, or on (which re-arms an alert that fired). `404` when unknown. |
+| `PUT /api/alerts/{id}` | Body `{ "enabled" }`: switch off, or on (which re-arms an alert that fired; `400` with a reason while the price is still past the target). `404` when unknown. |
 | `DELETE /api/alerts/{id}` | `204`, or `404`. |
 | `GET /api/push` | `{ "configured" }`: whether FCM is set up. |
 | `PUT` / `DELETE /api/push/devices` | Body `{ "token", "platform" }`: (un)register a phone's FCM token. |
@@ -116,8 +116,7 @@ dotnet run --Exchanges:Demo:Enabled=true --LivePrices:Source=Simulated  # no Web
 `[::1]`; Development adds `10.0.2.2` for the Android emulator), which blocks DNS-rebinding pages from reading balances.
 Every client IP gets 300 requests a minute, key endpoints 10 a minute (then `429`). Responses carry `nosniff`,
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a locked-down CSP; `/api` responses are `no-store`.
-Outside Development the API redirects to HTTPS and sends HSTS. Still open: real authentication on every endpoint,
-which comes with hosting the backend on a server (phase 7). Until then, keep it on this machine only.
+Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint needs a login (see Login above).
 
 ## Portfolio and Bitvavo
 
@@ -171,9 +170,8 @@ Without a key the API still runs and reports Bitvavo as `notConfigured`; the app
 A rejected key shows as `error` with Bitvavo's own reason (wrong secret, missing View permission, IP not
 whitelisted). The secret never appears in logs or messages.
 
-The key endpoints have no login: anything that can reach the backend can replace or remove the key (it can never
-read it back). That's fine while the backend listens on localhost only. Before binding it to your LAN (phone
-testing) or a server, add authentication (phase 7).
+The key endpoints need a login like every other one, and no endpoint gives a stored key back. Without a password
+(setup mode) only this machine can reach them, so set one before using the backend from a phone or a server.
 
 ## Storage (Postgres)
 
@@ -229,8 +227,8 @@ Netherlands or the EU as relevant (`Takes:Country`).
 coin with an armed alert and checks them every 5 seconds (`Alerts:CheckInterval`). The first time a price crosses the
 target, the alert fires once: it switches itself off, keeps when and at what price it fired, and goes out through every
 `IAlertNotifier`: FCM push to registered phones, and `AlertTriggered` over the price hub to every open app (desktop has
-no FCM). Switching it on again re-arms it. A new alert whose price was already passed is refused, so it can't fire by
-accident.
+no FCM). Switching it on again re-arms it. A new or re-armed alert whose price was already passed is refused, so it
+can't fire by accident. A check that fails (e.g. the database is down) is logged and tried again on the next round.
 
 ### Push notifications (Firebase Cloud Messaging, free)
 
@@ -264,17 +262,21 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
   Ethereum, Solana, Cardano, XRP, Kaspa, Dogecoin, Chainlink, Hedera, Litecoin, Sui) always show under "Start
   with": a buy when the news says so and the rules leave room, otherwise at €0 ("Not now") with why (mixed or
   negative news, or the rule that held it back). Those €0 ideas aren't logged. Without an Anthropic key there are no takes, so picks warn that new-coin ideas need one.
-- **Steady buying:** Bitcoin and Ethereum get the smallest buy every week or month, whatever the news.
+- **Steady buying:** Bitcoin and Ethereum get the smallest buy every week or month, whatever the news. It counts
+  what you bought in its own period: with a monthly budget and weekly buys that is the month (4 buys at once),
+  otherwise the week or month you picked, also with a weekly budget or none.
 - **What you already bought counts:** euros spent on buys since the period started (1st of the month or Monday,
   the backend's local time; Bitvavo `/account/history?type=buy`, euros sent plus euro fees) come off the budget,
   the big/small split and steady buying. A source whose history can't be read gives a warning.
 - **Limits, in order:** cool-down after a day's jump, max in one coin (of the money in coins plus what is left of
   this period's budget), the big/small coin split of the budget, then the smallest buy (a small signal rounds up to it when
-  every limit leaves room, otherwise it is dropped). The total never passes the budget.
+  every limit leaves room, otherwise it is dropped). When the max per suggestion is below the smallest buy, only
+  steady buying suggests anything. The total never passes the budget.
 - Each pick shows why (the take), which rule set the amount, a counterpoint (a disagreement, a recent rise or a
   thin signal) and up to 3 sources.
 - The result also has what was spent this period, the budget left and the euro cash, with a warning when the
-  picks add up to more than the cash. Picks are cached 15 minutes, but a new coin, a buy or a deposit resets them.
+  picks add up to more than the cash. Picks are cached 15 minutes, but a new coin, a buy, a deposit or
+  an exchange that stops or starts answering resets them.
 - Every pick is logged (first per coin per day); `/api/picks/history` judges each after 7 days:
   a buy was right when the price rose, a hold when it didn't.
 
