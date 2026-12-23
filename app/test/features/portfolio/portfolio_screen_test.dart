@@ -267,6 +267,22 @@ void main() {
     expect(repository.connectedIds, {'kraken'});
   });
 
+  testWidgets('your own wallet can come first, without any exchange', (tester) async {
+    final repository = SamplePortfolioRepository(SamplePortfolios.notConfigured);
+    await pumpScreen(tester, repository, size: const Size(390, 1400));
+
+    await tester.tap(find.byKey(const Key('pick-wallet')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('wallet-address')), 'bc1qaddress');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.pumpAndSettle();
+
+    expect(repository.walletAddresses.single.address, 'bc1qaddress');
+    expect(find.byKey(const Key('add-wallet')), findsNothing);
+    expect(find.byKey(const Key('coin-BTC')), findsOneWidget);
+  });
+
   testWidgets('an exchange that is not connected is left out once another one is', (tester) async {
     await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full));
 
@@ -291,7 +307,11 @@ void main() {
   });
 
   testWidgets('the secret is hidden until shown', (tester) async {
-    await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.notConfigured));
+    await pumpScreen(
+      tester,
+      SamplePortfolioRepository(SamplePortfolios.notConfigured),
+      size: const Size(390, 1400),
+    );
 
     EditableText secret() => tester.widget<EditableText>(
       find.descendant(

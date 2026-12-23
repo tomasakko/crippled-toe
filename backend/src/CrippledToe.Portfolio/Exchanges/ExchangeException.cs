@@ -14,6 +14,9 @@ public enum ExchangeErrorKind
 
     /// <summary>The source answered with something we could not read.</summary>
     BadResponse,
+
+    /// <summary>A wallet address that doesn't exist, is there already or isn't supported.</summary>
+    InvalidAddress,
 }
 
 /// <summary>A failure talking to an exchange. <see cref="Exception.Message"/> is safe to show to the user.</summary>

@@ -8,6 +8,7 @@ import 'package:crippled_toe/features/portfolio/domain/portfolio_repository.dart
 import 'package:crippled_toe/features/portfolio/domain/price_history.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers.dart';
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/add_wallet_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/allocation_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/coin_row.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/connect_exchange_panel.dart';
@@ -293,6 +294,19 @@ final portfolioFolder = wb.WidgetbookFolder(
             EmptyWalletPanel(
               cashEur: context.knobs.double.input(label: 'Cash (€)', initialValue: 0),
               onFindStart: () {},
+            ),
+          ),
+        ),
+        wb.WidgetbookUseCase(
+          name: 'Add your own wallet',
+          builder: (context) => _padded(
+            AddWalletPanel(
+              // Type "bad" as the address to see a refused one.
+              onAdd: (address, _) async {
+                if (address == 'bad') {
+                  throw const ExchangeConnectException('This is not an address.');
+                }
+              },
             ),
           ),
         ),

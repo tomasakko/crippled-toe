@@ -30,8 +30,5 @@ internal sealed class DemoWalletConnector : IExchangeConnector
     public bool IsConfigured => true;
 
     public Task<IReadOnlyList<ExchangeBalance>> GetBalancesAsync(CancellationToken ct) => Task.FromResult(Balances);
-
-    public Task VerifyCredentialsAsync(ExchangeCredentials credentials, CancellationToken ct) =>
-        throw new ExchangeException(ExchangeErrorKind.Unauthorized, "The demo wallet needs no key.");
 }
 

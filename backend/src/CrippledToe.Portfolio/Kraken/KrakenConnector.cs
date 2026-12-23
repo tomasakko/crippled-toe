@@ -3,7 +3,7 @@ using CrippledToe.Portfolio.Exchanges;
 namespace CrippledToe.Portfolio.Kraken;
 
 /// <summary>Kraken account through an API key that can only read balances and the ledger.</summary>
-internal sealed class KrakenConnector(KrakenClient client, IExchangeCredentialStore store) : IExchangeConnector
+internal sealed class KrakenConnector(KrakenClient client, IExchangeCredentialStore store) : IKeyedExchangeConnector
 {
     public const string ExchangeId = "kraken";
 

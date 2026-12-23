@@ -227,8 +227,8 @@ Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint ne
 
 - **`IExchangeConnector`**: one per place the user keeps coins. Returns balances per asset (available, in order,
   staked), euro cash as `EUR`. `BitvavoConnector` reads `/balance` and `/stakingBalance` with a signed request
-  (HMAC-SHA256), `KrakenConnector` reads `BalanceEx` and `Ledgers` (HMAC-SHA512). Coinbase and public wallet
-  addresses become more connectors.
+  (HMAC-SHA256), `KrakenConnector` reads `BalanceEx` and `Ledgers` (HMAC-SHA512). `WalletConnector` reads
+  the public addresses on one network. Coinbase becomes one more connector.
 - **`IPriceSource`**: euro price plus 1D / 1W / 1Y change per coin. `BitvavoPriceSource` uses public market data,
   no key: `/ticker/24h` (price and 24h change, cached 15 s), daily candles per coin (1W and 1Y, cached 30 min) and
   `/assets` (names, cached 12 h). About 25 + 1 per coin weight points of Bitvavo's 1,000 a minute.
@@ -284,6 +284,25 @@ programs count up on the same key.
 - Kraken's own names become normal tickers (`XXBT` is BTC, `DOT28.S` is staked DOT); staked and reward balances count.
 - Other currencies than euros (dollars, pounds) show without a value.
 
+### Your own wallets (public addresses)
+
+Coins you hold yourself, like on a Ledger, count too: **Settings › Your own wallets › Add an address**. `/api/wallets`
+lists, adds (`POST` with `address` and an optional `name`) and removes them, up to 20. The network follows from the
+address:
+
+| Network | Read from (free, no key) | Counted |
+|---|---|---|
+| Bitcoin | mempool.space, then blockstream.info | Confirmed coins plus payments waiting for a block |
+| Ethereum | PublicNode, then dRPC (`eth_getBalance`) | ETH only: no tokens, no staked ETH |
+| Kaspa | api.kaspa.org | KAS |
+
+- An address can only be looked at. Never enter a private key or recovery phrase; the app refuses what looks like one.
+- These services see the address and the backend's IP address. The backend keeps addresses out of its own log.
+- Bitcoin and Kaspa notice a typing mistake. Ethereum doesn't: a wrong address there shows 0 ETH.
+- Bitcoin wallets move change to new addresses, so add every address that holds coins. Whole-wallet keys (xpub) are
+  not supported yet.
+- Balances are read again after 2 minutes. Money moved from an exchange to your own wallet is not a buy.
+
 ### Bitvavo key in configuration
 
 Without the app, a Bitvavo key in configuration still works, and a key entered in the app wins over it:
@@ -318,7 +337,7 @@ a second. Postgres stops with the backend; if the backend was killed, Postgres k
 
 What is stored:
 
-- `stored_values`: alerts, push devices, money rules, the pick log and the wallet history, one JSON row each. On the first start with
+- `stored_values`: alerts, push devices, money rules, the pick log, the wallet history and the wallet addresses, one JSON row each. On the first start with
   Postgres, the old `alerts.json`, `push-devices.json`, `rules.json` and `picks-log.json` are moved in (the files
   stay as a backup, and are no longer read).
 - `news_articles` (every article seen, kept a year), `coin_news` (each coin's latest news and take, so a restart

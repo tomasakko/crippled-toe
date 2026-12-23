@@ -4,6 +4,7 @@ import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 import '../domain/price_history.dart';
+import '../domain/wallet_address.dart';
 
 /// Reads `GET /api/portfolio` from the backend, which holds the exchange keys.
 class ApiPortfolioRepository implements PortfolioRepository {
@@ -54,11 +55,33 @@ class ApiPortfolioRepository implements PortfolioRepository {
   Future<void> disconnectExchange(String exchangeId) async =>
       _requireDone(await _backend.delete(_credentialsPath(exchangeId)));
 
+  @override
+  Future<List<WalletAddress>> fetchWalletAddresses() async => [
+    for (final json in (await _backend.getJsonList(_walletsPath)).cast<Map<String, dynamic>>())
+      WalletAddress(
+        id: json['id'] as String,
+        symbol: json['symbol'] as String,
+        address: json['address'] as String,
+        name: json['name'] as String? ?? '',
+        amount: (json['amount'] as num?)?.toDouble(),
+      ),
+  ];
+
+  @override
+  Future<void> addWalletAddress(String address, {String name = ''}) async =>
+      _requireDone(await _backend.postJson(_walletsPath, {'address': address, 'name': name}));
+
+  @override
+  Future<void> removeWalletAddress(String id) async =>
+      _requireDone(await _backend.delete('$_walletsPath/${Uri.encodeComponent(id)}'));
+
+  static const _walletsPath = '/api/wallets';
+
   static String _credentialsPath(String exchangeId) =>
       '/api/exchanges/${Uri.encodeComponent(exchangeId)}/credentials';
 
   static void _requireDone(http.Response response) {
-    if (response.statusCode == 204) return;
+    if (response.statusCode == 204 || response.statusCode == 201) return;
     throw ExchangeConnectException(
       BackendClient.problemDetail(response) ??
           'The backend refused this (HTTP ${response.statusCode}).',

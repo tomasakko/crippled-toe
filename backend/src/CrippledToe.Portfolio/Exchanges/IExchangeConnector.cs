@@ -2,7 +2,7 @@ namespace CrippledToe.Portfolio.Exchanges;
 
 /// <summary>
 /// One place where the user keeps coins: an exchange account (Bitvavo, Kraken; Coinbase later)
-/// or, later, a public wallet address. Adding a source means one new implementation of this
+/// or public wallet addresses. Adding a source means one new implementation of this
 /// interface; the portfolio service, the API and the app stay as they are.
 /// </summary>
 public interface IExchangeConnector
@@ -28,7 +28,11 @@ public interface IExchangeConnector
     /// </summary>
     Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ExchangeBuy>>([]);
+}
 
+/// <summary>A source that needs an API key from the user.</summary>
+public interface IKeyedExchangeConnector : IExchangeConnector
+{
     /// <summary>Checks that the source accepts <paramref name="credentials"/>; throws <see cref="ExchangeException"/> when not.</summary>
     Task VerifyCredentialsAsync(ExchangeCredentials credentials, CancellationToken ct);
 }

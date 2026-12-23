@@ -30,12 +30,7 @@ internal static class ExchangeEndpoints
                 }
                 catch (ExchangeException ex)
                 {
-                    return Results.Problem(ex.Message, statusCode: ex.Kind switch
-                    {
-                        ExchangeErrorKind.Unauthorized => StatusCodes.Status422UnprocessableEntity,
-                        ExchangeErrorKind.RateLimited => StatusCodes.Status429TooManyRequests,
-                        _ => StatusCodes.Status502BadGateway,
-                    });
+                    return ToProblem(ex);
                 }
             })
             .WithName("ConnectExchange")
@@ -52,6 +47,13 @@ internal static class ExchangeEndpoints
 
         return app;
     }
+
+    internal static IResult ToProblem(ExchangeException ex) => Results.Problem(ex.Message, statusCode: ex.Kind switch
+    {
+        ExchangeErrorKind.Unauthorized or ExchangeErrorKind.InvalidAddress => StatusCodes.Status422UnprocessableEntity,
+        ExchangeErrorKind.RateLimited => StatusCodes.Status429TooManyRequests,
+        _ => StatusCodes.Status502BadGateway,
+    });
 
     private static IResult UnknownExchange(string exchangeId) =>
         Results.Problem($"Unknown exchange '{exchangeId}'.", statusCode: StatusCodes.Status404NotFound);
