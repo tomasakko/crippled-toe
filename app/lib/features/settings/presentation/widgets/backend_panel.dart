@@ -48,17 +48,21 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
     }
   }
 
-  Future<void> _saveUrl() async {
+  Future<void> _saveUrl() => _run(_applyUrl);
+
+  /// Also uses the address in the field, so filling in both and signing in is enough.
+  Future<void> _signIn() => _run(() async {
+    await _applyUrl();
+    await ref.read(backendSettingsProvider.notifier).signIn(_password.text);
+  });
+
+  Future<void> _applyUrl() async {
     final url = Uri.tryParse(_url.text.trim());
     if (url == null || !(url.isScheme('http') || url.isScheme('https')) || url.host.isEmpty) {
-      setState(() => _error = 'Enter an address like http://192.168.1.20:5080.');
-      return;
+      throw const LoginException('Enter an address like http://192.168.1.20:5080.');
     }
-    await _run(() => ref.read(backendSettingsProvider.notifier).setBaseUrl(url));
+    await ref.read(backendSettingsProvider.notifier).setBaseUrl(url);
   }
-
-  Future<void> _signIn() =>
-      _run(() => ref.read(backendSettingsProvider.notifier).signIn(_password.text));
 
   Future<void> _signOut() => _run(() async {
     await unregisterFromPush(ref.read(backendClientProvider), ref.read(webPushProvider));
@@ -82,8 +86,11 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
       AsyncValue(:final error?) => '$error',
       _ => 'Checking…',
     };
-    final needsLogin = switch (status.value) {
-      AuthStatus(hasPassword: true, isSignedIn: false) => true,
+    final isUnreachable = status.hasError;
+    // Also when unreachable: a phone starts without the right address, and hiding sign-in then confuses.
+    final needsLogin = switch (status) {
+      AsyncValue(hasError: true) => !settings.isSignedIn,
+      AsyncValue(value: AuthStatus(hasPassword: true, isSignedIn: false)) => true,
       _ => false,
     };
 
@@ -100,7 +107,13 @@ class _BackendPanelState extends ConsumerState<BackendPanel> {
             key: const Key('backend-url'),
             controller: _url,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Server address'),
+            decoration: InputDecoration(
+              labelText: 'Server address',
+              helperText: isUnreachable
+                  ? 'On a phone: the address that start-phone.bat shows on your PC.'
+                  : null,
+              helperMaxLines: 2,
+            ),
             onSubmitted: (_) => _saveUrl(),
           ),
           const SizedBox(height: Tokens.space3),
