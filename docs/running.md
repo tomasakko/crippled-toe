@@ -19,7 +19,9 @@ update. The script itself is `tools/start/start.ps1`.
 
 ## Releases
 
-Every change on `main` builds a [GitHub Release](../../../releases) (`.github/workflows/release.yml`) with:
+Once a night (around 3:00 Dutch winter time), `.github/workflows/release.yml` builds a
+[GitHub Release](../../../releases) when the app or backend changed that day. Need one sooner? On GitHub: Actions ›
+Release › Run workflow. Each release holds:
 
 | File | What |
 |---|---|

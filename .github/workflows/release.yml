@@ -1,13 +1,12 @@
-# Builds and publishes every change that lands on main: the Android APK, the web version, Widgetbook and the
+# Builds and publishes main once a night when the app or backend changed (or when started by hand): the Android APK, the web version, Widgetbook and the
 # backend, as one GitHub Release. Optional, free deploy of the web version and Widgetbook to Firebase Hosting.
 # Secrets (all optional): GOOGLE_SERVICES_JSON (push), ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD +
 # ANDROID_KEY_ALIAS + ANDROID_KEY_PASSWORD (stable signing), FIREBASE_SERVICE_ACCOUNT + vars.FIREBASE_PROJECT_ID (hosting).
 name: Release
 
 on:
-  push:
-    branches: [main]
-    paths: ['app/**', 'backend/**', 'firebase.json', '.github/workflows/release.yml']
+  schedule:
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -25,8 +24,30 @@ env:
   RECOMMENDATIONS: ${{ vars.RECOMMENDATIONS || 'true' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      has_changes: ${{ steps.compare.outputs.has_changes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Compare with the last release
+        id: compare
+        run: |
+          has_changes=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && last_release=$(git describe --tags --abbrev=0 --match 'v*') \
+            && git diff --quiet "$last_release" HEAD -- app backend firebase.json .github/workflows/release.yml; then
+            has_changes=false
+          fi
+          echo "has_changes=$has_changes" | tee -a "$GITHUB_OUTPUT"
+
   apk:
+    needs: changes
+    if: needs.changes.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: app
@@ -67,10 +88,13 @@ jobs:
         with:
           name: apk
           path: app/build/crippled-toe.apk
-          retention-days: 7
+          retention-days: 1
 
   web:
+    needs: changes
+    if: needs.changes.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: app
@@ -97,10 +121,13 @@ jobs:
         with:
           name: site
           path: build/site
-          retention-days: 7
+          retention-days: 1
 
   backend:
+    needs: changes
+    if: needs.changes.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: backend
@@ -122,7 +149,7 @@ jobs:
         with:
           name: backend
           path: backend/crippled-toe-backend-*.zip
-          retention-days: 7
+          retention-days: 1
 
   release:
     needs: [apk, web, backend]
@@ -146,6 +173,7 @@ jobs:
 
   hosting:
     needs: web
+    if: vars.FIREBASE_PROJECT_ID != ''
     runs-on: ubuntu-latest
     env:
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
