@@ -155,7 +155,7 @@ public sealed class WalletAddressesTests : IDisposable
         Assert.True(Addresses.Remove(added.Id));
         Assert.False(Addresses.Remove(added.Id));
 
-        Assert.Equal(["bitvavo", "kraken"], (await ReadPortfolioAsync()).Exchanges.Select(e => e.Id));
+        Assert.Equal(["bitvavo", "kraken", "coinbase"], (await ReadPortfolioAsync()).Exchanges.Select(e => e.Id));
     }
 
     [Fact]

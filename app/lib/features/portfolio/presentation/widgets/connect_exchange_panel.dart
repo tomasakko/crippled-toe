@@ -109,7 +109,7 @@ class _ConnectExchangePanelState extends State<ConnectExchangePanel> {
           enabled: !_busy,
           autocorrect: false,
           enableSuggestions: false,
-          decoration: const InputDecoration(labelText: 'API key'),
+          decoration: InputDecoration(labelText: exchange.keyLabel),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: Tokens.space5),
