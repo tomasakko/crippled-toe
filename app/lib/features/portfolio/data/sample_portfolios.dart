@@ -75,6 +75,21 @@ abstract final class SamplePortfolios {
     updatedAt: _synced,
   );
 
+  /// [full] for demo mode: named as a demo and synced at [now].
+  static Portfolio demo(DateTime now) => Portfolio(
+    holdings: holdings,
+    cashEur: full.cashEur,
+    exchanges: [
+      ExchangeStatus(
+        id: 'demo',
+        name: 'Demo wallet',
+        state: ExchangeState.connected,
+        syncedAt: now,
+      ),
+    ],
+    updatedAt: now,
+  );
+
   /// Connected, but nothing in the account yet (a brand-new Bitvavo account).
   static final empty = Portfolio(
     holdings: const [],
@@ -111,23 +126,23 @@ abstract final class SamplePortfolios {
     updatedAt: _synced,
   );
 
-  /// Three weeks of saved days; the PC was off for a few of them.
-  static final walletHistory = [
-    for (final (day, totalEur) in const [
-      (1, 3410.0),
-      (2, 3446.5),
-      (3, 3431.2),
-      (5, 3505.9),
-      (6, 3488.4),
-      (9, 3564.0),
-      (10, 3541.7),
-      (12, 3598.3),
-      (13, 3620.6),
-      (15, 3577.1),
-      (17, 3652.8),
-      (18, 3669.0),
+  /// Saved days up to yesterday; the PC was off for a few of them.
+  static List<PricePoint> walletHistory(DateTime now) => [
+    for (final (daysAgo, totalEur) in const [
+      (18, 3410.0),
+      (17, 3446.5),
+      (16, 3431.2),
+      (14, 3505.9),
+      (13, 3488.4),
+      (10, 3564.0),
+      (9, 3541.7),
+      (7, 3598.3),
+      (6, 3620.6),
+      (4, 3577.1),
+      (2, 3652.8),
+      (1, 3669.0),
     ])
-      PricePoint(DateTime(2026, 12, day), totalEur),
+      PricePoint(DateTime(now.year, now.month, now.day - daysAgo), totalEur),
   ];
 
   /// A made-up but steady chart for [holding] that ends at its price at [end]
@@ -202,7 +217,8 @@ class SamplePortfolioRepository implements PortfolioRepository {
   }
 
   @override
-  Future<List<PricePoint>> fetchWalletHistory() async => SamplePortfolios.walletHistory;
+  Future<List<PricePoint>> fetchWalletHistory() async =>
+      SamplePortfolios.walletHistory(DateTime.now());
 
   @override
   Future<void> connectExchange(
@@ -217,4 +233,10 @@ class SamplePortfolioRepository implements PortfolioRepository {
     }
     portfolio = SamplePortfolios.empty;
   }
+}
+
+/// Demo mode's wallet: synced on every refresh, like the real one.
+class DemoPortfolioRepository extends SamplePortfolioRepository {
+  @override
+  Future<Portfolio> fetchPortfolio() async => SamplePortfolios.demo(DateTime.now());
 }

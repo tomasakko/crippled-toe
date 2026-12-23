@@ -234,12 +234,14 @@ final portfolioFolder = wb.WidgetbookFolder(
       useCases: [
         wb.WidgetbookUseCase(
           name: 'Three weeks with missing days',
-          builder: (context) => _padded(WalletHistoryPanel(points: SamplePortfolios.walletHistory)),
+          builder: (context) =>
+              _padded(WalletHistoryPanel(points: SamplePortfolios.walletHistory(_chartEnd))),
         ),
         wb.WidgetbookUseCase(
           name: 'First day',
-          builder: (context) =>
-              _padded(WalletHistoryPanel(points: SamplePortfolios.walletHistory.take(1).toList())),
+          builder: (context) => _padded(
+            WalletHistoryPanel(points: SamplePortfolios.walletHistory(_chartEnd).take(1).toList()),
+          ),
         ),
       ],
     ),

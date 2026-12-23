@@ -6,7 +6,7 @@ Flutter 3.50 (stable). Material comes from the `material_ui` package (decoupled 
 ```sh
 flutter pub get
 flutter run -d windows        # or: -d linux, -d macos, -d chrome, an Android device
-flutter run -d windows --dart-define=DEMO_DATA=true   # sample holdings, no backend needed
+flutter run -d windows --dart-define=DEMO_DATA=true   # demo: made-up wallet, news and prices, no backend needed
 flutter run -d windows --dart-define=RECOMMENDATIONS=false   # information-only: no Picks tab or euro amounts
 flutter test
 flutter analyze

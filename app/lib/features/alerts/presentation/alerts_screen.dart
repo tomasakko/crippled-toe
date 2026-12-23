@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
 import '../../../core/api/backend_client.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/layout/page_list_view.dart';
 import '../../../core/widgets/load_error_panel.dart';
 import '../domain/price_alert.dart';
@@ -176,7 +177,7 @@ class _AlertsBody extends ConsumerWidget {
           ),
           const SizedBox(height: Tokens.space3),
         ],
-        if (!isPushOn) ...[
+        if (!isPushOn && !AppConfig.demoData) ...[
           const SizedBox(height: Tokens.space4),
           const SuiteNotice(
             icon: Icons.notifications_off_outlined,

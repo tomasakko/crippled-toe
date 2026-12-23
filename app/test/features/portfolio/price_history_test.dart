@@ -148,11 +148,11 @@ void main() {
     });
 
     testWidgets('shows on the portfolio screen, ending at the total now', (tester) async {
-      final repo = _ChartRepository()..walletHistory = SamplePortfolios.walletHistory;
+      final repo = _ChartRepository()..walletHistory = SamplePortfolios.walletHistory(monday);
       await pumpScreen(tester, repo, size: const Size(1440, 2400));
 
       final panel = tester.widget<WalletHistoryPanel>(find.byType(WalletHistoryPanel));
-      expect(panel.points, hasLength(SamplePortfolios.walletHistory.length + 1));
+      expect(panel.points, hasLength(repo.walletHistory.length + 1));
       expect(panel.points.last.priceEur, closeTo(SamplePortfolios.full.totalEur, 0.01));
       expect(
         find.descendant(of: find.byWidget(panel), matching: find.byType(PriceChart)),
