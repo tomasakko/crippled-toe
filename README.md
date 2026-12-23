@@ -2,7 +2,7 @@
 
 *(Say it fast: "crypto".)*
 
-A personal crypto helper for Android, desktop and the web. It follows your Bitvavo wallet live, lets an LLM sum up the
+A personal crypto helper for Android, desktop and the web. It follows your Bitvavo and Kraken wallets live, lets an LLM sum up the
 news per coin, suggests buy amounts that stay inside your own money rules, and warns you when a coin hits your price.
 
 ![Portfolio on desktop: profit and loss, allocation donut and a list of coins with live prices](docs/images/desktop-portfolio.webp)
@@ -15,7 +15,7 @@ news per coin, suggests buy amounts that stay inside your own money rules, and w
 
 ## What it does
 
-- **Live portfolio.** Holdings from Bitvavo through a view-only key, with profit and loss over a day, week or year.
+- **Live portfolio.** Holdings from Bitvavo and Kraken through read-only keys, with profit and loss over a day, week or year.
   Prices stream in over SignalR.
 - **News you can check.** Free feeds (publishers, Google News, YouTube, forums) are merged and deduplicated per coin.
   Claude Haiku 5.5 writes a short take, and every linked claim opens the article it came from. It also says where
@@ -37,7 +37,7 @@ flowchart LR
     Portfolio & Live[Live prices] & News & Picks & Alerts
   end
   UI -- "HTTPS + SignalR" --> API
-  Portfolio & Live --> Bitvavo[(Bitvavo)]
+  Portfolio & Live --> Exchanges[(Bitvavo and Kraken)]
   News --> Feeds[(RSS and news feeds)]
   News --> Claude[(Claude Haiku 5.5)]
   Alerts --> FCM[(Firebase push)]

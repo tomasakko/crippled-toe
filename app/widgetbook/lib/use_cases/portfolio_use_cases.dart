@@ -10,7 +10,9 @@ import 'package:crippled_toe/features/portfolio/presentation/portfolio_providers
 import 'package:crippled_toe/features/portfolio/presentation/portfolio_screen.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/allocation_panel.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/coin_row.dart';
-import 'package:crippled_toe/features/portfolio/presentation/widgets/message_panel.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/connect_exchange_panel.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/empty_wallet_panel.dart';
+import 'package:crippled_toe/features/portfolio/domain/exchange_setup.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/period_toggle.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/pnl_headline.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/price_chart.dart';
@@ -294,20 +296,22 @@ final portfolioFolder = wb.WidgetbookFolder(
             ),
           ),
         ),
-        wb.WidgetbookUseCase(
-          name: 'Connect Bitvavo',
-          builder: (context) => _padded(
-            ConnectBitvavoPanel(
-              // Type "bad" as the key to see a refused key.
-              onConnect: (apiKey, _) async {
-                await Future<void>.delayed(const Duration(milliseconds: 600));
-                if (apiKey == 'bad') {
-                  throw const ExchangeConnectException('Bitvavo refused this key.');
-                }
-              },
+        for (final exchange in ExchangeSetup.all)
+          wb.WidgetbookUseCase(
+            name: 'Connect ${exchange.name}',
+            builder: (context) => _padded(
+              ConnectExchangePanel(
+                exchange: exchange,
+                // Type "bad" as the key to see a refused key.
+                onConnect: (apiKey, _) async {
+                  await Future<void>.delayed(const Duration(milliseconds: 600));
+                  if (apiKey == 'bad') {
+                    throw ExchangeConnectException('${exchange.name} refused this key.');
+                  }
+                },
+              ),
             ),
           ),
-        ),
       ],
     ),
   ],

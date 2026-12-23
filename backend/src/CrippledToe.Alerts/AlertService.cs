@@ -103,7 +103,7 @@ internal sealed class AlertService(IPriceSource prices, IValueStore store, TimeP
             // Prices are only a sanity check here; without them the alert is still worth saving.
             return null;
         }
-        throw new AlertRequestException($"Bitvavo has no euro market for {symbol}, so there is no price to watch.");
+        throw new AlertRequestException($"Neither Bitvavo nor Kraken has a euro market for {symbol}, so there is no price to watch.");
     }
 
     private static AlertRequestException TooMany() => new($"You can have at most {MaxAlerts} alerts. Delete one first.");

@@ -247,6 +247,33 @@ void main() {
     expect(find.byKey(const Key('empty-wallet')), findsOneWidget);
   });
 
+  testWidgets('Kraken can be the first exchange, with its own steps and form', (tester) async {
+    final repository = SamplePortfolioRepository(SamplePortfolios.notConfigured);
+    await pumpScreen(tester, repository, size: const Size(390, 1400));
+    await enterKey(tester, 'typed for Bitvavo');
+
+    await tester.tap(find.byKey(const Key('pick-kraken')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('connect-kraken')), findsOneWidget);
+    expect(find.textContaining('Query Ledger Entries'), findsOneWidget);
+    expect(find.text('typed for Bitvavo'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('kraken-api-key')), 'good');
+    await tester.enterText(find.byKey(const Key('kraken-api-secret')), 'secret');
+    await tester.pump();
+    await tester.tap(connectButton());
+    await tester.pumpAndSettle();
+    expect(repository.connectedIds, {'kraken'});
+  });
+
+  testWidgets('an exchange that is not connected is left out once another one is', (tester) async {
+    await pumpScreen(tester, SamplePortfolioRepository(SamplePortfolios.full));
+
+    expect(find.textContaining('Bitvavo · synced'), findsOneWidget);
+    expect(find.textContaining('Kraken'), findsNothing);
+  });
+
   testWidgets('a refused key shows why and stays on the form', (tester) async {
     // Tall enough that the form and its button fit without scrolling.
     await pumpScreen(
@@ -325,7 +352,7 @@ void main() {
         SamplePortfolios.cashOnly,
         SamplePortfolios.notConfigured,
         SamplePortfolios.keyRejected,
-      }.map((p) => p.exchanges.single.state).toSet(),
+      }.map((p) => p.exchanges.first.state).toSet(),
       ExchangeState.values.toSet(),
     );
   });

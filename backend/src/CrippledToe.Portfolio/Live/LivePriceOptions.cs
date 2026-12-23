@@ -5,10 +5,12 @@ public sealed class LivePriceOptions
 {
     public const string SectionName = "LivePrices";
 
-    /// <summary><c>Bitvavo</c> (public WebSocket, no key) or <c>Simulated</c> (a random walk from the latest REST price).</summary>
+    /// <summary><c>Bitvavo</c> (its public WebSocket, plus Kraken's for coins Bitvavo doesn't sell; no key) or <c>Simulated</c> (a random walk from the latest REST price).</summary>
     public LivePriceSource Source { get; set; } = LivePriceSource.Bitvavo;
 
     public Uri BitvavoWebSocketUrl { get; set; } = new("wss://ws.bitvavo.com/v2/");
+
+    public Uri KrakenWebSocketUrl { get; set; } = new("wss://ws.kraken.com/v2");
 
     /// <summary>Longest wait between reconnect attempts; the wait doubles from one second up to this.</summary>
     public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromSeconds(60);

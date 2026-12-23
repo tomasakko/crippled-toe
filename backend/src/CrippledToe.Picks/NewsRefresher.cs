@@ -39,13 +39,13 @@ internal sealed partial class NewsRefresher(
         LogRefreshed(logger, symbols.Count - failed, symbols.Count);
     }
 
-    /// <summary>The coins in the wallet; none when the exchange can't be read, so the well-known ones still refresh.</summary>
+    /// <summary>Held coins with a price (so no dollars); none when the exchange can't be read, so the well-known ones still refresh.</summary>
     private async Task<IEnumerable<string>> HeldAsync(CancellationToken ct)
     {
         try
         {
             var snapshot = await portfolio.GetPortfolioAsync(ct).ConfigureAwait(false);
-            return snapshot.Holdings.Where(h => h.Amount > 0).Select(h => h.Symbol);
+            return snapshot.Holdings.Where(h => h.Amount > 0 && h.PriceEur is not null).Select(h => h.Symbol);
         }
         catch (ExchangeException)
         {

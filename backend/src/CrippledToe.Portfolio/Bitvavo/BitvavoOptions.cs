@@ -23,9 +23,6 @@ public sealed class BitvavoOptions
     /// <summary>How long the full list of 24h tickers is reused. Prices go live over SignalR in phase 4.</summary>
     public TimeSpan TickerCacheDuration { get; set; } = TimeSpan.FromSeconds(15);
 
-    /// <summary>How long daily candles (for the 1W and 1Y change) are reused per market.</summary>
-    public TimeSpan CandleCacheDuration { get; set; } = TimeSpan.FromMinutes(30);
-
     /// <summary>How long coin names from <c>/assets</c> are reused.</summary>
     public TimeSpan AssetCacheDuration { get; set; } = TimeSpan.FromHours(12);
 
