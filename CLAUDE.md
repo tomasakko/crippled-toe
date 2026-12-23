@@ -2,7 +2,7 @@
 
 This file is the leading guide for all work on this project. Read it before you start any task, follow the plan of action below, and keep the **Current status** section up to date when a phase or decision changes.
 
-> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 20 Dec 2026 (phases 6, 7 and 8).
+> Plan of action written 30 Nov 2026, shared in the project chat on 4 Dec 2026 (owner: Toma). Status updated 23 Dec 2026 (second code review).
 
 ---
 
@@ -54,7 +54,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 
 ---
 
-## Current status (20 Dec 2026)
+## Current status (23 Dec 2026)
 
 **Phase 1 (Design) is done (18 Dec 2026). Phase 2 (Foundation) is done (18 Dec 2026); branch protection is not possible yet (see below). Phase 3 (Portfolio) is done (19 Dec 2026, merged via PR #5); a live check with Toma's view-only Bitvavo key is still to do. Phase 4 (Real-time) is done (19 Dec 2026, PR #10). Phase 5 (News) is built (19 Dec 2026, PR #11); a first run with Toma's own Anthropic key is still to do. Phase 6 (Alerts) is done (20 Dec 2026, PR #12); push needs Toma's free Firebase project. Phase 7 (CD + login) is done (20 Dec 2026, PR #13). Phase 8 (YouTube news + picks) is done (20 Dec 2026, PR #14).**
 
@@ -106,6 +106,7 @@ An app that tracks your crypto wallet and shows relevant news, analysis and aler
 - **Information-only mode (21 Dec 2026, Toma asked):** for a MiCA-safe public release. Backend `Recommendations:Enabled=false` leaves the picks and rules endpoints out (404) and `/api/info` says `recommendations: false`; the app then hides the Picks tab, the money rules in Settings, the suggested € amount in the news sheet and the "See where to start" button. The app can also be built that way on its own (`--dart-define=RECOMMENDATIONS=false`, or repository variable `RECOMMENDATIONS=false` for the release workflow). News, AI takes (already advice-free), prices and alerts stay. Default stays on for Toma.
   - **Price charts (21 Dec 2026, Toma asked):** every coin row shows a small price line for the selected 1D/1W/1Y (on phones it runs under the row), and tapping a row opens the coin's price chart (sheet on phones, side panel on desktop) with 1D/1W/1M/1Y, high, low, change and drag/hover to read a moment. Backend `GET /api/prices/history?symbols=BTC,ETH&range=1W` (up to 25 coins) from Bitvavo's free public candles (15m/1h/4h/1d, cached 1/5/15/30 min; the year chart reuses the daily candles behind 1W/1Y). App suite v0.5.0 adds the chart size tokens.
 - **Phone use (21 Dec 2026, Toma asked):** `start-phone.bat` starts everything with the backend on the home network too. Toma's Firebase project is set up (push key checked with an FCM dry run). Building the APK on Toma's PC needs `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=<folder without spaces>`; otherwise Gradle stops with "Unable to establish loopback connection".
+- **Second code review (23 Dec 2026, Toma asked):** all backend and app code reviewed with the `crippled-toe-code-review` skill. Main fixes: a failed alert check can't stop the backend, no alerts from stale prices, re-arming an alert the price already passed is refused, steady buying counts per its own week or month, picks never pass the max per suggestion, a stalled news feed times out, `83,250` in the alert form is no longer read as 83.25, a failed alert delete keeps the alert, the LIVE badge goes when the line drops, sign-out stops pushes to that phone. Shared widgets: `LoadErrorPanel`, `SectionHeading`, `PageListView`. Open: https once the backend is hosted, branch protection (GitHub Pro).
 - Next: phase 9 (iOS) only when Toma asks. Still open for Toma: a first run with an Anthropic key, the real Bitvavo key, and installing the app on the phone.
 - **Code repo:** private `tomasakko/crippled-toe` (created 18 Dec 2026, saved to the project). Keep this file in sync with the repo's copy.
 
