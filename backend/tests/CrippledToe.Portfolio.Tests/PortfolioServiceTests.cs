@@ -157,7 +157,7 @@ public sealed class PortfolioServiceTests
     }
 
     [Fact]
-    public async Task Buys_count_euros_sent_plus_euro_fees_and_skip_the_rest()
+    public async Task Trades_count_euros_with_their_fees_and_skip_the_rest()
     {
         var handler = Market().On("account/history", """
             {"items":[
@@ -166,31 +166,52 @@ public sealed class PortfolioServiceTests
               {"transactionId":"2","executedAt":1765400000000,"type":"buy","sentCurrency":"EUR","sentAmount":20,"receivedCurrency":"eth",
                "receivedAmount":"0.007","feesCurrency":"ETH","feesAmount":"0.00001"},
               {"transactionId":"3","executedAt":"2026-12-11T09:00:00.000Z","type":"buy","sentCurrency":"USDC","sentAmount":"5",
-               "receivedCurrency":"KAS","receivedAmount":"50"}
+               "receivedCurrency":"KAS","receivedAmount":"50"},
+              {"transactionId":"4","executedAt":"2026-12-09T09:00:00.000Z","type":"sell","sentCurrency":"SOL","sentAmount":"0.5",
+               "receivedCurrency":"EUR","receivedAmount":"60","feesCurrency":"EUR","feesAmount":"0.15"}
             ],"currentPage":1,"totalPages":1,"maxItems":100}
             """);
         await using var sp = FakeBitvavo.Services(handler);
 
-        var since = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
-        var history = await sp.GetRequiredService<IPortfolioService>().GetBuysAsync(since, CancellationToken.None);
+        var (from, until) = (new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var history = await sp.GetRequiredService<IPortfolioService>().GetTradesAsync(from, until, CancellationToken.None);
 
         Assert.Empty(history.Warnings);
-        Assert.Equal([("BTC", 20m), ("ETH", 20m)], history.Buys.Select(b => (b.Symbol, b.SpentEur)));
-        var query = handler.Requests.Single().RequestUri!.Query;
-        Assert.Contains("type=buy", query, StringComparison.Ordinal);
-        Assert.Contains($"fromDate={since.ToUnixTimeMilliseconds()}", query, StringComparison.Ordinal);
-        Assert.True(handler.Requests.Single().Headers.Contains("Bitvavo-Access-Signature"));
+        Assert.Equal(
+            [
+                (TradeSide.Buy, "BTC", 0.00024812m, 20m, 0.15m, "Bitvavo"),
+                (TradeSide.Sell, "SOL", 0.5m, 59.85m, 0.15m, "Bitvavo"),
+                (TradeSide.Buy, "ETH", 0.007m, 20m, 0m, "Bitvavo"),
+            ],
+            history.Trades.Select(t => (t.Side, t.Symbol, t.Amount, t.TotalEur, t.FeeEur, t.Exchange)));
+        var queries = handler.Requests.Select(r => r.RequestUri!.Query).ToList();
+        Assert.Contains(queries, q => q.Contains("type=buy", StringComparison.Ordinal));
+        Assert.Contains(queries, q => q.Contains("type=sell", StringComparison.Ordinal));
+        Assert.All(queries, q => Assert.Contains($"fromDate={from.ToUnixTimeMilliseconds()}", q, StringComparison.Ordinal));
+        Assert.All(queries, q => Assert.Contains($"toDate={until.ToUnixTimeMilliseconds()}", q, StringComparison.Ordinal));
+        Assert.All(handler.Requests, r => Assert.True(r.Headers.Contains("Bitvavo-Access-Signature")));
     }
 
     [Fact]
-    public async Task Unreadable_buys_give_a_warning_not_an_error()
+    public async Task More_trades_than_one_read_takes_give_a_warning()
+    {
+        var handler = Market().On("account/history", """{"items":[],"currentPage":1,"totalPages":99,"maxItems":100}""");
+        await using var sp = FakeBitvavo.Services(handler);
+
+        var history = await sp.GetRequiredService<IPortfolioService>().GetTradesAsync(FakeBitvavo.Now, null, CancellationToken.None);
+
+        Assert.Contains("the oldest are missing", Assert.Single(history.Warnings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unreadable_trades_give_a_warning_not_an_error()
     {
         var handler = Market().On("account/history", """{"errorCode":305,"error":"No active API key found."}""", System.Net.HttpStatusCode.Forbidden);
         await using var sp = FakeBitvavo.Services(handler);
 
-        var history = await sp.GetRequiredService<IPortfolioService>().GetBuysAsync(FakeBitvavo.Now, CancellationToken.None);
+        var history = await sp.GetRequiredService<IPortfolioService>().GetTradesAsync(FakeBitvavo.Now, null, CancellationToken.None);
 
-        Assert.Empty(history.Buys);
-        Assert.Contains("don't count against the budget", Assert.Single(history.Warnings), StringComparison.Ordinal);
+        Assert.Empty(history.Trades);
+        Assert.Contains("could not be read", Assert.Single(history.Warnings), StringComparison.Ordinal);
     }
 }

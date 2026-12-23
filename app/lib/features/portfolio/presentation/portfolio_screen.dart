@@ -18,6 +18,7 @@ import '../domain/holding.dart';
 import '../domain/price_history.dart';
 import 'portfolio_providers.dart';
 import 'price_chart_sheet.dart';
+import 'trade_year_sheet.dart';
 import 'widgets/add_wallet_panel.dart';
 import 'widgets/allocation_panel.dart';
 import 'widgets/coin_row.dart';
@@ -64,6 +65,11 @@ class PortfolioScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('PORTFOLIO'),
         actions: [
+          IconButton(
+            tooltip: 'Buys and sells',
+            icon: const Icon(Icons.receipt_long_outlined),
+            onPressed: () => showTradeYear(context),
+          ),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),

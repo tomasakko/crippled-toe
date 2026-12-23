@@ -176,16 +176,17 @@ internal sealed partial class PicksService(
         if ((budgetStart ?? steadyStart) is not { } first) return new Spending(SpentSince([], null), SpentSince([], null));
 
         var since = steadyStart < first ? steadyStart.Value : first;
-        var history = await portfolio.GetBuysAsync(since, ct).ConfigureAwait(false);
-        warnings.AddRange(history.Warnings);
-        return new Spending(SpentSince(history.Buys, budgetStart), SpentSince(history.Buys, steadyStart));
+        var history = await portfolio.GetTradesAsync(since, until: null, ct).ConfigureAwait(false);
+        warnings.AddRange(history.Warnings.Select(w => $"{w} Missing buys don't count against the budget."));
+        var buys = history.Trades.Where(t => t.Side == TradeSide.Buy).ToList();
+        return new Spending(SpentSince(buys, budgetStart), SpentSince(buys, steadyStart));
     }
 
     /// <summary>Per coin; nothing when <paramref name="start"/> is null.</summary>
-    private static Dictionary<string, decimal> SpentSince(IReadOnlyList<ExchangeBuy> buys, DateTimeOffset? start) => buys
+    private static Dictionary<string, decimal> SpentSince(List<ExchangeTrade> buys, DateTimeOffset? start) => buys
         .Where(b => b.At >= start)
         .GroupBy(b => b.Symbol, StringComparer.Ordinal)
-        .ToDictionary(g => g.Key, g => g.Sum(b => b.SpentEur), StringComparer.Ordinal);
+        .ToDictionary(g => g.Key, g => g.Sum(b => b.TotalEur), StringComparer.Ordinal);
 
     /// <summary>Midnight on the first of the month, or on Monday for a weekly budget, local time.</summary>
     internal static DateTimeOffset PeriodStart(BudgetPeriod period, TimeProvider clock)

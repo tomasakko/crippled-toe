@@ -1,9 +1,11 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import '../../../core/api/backend_client.dart';
 import '../domain/holding.dart';
 import '../domain/portfolio_repository.dart';
 import '../domain/price_history.dart';
+import '../domain/trade_year.dart';
 import '../domain/wallet_address.dart';
 
 /// Fixed portfolios for demo mode (`--dart-define=DEMO_DATA=true`), tests and
@@ -152,6 +154,53 @@ abstract final class SamplePortfolios {
       PricePoint(DateTime(now.year, now.month, now.day - daysAgo), totalEur),
   ];
 
+  /// A few buys and one sale in every year.
+  static TradeYear tradeYear(int year) => TradeYear(
+    year: year,
+    spentEur: 250,
+    receivedEur: 59.85,
+    feesEur: 0.77,
+    coins: const [
+      CoinTotals(symbol: 'BTC', boughtAmount: 0.0025, spentEur: 200, averageBuyPriceEur: 80000),
+      CoinTotals(symbol: 'SOL', soldAmount: 0.4, receivedEur: 59.85),
+      CoinTotals(symbol: 'KAS', boughtAmount: 625, spentEur: 50, averageBuyPriceEur: 0.08),
+    ],
+    trades: [
+      Trade(
+        isBuy: true,
+        symbol: 'BTC',
+        amount: 0.00123,
+        totalEur: 100,
+        at: DateTime(year, 11, 3, 9, 5),
+        exchange: 'Bitvavo',
+      ),
+      Trade(
+        isBuy: false,
+        symbol: 'SOL',
+        amount: 0.4,
+        totalEur: 59.85,
+        at: DateTime(year, 8, 21, 20, 14),
+        exchange: 'Kraken',
+      ),
+      Trade(
+        isBuy: true,
+        symbol: 'KAS',
+        amount: 625,
+        totalEur: 50,
+        at: DateTime(year, 5, 12, 18, 40),
+        exchange: 'Bitvavo',
+      ),
+      Trade(
+        isBuy: true,
+        symbol: 'BTC',
+        amount: 0.00127,
+        totalEur: 100,
+        at: DateTime(year, 2, 1, 10),
+        exchange: 'Bitvavo',
+      ),
+    ],
+  );
+
   /// A made-up but steady chart for [holding] that ends at its price at [end]
   /// and starts where its change for [range] says (1M follows twice the 1W change).
   static List<PricePoint> history(Holding holding, HistoryRange range, DateTime end) {
@@ -232,6 +281,15 @@ class SamplePortfolioRepository implements PortfolioRepository {
   @override
   Future<List<PricePoint>> fetchWalletHistory() async =>
       SamplePortfolios.walletHistory(DateTime.now());
+
+  @override
+  Future<TradeYear> fetchTradeYear(int year) async {
+    if (error != null) throw error!;
+    return SamplePortfolios.tradeYear(year);
+  }
+
+  @override
+  Future<Uint8List> exportTradeYear(int year) async => Uint8List(0);
 
   @override
   Future<void> connectExchange(

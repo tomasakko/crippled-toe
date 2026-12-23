@@ -6,6 +6,7 @@ using CrippledToe.Portfolio.Exchanges;
 using CrippledToe.Portfolio.Kraken;
 using CrippledToe.Portfolio.Live;
 using CrippledToe.Portfolio.Wallets;
+using CrippledToe.Portfolio.Years;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,11 +114,12 @@ public static class ServiceCollectionExtensions
             new WalletConnector(sp.GetRequiredService<TNetwork>(), sp.GetRequiredService<WalletAddresses>()));
     }
 
-    /// <summary>Registers <see cref="IWalletHistory"/> and the job that saves the wallet every day. Needs <see cref="AddPortfolio"/>.</summary>
+    /// <summary>Registers <see cref="IWalletHistory"/>, the job that saves the wallet every day, and <see cref="IWalletYears"/>. Needs <see cref="AddPortfolio"/>.</summary>
     public static IServiceCollection AddWalletHistory(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddStorage(configuration);
         services.TryAddSingleton<IWalletHistory, WalletHistory>();
+        services.TryAddSingleton<IWalletYears, WalletYears>();
         services.AddHostedService<WalletRecorder>();
         return services;
     }

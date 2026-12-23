@@ -69,6 +69,7 @@ app.MapHealthChecks("/health").AllowAnonymous();
 app.MapInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapPortfolioEndpoints();
+app.MapYearEndpoints();
 app.MapExchangeEndpoints();
 app.MapWalletEndpoints();
 app.MapNewsEndpoints();

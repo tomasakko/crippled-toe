@@ -17,6 +17,7 @@ news per coin, suggests buy amounts that stay inside your own money rules, and w
 
 - **Live portfolio.** Holdings from Bitvavo, Kraken and Coinbase through read-only keys and from your own Bitcoin, Ethereum and Kaspa addresses, with profit and loss over a day, week or year.
   Prices stream in over SignalR.
+- **Buys and sells per year**, with the average buy price per coin, and an Excel file for the tax return.
 - **News you can check.** Free feeds (publishers, Google News, YouTube, forums) are merged and deduplicated per coin.
   Claude Haiku 5.5 writes a short take, and every linked claim opens the article it came from. It also says where
   sources disagree.

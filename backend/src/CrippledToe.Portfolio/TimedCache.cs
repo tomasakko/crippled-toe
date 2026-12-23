@@ -10,7 +10,7 @@ internal sealed class TimedCache(TimeProvider clock)
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _gates = new(StringComparer.Ordinal);
 
-    public async Task<T> GetOrAddAsync<T>(string key, TimeSpan duration, Func<Task<T>> fetch)
+    public async Task<T> GetOrAddAsync<T>(string key, TimeSpan duration, Func<Task<T>> fetch, Func<T, bool>? isWorthKeeping = null)
         where T : notnull
     {
         if (TryGetFresh<T>(key, out var cached)) return cached;
@@ -21,7 +21,7 @@ internal sealed class TimedCache(TimeProvider clock)
         {
             if (TryGetFresh<T>(key, out cached)) return cached;
             var value = await fetch().ConfigureAwait(false);
-            _entries[key] = (clock.GetUtcNow() + duration, value);
+            if (isWorthKeeping?.Invoke(value) != false) _entries[key] = (clock.GetUtcNow() + duration, value);
             return value;
         }
         finally

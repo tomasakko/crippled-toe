@@ -7,7 +7,7 @@ internal sealed class KrakenConnector(KrakenClient client, IExchangeCredentialSt
 {
     public const string ExchangeId = "kraken";
 
-    /// <summary>Enough for a month of personal buying, within the few calls Kraken allows in a row.</summary>
+    /// <summary>About 125 trades, within the few calls Kraken allows in a row.</summary>
     public const int MaxLedgerPages = 5;
 
     private static readonly string[] NeededPermissions = ["query-funds", "query-ledger"];
@@ -33,19 +33,21 @@ internal sealed class KrakenConnector(KrakenClient client, IExchangeCredentialSt
             .Where(b => b.Total > 0)];
     }
 
-    public async Task<IReadOnlyList<ExchangeBuy>> GetBuysAsync(DateTimeOffset since, CancellationToken ct)
+    public async Task<ExchangeTrades> GetTradesAsync(DateTimeOffset from, DateTimeOffset? until, CancellationToken ct)
     {
         var credentials = RequireCredentials();
         var entries = new List<LedgerEntryDto>();
         string? cursor = null;
         for (var page = 0; page < MaxLedgerPages; page++)
         {
-            var ledger = await client.GetTradeLedgerAsync(credentials, since, cursor, ct).ConfigureAwait(false);
+            var ledger = await client.GetTradeLedgerAsync(credentials, from, until, cursor, ct).ConfigureAwait(false);
             entries.AddRange(ledger.Ledger?.Values ?? Enumerable.Empty<LedgerEntryDto>());
             cursor = ledger.Cursor?.Next;
             if (string.IsNullOrEmpty(cursor)) break;
         }
-        return [.. entries.GroupBy(e => e.Refid, StringComparer.Ordinal).Select(g => ToBuy([.. g])).OfType<ExchangeBuy>()];
+        return new ExchangeTrades(
+            [.. entries.GroupBy(e => e.Refid, StringComparer.Ordinal).Select(g => ToTrade([.. g])).OfType<ExchangeTrade>()],
+            IsComplete: string.IsNullOrEmpty(cursor));
     }
 
     /// <summary>Refuses a key that could trade or withdraw: this app only ever needs to read.</summary>
@@ -75,17 +77,27 @@ internal sealed class KrakenConnector(KrakenClient client, IExchangeCredentialSt
         return new ExchangeBalance(ticker, total - inOrder, inOrder);
     }
 
-    /// <summary>A buy pays euros and receives a coin; anything else (a sale, a swap) is null.</summary>
-    private static ExchangeBuy? ToBuy(IReadOnlyList<LedgerEntryDto> sides)
+    /// <summary>One side in euros and one in a coin; anything else (a swap, or half a trade) is null.</summary>
+    private static ExchangeTrade? ToTrade(IReadOnlyList<LedgerEntryDto> sides)
     {
-        var paid = sides.Where(s => IsEuro(s) && ReadAmount(s.Amount) < 0).ToList();
-        var received = sides.FirstOrDefault(s => !IsEuro(s) && ReadAmount(s.Amount) > 0);
-        if (paid.Count == 0 || received?.Asset is null) return null;
-        return new ExchangeBuy(
-            KrakenAssets.Parse(received.Asset).Ticker,
-            paid.Sum(p => ReadAmount(p.Fee) - ReadAmount(p.Amount)),
-            KrakenClient.ReadSeconds(received.Time));
+        var euros = sides.Where(IsEuro).ToList();
+        var coins = sides.Where(s => !IsEuro(s) && s.Asset is not (null or KrakenAssets.FeeCredits)).ToList();
+        var (euro, coin) = (euros.Sum(BalanceChange), coins.Sum(BalanceChange));
+        if (euro == 0 || coin == 0 || Math.Sign(euro) == Math.Sign(coin)) return null;
+
+        var tickers = coins.Select(c => KrakenAssets.Parse(c.Asset!).Ticker).Distinct(StringComparer.Ordinal).ToList();
+        if (tickers.Count > 1) return null;
+        return new ExchangeTrade(
+            euro < 0 ? TradeSide.Buy : TradeSide.Sell,
+            tickers[0],
+            Math.Abs(coin),
+            Math.Abs(euro),
+            euros.Sum(e => ReadAmount(e.Fee)),
+            KrakenClient.ReadSeconds(coins[0].Time));
     }
+
+    /// <summary>What the entry did to the balance: Kraken lists the fee apart.</summary>
+    private static decimal BalanceChange(LedgerEntryDto side) => ReadAmount(side.Amount) - ReadAmount(side.Fee);
 
     private static bool IsEuro(LedgerEntryDto side) => side.Asset is { } asset && KrakenAssets.Parse(asset).Ticker == PortfolioService.CashSymbol;
 
