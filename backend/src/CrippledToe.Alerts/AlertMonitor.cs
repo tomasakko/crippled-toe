@@ -105,8 +105,8 @@ internal sealed partial class AlertMonitor(
     private static partial void LogNotifyFailed(ILogger logger, Exception ex, string notifier);
 }
 
-/// <summary>Sends a fired alert to the user's phones.</summary>
-internal sealed class PushAlertNotifier(IPushSender push) : IAlertNotifier
+/// <summary>Sends a fired alert to the user's phones and web apps, through every push channel at once.</summary>
+internal sealed class PushAlertNotifier(IEnumerable<IPushSender> senders) : IAlertNotifier
 {
     public Task NotifyAsync(PriceAlert alert, CancellationToken ct)
     {
@@ -116,6 +116,7 @@ internal sealed class PushAlertNotifier(IPushSender push) : IAlertNotifier
             $"{alert.Symbol} is {side} {EuroPrice.Format(alert.TargetEur)}",
             $"{alert.Symbol} is now {EuroPrice.Format(price)}. This alert is now off; you can switch it on again once the price has moved back.",
             new Dictionary<string, string> { ["alertId"] = alert.Id.ToString(), ["symbol"] = alert.Symbol });
-        return push.SendAsync(message, ct);
+        // Side by side, so one that fails doesn't keep the others from sending.
+        return Task.WhenAll(senders.Select(sender => sender.SendAsync(message, ct)));
     }
 }

@@ -41,6 +41,7 @@ flowchart LR
   News --> Feeds[(RSS and news feeds)]
   News --> Claude[(Claude Haiku 5.5)]
   Alerts --> FCM[(Firebase push)]
+  Alerts --> WebPush[(Web push: iPad, browsers)]
   API --> PG[(Postgres)]
   Suite[App suite: tokens and shared widgets] --> UI
 ```

@@ -1,6 +1,7 @@
 # app/
 
-The Flutter app: Android and desktop (Windows, Linux, macOS) first, web for the CD preview, iOS in phase 9.
+The Flutter app: Android and desktop (Windows, Linux, macOS) first, web for an iPad or iPhone Home Screen (served by the
+backend) and the CD preview, native iOS in phase 9.
 Flutter 3.50 (stable). Material comes from the `material_ui` package (decoupled from the framework in 2026).
 
 ```sh
@@ -39,12 +40,17 @@ lib/
 State is Riverpod 3 (plain providers, no code generation). Repositories are interfaces in `domain/` and are
 swapped with provider overrides, which is also how the tests inject fakes.
 
+## Push in a web app (iPad, iPhone, browsers)
+
+`features/alerts/data/web_push/` asks permission and subscribes; `web/push-worker.js` shows the alert while the app is
+closed. `web/flutter_bootstrap.js` leaves out Flutter's own retired service worker, which would remove ours.
+
 ## Push notifications (Android)
 
 `packages/android_push` is a small Android-only plugin that gives the app its FCM token. It replaces the official
 `firebase_messaging`, whose `firebase_core` dependency also builds for Windows and downloads the ~960 MB Firebase C++ SDK
 on every clean Windows build. Firebase starts from `android/app/google-services.json` (git-ignored; steps in
-`backend/README.md`, "Push notifications"). Without that file the app builds and runs as before, and alerts only show in
+`backend/README.md`, "Push on Android"). Without that file the app builds and runs as before, and alerts only show in
 the open app. Desktop gets fired alerts over the price hub instead.
 
 ## Design tokens and shared components: the app suite

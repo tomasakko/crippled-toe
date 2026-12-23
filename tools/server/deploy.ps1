@@ -69,7 +69,7 @@ function Test-Https {
     }
 }
 
-Assert-ToolsInstalled 'dotnet', 'ssh', 'scp', 'ssh-keygen', 'tar'
+Assert-ToolsInstalled 'dotnet', 'flutter', 'ssh', 'scp', 'ssh-keygen', 'tar'
 
 if (-not $Address) { $Address = Get-ServerAddress }
 if (-not $Address) { $Address = Read-Host 'Web address of the server (e.g. crippled-toe.duckdns.org), or crippled-toe.local for a Raspberry Pi' }
@@ -96,6 +96,14 @@ try {
     Write-Step "Building the backend for $runtime"
     dotnet publish $apiProject -c Release -r $runtime --self-contained true -o (Join-Path $work 'app') --nologo -v quiet
     Assert-Succeeded 'The build failed.'
+
+    Write-Step 'Building the web version of the app'
+    # "/" is the address it is opened on, and its engine comes along instead of from Google's servers.
+    Push-Location (Join-Path $repo 'app')
+    flutter build web --release --no-web-resources-cdn --no-wasm-dry-run --dart-define=API_BASE_URL=/ -o (Join-Path $work 'app/wwwroot')
+    Pop-Location
+    Assert-Succeeded 'The web build failed.'
+
     Push-Location $work   # some tar versions read "C:" in a path as a server name
     tar -czf backend.tar.gz -C app .
     Pop-Location
@@ -149,5 +157,6 @@ Set-Content $serverFile $webAddress
 
 Write-Host "`nThe backend is live on https://$webAddress" -ForegroundColor Green
 Write-Host "In the app: Settings > Backend > Server address https://$webAddress, then sign in."
+Write-Host "On an iPad or iPhone: open https://$webAddress in Safari and add it to the Home Screen."
 Write-Host "For Bitvavo: make a View access only key with $serverIp in its IP whitelist."
 Read-Host 'Press Enter to close'
