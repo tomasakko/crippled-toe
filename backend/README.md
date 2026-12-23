@@ -1,6 +1,6 @@
 # backend/
 
-ASP.NET Core backend (.NET 10). Parts: Bitvavo read-only integration behind an exchange interface (phase 3),
+ASP.NET Core backend (.NET 10). Parts: Bitvavo and Kraken read-only integration behind an exchange interface (phase 3),
 the news reader with an LLM take per coin refreshed in the background, live prices over SignalR, price alerts with
 FCM push (phase 6) and picks (phase 8), all stored in a built-in Postgres.
 
@@ -11,8 +11,8 @@ FCM push (phase 6) and picks (phase 8), all stored in a built-in Postgres.
 | `src/CrippledToe.News` | The free news reader (class library). |
 | `src/CrippledToe.News.Cli` | A small command-line tool to try the reader. |
 | `tests/CrippledToe.News.Tests` | xUnit tests with fixture feeds (no network). |
-| `src/CrippledToe.Portfolio` | Exchange interface, the Bitvavo view-only connector and the portfolio service (class library). |
-| `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo (no network). |
+| `src/CrippledToe.Portfolio` | Exchange interface, the read-only Bitvavo and Kraken connectors and the portfolio service (class library). |
+| `tests/CrippledToe.Portfolio.Tests` | xUnit tests against a fake Bitvavo and Kraken (no network). |
 | `src/CrippledToe.Alerts` | Price alerts, the monitor that fires them on live prices, FCM push (class library). |
 | `tests/CrippledToe.Alerts.Tests` | xUnit tests with fake prices and notifiers. |
 | `src/CrippledToe.Picks` | Money rules, the picks engine (euro amounts inside the rules) and the pick log (class library). |
@@ -182,7 +182,7 @@ the list below it holds for the Pi too, with Tailscale in the place of Caddy. Fo
 
 `CrippledToe.Portfolio/Live`: while any app watches a coin, `LivePriceService` (a hosted service) keeps one connection to
 Bitvavo's public WebSocket (`wss://ws.bitvavo.com/v2/`, no key) and subscribes to `ticker24h` for exactly the watched
-markets. Unchanged prices are dropped; `PriceBroadcaster` pushes the rest to the SignalR group of that coin. The feed
+markets. Coins Bitvavo doesn't sell go to Kraken's public WebSocket (`wss://ws.kraken.com/v2`, `ticker`) instead. Unchanged prices are dropped; `PriceBroadcaster` pushes the rest to the SignalR group of that coin. The feed
 reconnects on its own (1 s, doubling to 60 s), and also when nothing arrives for `IdleTimeout` (60 s), which catches a
 connection that died without closing. Nobody watching means no connection.
 
@@ -207,16 +207,19 @@ Every client IP gets 300 requests a minute, key endpoints 10 a minute (then `429
 `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and a locked-down CSP; `/api` responses are `no-store`.
 Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint needs a login (see Login above).
 
-## Portfolio and Bitvavo
+## Portfolio, Bitvavo and Kraken
 
 `CrippledToe.Portfolio` (`AddPortfolio()`):
 
 - **`IExchangeConnector`**: one per place the user keeps coins. Returns balances per asset (available, in order,
   staked), euro cash as `EUR`. `BitvavoConnector` reads `/balance` and `/stakingBalance` with a signed request
-  (HMAC-SHA256). Kraken, Coinbase and public wallet addresses become more connectors; nothing else changes.
+  (HMAC-SHA256), `KrakenConnector` reads `BalanceEx` and `Ledgers` (HMAC-SHA512). Coinbase and public wallet
+  addresses become more connectors.
 - **`IPriceSource`**: euro price plus 1D / 1W / 1Y change per coin. `BitvavoPriceSource` uses public market data,
   no key: `/ticker/24h` (price and 24h change, cached 15 s), daily candles per coin (1W and 1Y, cached 30 min) and
   `/assets` (names, cached 12 h). About 25 + 1 per coin weight points of Bitvavo's 1,000 a minute.
+  `ExchangePrices` asks `KrakenPriceSource` for the coins Bitvavo doesn't sell: two public candle calls per coin.
+  Those coins show in the portfolio, charts and alerts, but get no picks.
 - **`PortfolioService`**: merges balances per coin across connectors, values them, sorts by value (coins without a
   euro market last, with a warning) and reports each exchange as `notConfigured`, `connected` or `error` with a
   message the app can show. An empty account is `connected` with no holdings and a total of 0.
@@ -252,7 +255,24 @@ key is encrypted with ASP.NET Core Data Protection (DPAPI on Windows, keys in yo
 the file is useless on another machine or user account. When the portfolio shows a rejected key, the app offers a
 form to enter a new one.
 
-Without the app, a key in configuration still works, and a key entered in the app wins over it:
+### Connecting Kraken (read-only key)
+
+1. On pro.kraken.com, open the menu under the person icon, then **Settings › API › Create API key**.
+2. Tick only **Query Funds** and **Query Ledger Entries** (the ledger shows what you bought this month, for the budget).
+3. On your own server, also turn on **IP Address Restriction** with that server's IP address.
+4. Choose **Generate key** and paste the API key and the private key into the app: **Settings › Exchanges › Kraken ›
+   Connect**, or the form on the portfolio screen when nothing is connected yet.
+
+The backend asks Kraken what the key may do (`GetApiKeyInfo`) and refuses a key that can trade, withdraw or do anything
+else than read. It is stored like the Bitvavo key. Use the key for this backend only: Kraken refuses calls when two
+programs count up on the same key.
+
+- Kraken's own names become normal tickers (`XXBT` is BTC, `DOT28.S` is staked DOT); staked and reward balances count.
+- Other currencies than euros (dollars, pounds) show without a value.
+
+### Bitvavo key in configuration
+
+Without the app, a Bitvavo key in configuration still works, and a key entered in the app wins over it:
 
 ```sh
 cd backend/src/CrippledToe.Api
@@ -262,7 +282,7 @@ dotnet user-secrets set "Exchanges:Bitvavo:ApiSecret" "<your secret>"
 
 On a server use environment variables instead: `Exchanges__Bitvavo__ApiKey`, `Exchanges__Bitvavo__ApiSecret`.
 
-Without a key the API still runs and reports Bitvavo as `notConfigured`; the app then shows the connect form.
+Without a key the API still runs and reports each exchange as `notConfigured`; the app then shows the connect form.
 A rejected key shows as `error` with Bitvavo's own reason (wrong secret, missing View permission, IP not
 whitelisted). The secret never appears in logs or messages.
 

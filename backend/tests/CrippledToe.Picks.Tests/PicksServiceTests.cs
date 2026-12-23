@@ -16,8 +16,8 @@ public sealed class PicksServiceTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
-    private PicksService Service(MoneyRules rules) => new(
-        new FixedRules(rules), _wallet, new NoPrices(), new RisingPrices(_clock), new NoNews(_clock),
+    private PicksService Service(MoneyRules rules, IPriceSource? prices = null) => new(
+        new FixedRules(rules), _wallet, prices ?? new NoPrices(), new RisingPrices(_clock), new NoNews(_clock),
         new PickLog(new FileValueStore(new StorageOptions { DataDirectory = _dir }), _clock), _clock, NullLogger<PicksService>.Instance);
 
     [Fact]
@@ -74,6 +74,18 @@ public sealed class PicksServiceTests : IDisposable
         Assert.Single(history.Recent);
     }
 
+    [Fact]
+    public async Task Coins_bitvavo_does_not_sell_get_no_pick()
+    {
+        _wallet.Held = ["XMR"];
+        using var service = Service(MoneyRules.Starter, new OnBitvavoOnly("BTC", "ETH"));
+
+        var result = await service.GetAsync();
+
+        Assert.Equal(["BTC", "ETH"], result.Picks.Select(p => p.Symbol).Order());
+        Assert.Contains("No picks for XMR: Bitvavo doesn't sell it.", result.Warnings);
+    }
+
     private sealed class RisingPrices(TimeProvider clock) : IPriceHistory
     {
         public Task<IReadOnlyList<PricePoint>> GetHistoryAsync(string symbol, HistoryRange range, CancellationToken ct) =>
@@ -91,9 +103,11 @@ public sealed class PicksServiceTests : IDisposable
     {
         public IReadOnlyList<ExchangeBuy> Buys { get; set; } = [];
         public string? Error { get; set; }
+        public IReadOnlyList<string> Held { get; set; } = [];
 
         public Task<PortfolioSnapshot> GetPortfolioAsync(CancellationToken ct) => Task.FromResult(new PortfolioSnapshot(
-            "EUR", DateTimeOffset.UnixEpoch, 0, 0, [],
+            "EUR", DateTimeOffset.UnixEpoch, 0, 0,
+            [.. Held.Select(s => new HoldingDto(s, s, 1, 1, 0, 0, 10, 10, null, null, null, ["kraken"]))],
             [new ExchangeStatusDto("bitvavo", "Bitvavo", Error is null ? ExchangeState.Connected : ExchangeState.Error, null, Error)], []));
 
         public Task<BuyHistory> GetBuysAsync(DateTimeOffset since, CancellationToken ct) =>
@@ -104,6 +118,13 @@ public sealed class PicksServiceTests : IDisposable
     {
         public Task<IReadOnlyDictionary<string, CoinQuote>> GetQuotesAsync(IReadOnlyCollection<string> symbols, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<string, CoinQuote>>(new Dictionary<string, CoinQuote>());
+    }
+
+    private sealed class OnBitvavoOnly(params string[] sold) : IPriceSource
+    {
+        public Task<IReadOnlyDictionary<string, CoinQuote>> GetQuotesAsync(IReadOnlyCollection<string> symbols, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, CoinQuote>>(
+                symbols.ToDictionary(s => s, s => new CoinQuote(s, s, 10m, null, null, null, IsOnBitvavo: sold.Contains(s))));
     }
 
     private sealed class NoNews(TimeProvider clock) : ICoinNews

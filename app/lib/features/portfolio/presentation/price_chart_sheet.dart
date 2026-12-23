@@ -129,7 +129,7 @@ class _Chart extends StatelessWidget {
         height: Tokens.sizeChartHeight,
         child: Center(
           child: Text(
-            'Bitvavo has no price history for $name.',
+            'There is no price history for $name.',
             key: const Key('chart-empty'),
             style: text.bodyMedium,
             textAlign: TextAlign.center,

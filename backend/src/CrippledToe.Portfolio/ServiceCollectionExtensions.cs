@@ -2,6 +2,7 @@ using CrippledToe.Core;
 using CrippledToe.Portfolio.Bitvavo;
 using CrippledToe.Portfolio.Demo;
 using CrippledToe.Portfolio.Exchanges;
+using CrippledToe.Portfolio.Kraken;
 using CrippledToe.Portfolio.Live;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
@@ -14,8 +15,8 @@ namespace CrippledToe.Portfolio;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="IPortfolioService"/> with Bitvavo as the first exchange and Bitvavo's public
-    /// market data as the price source. Settings come from <c>Exchanges:Bitvavo</c>.
+    /// Registers <see cref="IPortfolioService"/> with Bitvavo and Kraken, and their public market
+    /// data as the price source. Settings come from <c>Exchanges:Bitvavo</c> and <c>Exchanges:Kraken</c>.
     /// Keys entered in the app are stored encrypted with ASP.NET Core Data Protection under <c>Exchanges:DataDirectory</c>.
     /// Later exchanges register one more <see cref="IExchangeConnector"/> here.
     /// </summary>
@@ -33,7 +34,15 @@ public static class ServiceCollectionExtensions
         {
             var o = sp.GetRequiredService<IOptions<BitvavoOptions>>().Value;
             client.Timeout = o.RequestTimeout;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("CrippledToe/0.1");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
+        });
+
+        var kraken = services.AddOptions<KrakenOptions>();
+        if (configuration is not null) kraken.Bind(configuration.GetSection(KrakenOptions.SectionName));
+        services.AddHttpClient(KrakenClient.ClientName, (sp, client) =>
+        {
+            client.Timeout = sp.GetRequiredService<IOptions<KrakenOptions>>().Value.RequestTimeout;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(ExchangeHttp.UserAgent);
         });
 
         var store = services.AddOptions<CredentialStoreOptions>();
@@ -45,9 +54,13 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<IExchangeConnections, ExchangeConnections>();
         services.TryAddSingleton<BitvavoClient>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, BitvavoConnector>());
+        services.TryAddSingleton<KrakenClient>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IExchangeConnector, KrakenConnector>());
         services.TryAddSingleton<BitvavoPriceSource>();
-        services.TryAddSingleton<IPriceSource>(sp => sp.GetRequiredService<BitvavoPriceSource>());
-        services.TryAddSingleton<IPriceHistory>(sp => sp.GetRequiredService<BitvavoPriceSource>());
+        services.TryAddSingleton<KrakenPriceSource>();
+        services.TryAddSingleton<ExchangePrices>();
+        services.TryAddSingleton<IPriceSource>(sp => sp.GetRequiredService<ExchangePrices>());
+        services.TryAddSingleton<IPriceHistory>(sp => sp.GetRequiredService<ExchangePrices>());
         services.TryAddSingleton<IPortfolioService, PortfolioService>();
         if (configuration?.GetValue<bool>(DemoWalletConnector.EnabledSetting) == true)
         {
@@ -66,8 +79,8 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers <see cref="ILivePrices"/>: a hosted service that streams prices for watched coins from Bitvavo's
-    /// public WebSocket, or a simulation when <c>LivePrices:Source</c> is <c>Simulated</c>. Needs <see cref="AddPortfolio"/>.
+    /// Registers <see cref="ILivePrices"/>: a hosted service that streams prices for watched coins from the
+    /// exchanges' public WebSockets, or a simulation when <c>LivePrices:Source</c> is <c>Simulated</c>. Needs <see cref="AddPortfolio"/>.
     /// </summary>
     public static IServiceCollection AddLivePrices(
         this IServiceCollection services,
@@ -79,10 +92,12 @@ public static class ServiceCollectionExtensions
         if (configure is not null) live.Configure(configure);
         live.Validate(o => o.MaxSymbolsPerWatcher is > 0 and <= 200, "LivePrices:MaxSymbolsPerWatcher must be between 1 and 200.");
 
+        services.TryAddSingleton<BitvavoTickerFeed>();
+        services.TryAddSingleton<KrakenTickerFeed>();
         services.TryAddSingleton<ITickerFeed>(sp => sp.GetRequiredService<IOptions<LivePriceOptions>>().Value.Source switch
         {
             LivePriceSource.Simulated => ActivatorUtilities.CreateInstance<SimulatedTickerFeed>(sp),
-            _ => ActivatorUtilities.CreateInstance<BitvavoTickerFeed>(sp),
+            _ => ActivatorUtilities.CreateInstance<ExchangeTickerFeed>(sp),
         });
         services.TryAddSingleton<LivePriceService>();
         services.TryAddSingleton<ILivePrices>(sp => sp.GetRequiredService<LivePriceService>());

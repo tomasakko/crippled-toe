@@ -2,8 +2,8 @@ import 'holding.dart';
 import 'price_history.dart';
 
 /// Where holdings come from. The app asks the backend, which merges every
-/// connected exchange (Bitvavo now; Kraken, Coinbase and public wallet
-/// addresses after the MVP), so new exchanges don't touch the app.
+/// connected exchange (Bitvavo and Kraken; Coinbase and public wallet
+/// addresses later), so new exchanges don't touch the app.
 abstract interface class PortfolioRepository {
   /// Throws [BackendUnavailableException] when the backend can't be reached.
   Future<Portfolio> fetchPortfolio();
@@ -22,6 +22,9 @@ abstract interface class PortfolioRepository {
     required String apiKey,
     required String apiSecret,
   });
+
+  /// Makes the backend forget the key entered in the app. Throws [ExchangeConnectException] when it can't.
+  Future<void> disconnectExchange(String exchangeId);
 }
 
 /// The backend didn't accept a key. [message] says why, for the user.
