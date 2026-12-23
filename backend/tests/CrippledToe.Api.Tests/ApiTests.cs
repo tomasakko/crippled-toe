@@ -142,6 +142,30 @@ public sealed class ApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("http://localhost:3000", Assert.Single(last.Headers.GetValues("Access-Control-Allow-Origin"))); // readable for the web app
     }
 
+    [Theory]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff::9", true)]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)]
+    [InlineData("203.0.113.7", "::ffff:203.0.113.7", true)]
+    [InlineData("203.0.113.7", "203.0.113.8", false)]
+    public void Rate_limits_count_an_ipv6_network_as_one_client(string one, string other, bool isSameClient) =>
+        Assert.Equal(isSameClient, ApiSecurity.ClientKey(IPAddress.Parse(one)) == ApiSecurity.ClientKey(IPAddress.Parse(other)));
+
+    [Fact]
+    public async Task Oversized_requests_are_refused_without_a_login()
+    {
+        // The limit is Kestrel's, so this needs the real server. A factory of its own: one that serves both ways is not supported.
+        await using var app = new ApiFactory();
+        app.UseKestrel(0);
+        app.StartServer();
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+
+        using var response = await client.PostAsJsonAsync(
+            new Uri("/api/auth/login", UriKind.Relative), new { password = new string('x', ApiSecurity.MaxRequestBytes) });
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+    }
+
     /// <summary>No configured key, and an empty folder for entered keys.</summary>
     private WebApplicationFactory<Program> NoKeyApp() => factory.WithWebHostBuilder(b => b
         .UseSetting("Exchanges:Bitvavo:ApiKey", "")

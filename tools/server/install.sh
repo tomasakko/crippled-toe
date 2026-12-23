@@ -138,8 +138,9 @@ install_backend() {
     find "$APP_ROOT" -mindepth 1 -maxdepth 1 -type d ! -path "$release" ! -path "${previous:-$release}" -exec rm -rf {} +
 }
 
+# No "encode": the backend compresses the app's files itself and leaves API answers alone on purpose (WebApp.cs).
 serve_with_caddy() {
-    printf '%s {\n\tencode\n\treverse_proxy %s\n}\n' "$DOMAIN" "$BACKEND" > /etc/caddy/Caddyfile
+    printf '%s {\n\treverse_proxy %s\n}\n' "$DOMAIN" "$BACKEND" > /etc/caddy/Caddyfile
     systemctl enable -q caddy
     systemctl reload-or-restart caddy
 }

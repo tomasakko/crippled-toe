@@ -109,6 +109,22 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(expected, (await client.SendAsync(request)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("http://localhost:3000", HttpStatusCode.OK)]
+    [InlineData("https://evil.example", HttpStatusCode.Unauthorized)]
+    [InlineData("null", HttpStatusCode.Unauthorized)]
+    public async Task Setup_mode_refuses_other_websites_on_the_price_hub(string origin, HttpStatusCode expected)
+    {
+        await using var setup = factory.WithWebHostBuilder(b => b
+            .UseSetting("Auth:Password", "")
+            .ConfigureTestServices(s => s.AddSingleton<IStartupFilter, LoopbackConnection>()));
+        using var client = setup.Server.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(PriceHub.Path + "/negotiate?negotiateVersion=1", UriKind.Relative));
+        request.Headers.Add("Origin", origin);
+
+        Assert.Equal(expected, (await client.SendAsync(request)).StatusCode);
+    }
+
     /// <summary>Makes every test request come from this machine, as it does from a proxy in front of the backend.</summary>
     private sealed class LoopbackConnection : IStartupFilter
     {

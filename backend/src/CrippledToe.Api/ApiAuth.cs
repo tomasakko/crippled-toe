@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 
@@ -73,30 +74,40 @@ internal sealed class SessionTokens(IDataProtectionProvider protection, IOptions
 
 /// <summary>
 /// "Bearer &lt;token&gt;" from the Authorization header, or <c>access_token</c> in the query for the SignalR hub
-/// (browsers can't set headers on WebSockets). In setup mode (no password yet) only loopback calls get in.
+/// (browsers can't set headers on WebSockets). In setup mode (no password yet) only loopback calls get in, and no other websites.
 /// </summary>
 internal sealed class SessionAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> schemeOptions,
     ILoggerFactory logger,
     UrlEncoder encoder,
     SessionTokens tokens,
+    ICorsPolicyProvider cors,
     IOptions<AuthOptions> auth) : AuthenticationHandler<AuthenticationSchemeOptions>(schemeOptions, logger, encoder)
 {
     public const string SchemeName = "Session";
     private const string BearerPrefix = "Bearer ";
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!auth.Value.HasPassword)
         {
-            return Task.FromResult(IsLoopback(Context.Connection)
+            return IsLoopback(Context.Connection) && await IsFromOwnAppAsync().ConfigureAwait(false)
                 ? Success("local")
-                : AuthenticateResult.Fail("Set a password first (see backend/README.md, \"Login\")."));
+                : AuthenticateResult.Fail("Set a password first (see backend/README.md, \"Login\").");
         }
 
         var token = BearerToken() ?? HubToken();
-        if (token is null) return Task.FromResult(AuthenticateResult.NoResult());
-        return Task.FromResult(tokens.IsValid(token) ? Success("owner") : AuthenticateResult.Fail("The login has expired or is not valid."));
+        if (token is null) return AuthenticateResult.NoResult();
+        return tokens.IsValid(token) ? Success("owner") : AuthenticateResult.Fail("The login has expired or is not valid.");
+    }
+
+    /// <summary>Browsers don't apply CORS to WebSockets, so any website could open the price hub on this machine.</summary>
+    private async Task<bool> IsFromOwnAppAsync()
+    {
+        var origin = Request.Headers.Origin.ToString();
+        if (origin.Length == 0) return true; // not from a browser page
+        var policy = await cors.GetPolicyAsync(Context, policyName: null).ConfigureAwait(false);
+        return policy?.IsOriginAllowed(origin) == true;
     }
 
     private string? BearerToken()
