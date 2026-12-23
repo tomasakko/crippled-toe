@@ -114,7 +114,7 @@ jobs:
           dotnet-version: 10.0.x
       - name: Publish for Windows and Linux (needs the .NET 10 runtime)
         run: |
-          for rid in win-x64 linux-x64; do
+          for rid in win-x64 linux-x64 linux-arm64; do
             dotnet publish src/CrippledToe.Api -c Release -r "$rid" --self-contained false -o "out/$rid"
             (cd "out/$rid" && zip -qr "../../crippled-toe-backend-$rid.zip" .)
           done
