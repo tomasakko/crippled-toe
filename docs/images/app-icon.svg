@@ -1,10 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="g" cx="0" cy="0" r="1.2"><stop offset="0" stop-color="#0d3a5c"/><stop offset=".6" stop-color="#061230"/><stop offset="1" stop-color="#020615"/></radialGradient></defs><rect width="100" height="100" fill="url(#g)"/><g fill="#00e5ff" opacity=".09"><path d="M0 0L100 34V52Z"/><path d="M0 0L62 100H40Z"/></g><g transform="translate(50 50) scale(1) translate(-50 -54)">
-<g fill="#00e5ff">
- <path d="M37 46 C46 38 68 40 72 53 C75 63 66 68 63 76 C60 86 53 91 45 89 C36 87 35 78 37 70 C39 62 31 53 37 46Z"/>
- <ellipse cx="50" cy="29.5" rx="5.6" ry="7"/><ellipse cx="62" cy="31.5" rx="5" ry="6.3"/><ellipse cx="72" cy="37" rx="4.4" ry="5.6" transform="rotate(14 72 37)"/><ellipse cx="79.5" cy="45" rx="3.8" ry="4.9" transform="rotate(26 79.5 45)"/>
-</g>
-<g transform="rotate(-24 31 29)">
- <circle cx="31" cy="28" r="13" fill="#f7931a"/><circle cx="31" cy="28" r="9.6" fill="none" stroke="#020615" stroke-width="1.6"/>
- <rect x="15.5" y="23.4" width="31" height="9.2" rx="4.6" fill="#ff2bd6"/><rect x="26.4" y="23.4" width="9.2" height="9.2" fill="#ffc4f3"/>
- <g fill="#ff2bd6"><circle cx="29.3" cy="26.3" r=".9"/><circle cx="32.7" cy="26.3" r=".9"/><circle cx="29.3" cy="29.7" r=".9"/><circle cx="32.7" cy="29.7" r=".9"/></g>
-</g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="21 21 66 66"><defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="130"><stop offset="0" stop-color="#0d3a5c"/><stop offset=".6" stop-color="#061230"/><stop offset="1" stop-color="#020615"/></radialGradient><clipPath id="c"><circle cx="54" cy="54" r="32.5"/></clipPath></defs><g clip-path="url(#c)"><rect width="108" height="108" fill="url(#g)"/><path fill="#00e5ff" opacity=".09" d="M0 0L108 37V56ZM0 0L67 108H43Z"/></g><circle cx="54" cy="54" r="31" fill="none" stroke="#00e5ff" stroke-width="3"/><path fill="#00e5ff" d="M35.74 65.86L35.74 61.11L31 61.11L31 46.89L35.74 46.89L35.74 42.14L49.97 42.14L49.97 46.89L54.71 46.89L54.71 51.63L45.23 51.63L45.23 46.89L40.48 46.89L40.48 61.11L45.23 61.11L45.23 56.37L54.71 56.37L54.71 61.11L49.97 61.11L49.97 65.86Z"/><path fill="#ff2bd6" d="M62.77 65.86L62.77 46.89L58.03 46.89L58.03 42.14L77 42.14L77 46.89L72.26 46.89L72.26 65.86Z"/></svg>
