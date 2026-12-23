@@ -24,8 +24,9 @@ class MemorySettingsStore extends BackendSettingsStore {
 }
 
 /// A backend with password "hunter2": logs in, reports status by the Bearer header.
-/// [seen] collects every call as "METHOD path".
-MockClient fakeBackend(List<String> seen) => MockClient((request) async {
+/// [seen] collects every call as "METHOD path". With [host] it only answers on that address.
+MockClient fakeBackend(List<String> seen, {String? host}) => MockClient((request) async {
+  if (host != null && request.url.host != host) throw const SocketException('refused');
   seen.add('${request.method} ${request.url.path}');
   final signedIn = request.headers['Authorization'] == 'Bearer session-1';
   return switch (request.url.path) {
@@ -151,5 +152,34 @@ void main() {
     expect(store.saved?.token, isNull);
     expect(seen, contains('DELETE /api/push/devices')); // no more pushes to a signed-out phone
     expect(find.text('Not signed in.'), findsOneWidget);
+  });
+
+  testWidgets('a phone that has no server address yet can fill it in and sign in at once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySettingsStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          backendSettingsStoreProvider.overrideWithValue(store),
+          httpClientProvider.overrideWithValue(fakeBackend([], host: 'pc')),
+        ],
+        child: MaterialApp(theme: SuiteTheme.cyber(), home: const SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining("Can't reach"), findsWidgets);
+
+    await tester.enterText(find.byKey(const Key('backend-url')), 'http://pc:5080');
+    await tester.enterText(find.byKey(const Key('backend-password')), 'hunter2');
+    await tester.tap(find.byKey(const Key('sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Signed in.'), findsOneWidget);
+    expect(store.saved?.baseUrl, Uri.parse('http://pc:5080'));
+    expect(store.saved?.token, 'session-1');
   });
 }
