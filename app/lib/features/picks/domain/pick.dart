@@ -119,14 +119,26 @@ class PicksResult {
   }
 }
 
-/// How the logged picks did: [right] of [judged] went the way they said after a week.
+/// How the logged picks did after [days] days, before trading fees: [right] of [judged] went the way they said.
 @immutable
-class PickTrackRecord {
-  const PickTrackRecord({required this.judged, required this.right, required this.logged});
+class PickScore {
+  const PickScore({
+    required this.days,
+    required this.judged,
+    required this.right,
+    this.buysChangePercent,
+    this.basketChangePercent,
+  });
 
+  final int days;
   final int judged;
   final int right;
-  final int logged;
+
+  /// Average result of the suggested buys; null without any.
+  final double? buysChangePercent;
+
+  /// The same euros on the same days, half in Bitcoin and half in Ethereum.
+  final double? basketChangePercent;
 }
 
 abstract interface class PicksRepository {
@@ -137,7 +149,8 @@ abstract interface class PicksRepository {
 
   Future<PicksResult> fetchPicks();
 
-  Future<PickTrackRecord> fetchTrackRecord();
+  /// One score per age: after a week, then after a month.
+  Future<List<PickScore>> fetchScores();
 }
 
 class RulesRequestException implements Exception {

@@ -52,7 +52,8 @@ The `--out` file has the shape `tools/llm-test/run_test.py` reads, so it refresh
 | `GET /api/rules` | `{ rules, isSet, starter, riskTaker }`: your money rules (Starter until you save some) and both presets (phase 8). |
 | `PUT /api/rules` | Body: the rules (`profile`, `budgetPeriod` month/week/none, `budgetEur`, `bigCoinSharePercent`, `maxPerCoinPercent`, `minBuyEur`, `steadyBuying`, `steadyBuyingFrequency`, `coolDown`, `coolDownJumpPercent`, `maxPerPickPercent`). `400` with a reason when out of range. |
 | `GET /api/picks` | `{ madeAt, rules, rulesSet, suggestedTotalEur, picks, warnings }`. Each pick: `action` buy/hold, `suggestedEur`, `isHeld` (false = "Start with"), `isSteadyBuy`, `confidence`, `reason`, `ruleNote`, `counterpoint`, `sources`. Cached 15 minutes; the first call reads every coin's news (up to a minute or two). |
-| `GET /api/picks/history` | `{ judged, right, recent }`: every logged pick (first one per coin per day) with the price change since; judged after 7 days. |
+| `GET /api/picks/history` | `{ scores, recent }`: how the picks did after 7 and after 30 days, next to Bitcoin and Ethereum, and the latest 100 logged picks (first one per coin per day). |
+| `GET /api/portfolio/history` | `{ days: [{ readAt, totalEur }] }`: what the wallet was worth on every saved day, oldest first. |
 | `GET /openapi/v1.json` | OpenAPI document (Development only). |
 | SignalR `/hubs/prices` | Live prices (phase 4). Call `Watch(["BTC", "ETH"])` (at most 50 tickers); it returns the latest known prices, then `PriceChanged({ symbol, priceEur, change1DPercent, at })` arrives for every change. Every connection also gets `AlertTriggered(alert)` when a price alert fires. |
 
@@ -116,7 +117,9 @@ traffic in; SSH by key only; automatic security updates (restarting at 04:30 whe
 - **Data** (alerts, money rules, news, the exchange key) is in `/var/lib/crippled-toe`, readable by the backend only.
   Linux has no DPAPI, so the key that decrypts the exchange key is in that folder too: that is why the Bitvavo key
   must be view-only and tied to the server's IP. Alerts and rules on your PC don't move along; set them again.
-- **Backups:** turn on the provider's daily backups; the script makes none.
+- **Backups:** the backend makes one a day (see Backups below), on the server's own disk. Copy them to your PC now and
+  then, or turn on the provider's backups, so a broken server doesn't take them along:
+  `scp -i ~/.ssh/crippled_toe "root@<yours>.duckdns.org:/var/lib/crippled-toe/data/backups/*" <a folder on your PC>`.
 - `start.bat` only starts the app from then on, against the server (`-Demo` and `start-phone.bat` still use this PC).
   To go back to a backend on this PC, delete `%LOCALAPPDATA%\CrippledToe\server-address.txt`.
 - Logs: `ssh -i ~/.ssh/crippled_toe root@<yours>.duckdns.org journalctl -u crippled-toe -n 100`.
@@ -172,6 +175,13 @@ Outside Development the API redirects to HTTPS and sends HSTS. Every endpoint ne
   "warnings": [] }
 ```
 
+### Wallet history
+
+`WalletRecorder` saves the wallet once a day: total, cash, and amount, price and value per coin. It keeps the first
+reading of each day in the backend's own time zone (checked every 10 minutes), so on a server that is the value just
+after midnight, also on 1 January. A day is only saved when every connected exchange answered with prices, and never
+with the demo wallet. Days the backend was off are missing. `GET /api/portfolio/history` gives the totals.
+
 ### Connecting Bitvavo (view-only key)
 
 1. On bitvavo.com (website, not the app), turn on two-factor login, then **Settings › API › Add new API key**.
@@ -220,7 +230,7 @@ a second. Postgres stops with the backend; if the backend was killed, Postgres k
 
 What is stored:
 
-- `stored_values`: alerts, push devices, money rules and the pick log, one JSON row each. On the first start with
+- `stored_values`: alerts, push devices, money rules, the pick log and the wallet history, one JSON row each. On the first start with
   Postgres, the old `alerts.json`, `push-devices.json`, `rules.json` and `picks-log.json` are moved in (the files
   stay as a backup, and are no longer read).
 - `news_articles` (every article seen, kept a year), `coin_news` (each coin's latest news and take, so a restart
@@ -231,6 +241,23 @@ If the built-in Postgres can't start the very first time (e.g. a missing Visual 
 logs why and goes on with JSON files, so it still starts. Once Postgres has run, a failure stops the backend instead,
 so data is never split. Tests: `tests/CrippledToe.Database.Tests` start their own throwaway Postgres (Postgres refuses
 to run as root), or use the server in `CRIPPLED_TOE_TEST_POSTGRES` (a connection string).
+
+### Backups
+
+Once a day (two minutes after the start, or shortly after midnight) the backend writes `crippled-toe-<date>.zip` to
+`backups` in the data folder and keeps the newest 30. It holds every stored value as a JSON file, so it restores on any
+machine: Windows, a server or a Raspberry Pi. Not in it: news (read again by itself) and the exchange keys (make a new
+one). With `Database:Mode=Files` there is no backup; copy the data folder instead.
+
+| Setting | Default | What |
+|---|---|---|
+| `Backup:Folder` | `backups` in the data folder | Another disk, a USB stick or a synced folder such as OneDrive. It must exist: an unplugged drive is logged as an error, not backed up elsewhere. On the server the service may only write in `/var/lib/crippled-toe`; add `ReadWritePaths=` for another folder. |
+| `Backup:Keep` | `30` | How many daily backups stay. |
+| `Backup:Enabled` | `true` | |
+
+**Restore:** stop the backend, unpack the zip into an empty data folder (`%LOCALAPPDATA%\CrippledToe`, or
+`/var/lib/crippled-toe/data`, owned by `crippled-toe`), start the backend and enter the exchange key again. Files are
+only read in when the database doesn't have that value yet, so an existing `postgres` folder must be moved away first.
 
 ## News and AI take per coin (phase 5)
 
@@ -309,8 +336,10 @@ The backend sends through the FCM HTTP v1 API with that service account (scope `
 - The result also has what was spent this period, the budget left and the euro cash, with a warning when the
   picks add up to more than the cash. Picks are cached 15 minutes, but a new coin, a buy, a deposit or
   an exchange that stops or starts answering resets them.
-- Every pick is logged (first per coin per day); `/api/picks/history` judges each after 7 days:
-  a buy was right when the price rose, a hold when it didn't.
+- Every pick is logged (first per coin per day) and judged twice, after 7 and after 30 days, from Bitvavo's daily
+  prices (`PickJudge`): a buy was right when the price rose, a hold when it didn't. A result is saved once and never
+  changes. The buys' average (weighted by euros, without fees) stands next to the same euros put half in Bitcoin and half in Ethereum
+  at the same moment, because in a rising market almost every buy looks right.
 
 Rules and the log live in the database (see Storage). Not financial advice.
 

@@ -111,6 +111,25 @@ abstract final class SamplePortfolios {
     updatedAt: _synced,
   );
 
+  /// Three weeks of saved days; the PC was off for a few of them.
+  static final walletHistory = [
+    for (final (day, totalEur) in const [
+      (1, 3410.0),
+      (2, 3446.5),
+      (3, 3431.2),
+      (5, 3505.9),
+      (6, 3488.4),
+      (9, 3564.0),
+      (10, 3541.7),
+      (12, 3598.3),
+      (13, 3620.6),
+      (15, 3577.1),
+      (17, 3652.8),
+      (18, 3669.0),
+    ])
+      PricePoint(DateTime(2026, 12, day), totalEur),
+  ];
+
   /// A made-up but steady chart for [holding] that ends at its price at [end]
   /// and starts where its change for [range] says (1M follows twice the 1W change).
   static List<PricePoint> history(Holding holding, HistoryRange range, DateTime end) {
@@ -181,6 +200,9 @@ class SamplePortfolioRepository implements PortfolioRepository {
           holding.symbol: SamplePortfolios.history(holding, range, now),
     };
   }
+
+  @override
+  Future<List<PricePoint>> fetchWalletHistory() async => SamplePortfolios.walletHistory;
 
   @override
   Future<void> connectExchange(

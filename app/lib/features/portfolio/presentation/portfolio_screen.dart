@@ -23,6 +23,7 @@ import 'widgets/message_panel.dart';
 import 'widgets/period_toggle.dart';
 import 'widgets/pnl_headline.dart';
 import 'widgets/sync_status.dart';
+import 'widgets/wallet_history_panel.dart';
 
 /// The portfolio overview: P&L for 1D/1W/1Y, allocation donut and the coin
 /// list, from every connected exchange via the backend. Also covers the
@@ -36,6 +37,7 @@ class PortfolioScreen extends ConsumerWidget {
     final portfolio = ref.watch(portfolioProvider);
     Future<void> refresh() {
       ref.invalidate(priceHistoryProvider);
+      ref.invalidate(walletHistoryProvider);
       return ref.refresh(portfolioProvider.future).then((_) {}, onError: (_) {});
     }
 
@@ -276,6 +278,15 @@ class _PortfolioBody extends ConsumerWidget {
         ],
       ),
       const SizedBox(height: Tokens.space7),
+      if (ref.watch(walletHistoryProvider).value case final days? when days.isNotEmpty) ...[
+        WalletHistoryPanel(
+          // With an exchange down the total is too low, so the line stops at the last saved day.
+          points: portfolio.failing.isEmpty
+              ? endingAtLivePrice(days, portfolio.totalEur, now)
+              : days,
+        ),
+        const SizedBox(height: Tokens.space7),
+      ],
       NewsDigest(
         coins: [
           for (final (i, h) in holdings.take(maxRowsShown).indexed)

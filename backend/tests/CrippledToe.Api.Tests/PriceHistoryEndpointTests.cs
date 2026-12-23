@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using CrippledToe.Portfolio;
 using CrippledToe.Portfolio.Exchanges;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -53,6 +54,20 @@ public sealed class PriceHistoryEndpointTests(ApiFactory factory) : IClassFixtur
         var response = await client.GetAsync(new Uri($"/api/prices/history?symbols={symbols}&range=1D", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_wallet_history_lists_the_saved_days()
+    {
+        await using var app = App();
+        using var client = app.CreateClient();
+        var readAt = new DateTimeOffset(2026, 12, 23, 0, 5, 0, TimeSpan.Zero);
+        app.Services.GetRequiredService<IWalletHistory>().Add(new WalletDay(new DateOnly(2026, 12, 23), readAt, 99.5m, 15m, [], ["bitvavo"]));
+
+        using var doc = JsonDocument.Parse(await client.GetStringAsync(new Uri("/api/portfolio/history", UriKind.Relative)));
+
+        var day = Assert.Single(doc.RootElement.GetProperty("days").EnumerateArray());
+        Assert.Equal((readAt, 99.5m), (day.GetProperty("readAt").GetDateTimeOffset(), day.GetProperty("totalEur").GetDecimal()));
     }
 
     [Fact]
