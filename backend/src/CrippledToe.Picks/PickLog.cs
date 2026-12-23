@@ -1,18 +1,38 @@
 using CrippledToe.Core.Storage;
+using CrippledToe.Portfolio.Exchanges;
 
 namespace CrippledToe.Picks;
 
-/// <summary>A pick as it was given, so its accuracy can be checked later.</summary>
-public sealed record LoggedPick(DateOnly Day, string Symbol, PickAction Action, decimal SuggestedEur, decimal? PriceEur);
+/// <summary>A pick as it was given, with the prices of that moment and, later, how it did.</summary>
+/// <param name="Basket">What Bitcoin and Ethereum cost at that moment; null when unknown.</param>
+/// <param name="AfterWeek">Null until <see cref="PickJudge.WeekDays"/> days have passed. Never changes after that.</param>
+/// <param name="AfterMonth">Null until <see cref="PickJudge.MonthDays"/> days have passed. Never changes after that.</param>
+public sealed record LoggedPick(
+    DateOnly Day,
+    string Symbol,
+    PickAction Action,
+    decimal SuggestedEur,
+    decimal? PriceEur,
+    BasketPrices? Basket = null,
+    PickResult? AfterWeek = null,
+    PickResult? AfterMonth = null);
 
-/// <summary>How a logged pick did: the price change since, and whether that went the way the pick said.</summary>
-/// <param name="WasRight">Null until the pick is <see cref="PickLog.JudgeAfterDays"/> days old or without prices.</param>
-public sealed record PickOutcome(LoggedPick Pick, decimal? PriceNowEur, decimal? ChangePercent, bool? WasRight);
+/// <summary>The yardstick for picks: the same euros, half in Bitcoin and half in Ethereum.</summary>
+public sealed record BasketPrices(decimal BtcEur, decimal EthEur);
+
+/// <summary>Price change since the pick, next to what <see cref="BasketPrices"/> did over the same days.</summary>
+public sealed record PickResult(decimal ChangePercent, decimal? BasketChangePercent);
 
 /// <summary>The pick history: one entry per coin per day.</summary>
 public interface IPickLog
 {
     void Record(IEnumerable<Pick> picks, IReadOnlyDictionary<string, decimal> pricesEur);
+
+    /// <summary>Coins whose prices <see cref="Judge"/> needs now; empty when no pick is due.</summary>
+    IReadOnlyCollection<string> CoinsToJudge();
+
+    /// <summary>Fixes the result of every pick that is due, from daily prices per coin.</summary>
+    void Judge(IReadOnlyDictionary<string, IReadOnlyList<PricePoint>> dailyPrices);
 
     IReadOnlyList<LoggedPick> All();
 }
@@ -21,15 +41,18 @@ internal sealed class PickLog(IValueStore store, TimeProvider clock) : IPickLog
 {
     public const string StoreName = "picks-log";
     public const int MaxEntries = 5000;
-    public const int JudgeAfterDays = 7;
 
     private readonly IStoredValue<List<LoggedPick>> _log = store.Open<List<LoggedPick>>(StoreName, () => []);
 
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+
     public void Record(IEnumerable<Pick> picks, IReadOnlyDictionary<string, decimal> pricesEur)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var today = Today;
+        decimal? PriceOf(string symbol) => pricesEur.TryGetValue(symbol, out var price) ? price : null;
+        var basket = PriceOf(PickJudge.Bitcoin) is { } btc && PriceOf(PickJudge.Ethereum) is { } eth ? new BasketPrices(btc, eth) : null;
         var entries = picks
-            .Select(p => new LoggedPick(today, p.Symbol, p.Action, p.SuggestedEur, pricesEur.TryGetValue(p.Symbol, out var price) ? price : null))
+            .Select(p => new LoggedPick(today, p.Symbol, p.Action, p.SuggestedEur, PriceOf(p.Symbol), basket))
             .ToList();
         if (entries.Count == 0) return;
 
@@ -42,15 +65,19 @@ internal sealed class PickLog(IValueStore store, TimeProvider clock) : IPickLog
         });
     }
 
-    public IReadOnlyList<LoggedPick> All() => _log.Read();
-
-    /// <summary>A buy was right when the price rose since; a hold when it did not.</summary>
-    public static PickOutcome Judge(LoggedPick pick, decimal? priceNowEur, DateOnly today)
+    public IReadOnlyCollection<string> CoinsToJudge()
     {
-        if (pick.PriceEur is not { } then || then <= 0 || priceNowEur is not { } now) return new(pick, priceNowEur, null, null);
-        var change = Math.Round((now - then) / then * 100m, 2);
-        bool? wasRight = today.DayNumber - pick.Day.DayNumber < JudgeAfterDays ? null
-            : pick.Action == PickAction.Buy ? change > 0 : change <= 0;
-        return new(pick, now, change, wasRight);
+        var today = Today;
+        var due = _log.Read().Where(p => PickJudge.IsDue(p, today)).Select(p => p.Symbol).ToHashSet(StringComparer.Ordinal);
+        if (due.Count > 0) due.UnionWith([PickJudge.Bitcoin, PickJudge.Ethereum]);
+        return due;
     }
+
+    public void Judge(IReadOnlyDictionary<string, IReadOnlyList<PricePoint>> dailyPrices)
+    {
+        var today = Today;
+        _log.Update(all => [.. all.Select(p => PickJudge.IsDue(p, today) ? PickJudge.Judge(p, dailyPrices, today) : p)]);
+    }
+
+    public IReadOnlyList<LoggedPick> All() => _log.Read();
 }

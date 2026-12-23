@@ -43,7 +43,7 @@ internal static class PicksEndpoints
 
         app.MapGet("/api/picks/history", (IPicksService picks, CancellationToken ct) => picks.GetHistoryAsync(ct))
             .WithName("GetPickHistory")
-            .WithSummary("Every logged pick (one per coin per day) with the price change since and whether it was right.");
+            .WithSummary("How the picks did after a week and after a month, next to Bitcoin and Ethereum, and the latest logged picks.");
 
         return app;
     }

@@ -31,6 +31,10 @@ class ApiPortfolioRepository implements PortfolioRepository {
   }
 
   @override
+  Future<List<PricePoint>> fetchWalletHistory() async =>
+      parseWalletHistory(await _backend.getJson('/api/portfolio/history'));
+
+  @override
   Future<void> connectExchange(
     String exchangeId, {
     required String apiKey,
@@ -87,6 +91,12 @@ Portfolio parsePortfolio(Map<String, dynamic> json) {
     ],
   );
 }
+
+/// Turns `GET /api/portfolio/history` (see backend `WalletHistoryView`) into points.
+List<PricePoint> parseWalletHistory(Map<String, dynamic> json) => [
+  for (final day in (json['days'] as List<dynamic>).cast<Map<String, dynamic>>())
+    PricePoint(DateTime.parse(day['readAt'] as String), (day['totalEur'] as num).toDouble()),
+];
 
 /// Turns `GET /api/prices/history` (see backend `PriceHistoryView`) into a [PriceHistory].
 PriceHistory parsePriceHistory(Map<String, dynamic> json) => {

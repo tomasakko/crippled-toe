@@ -12,6 +12,9 @@ abstract interface class PortfolioRepository {
   /// left out. Throws [BackendUnavailableException] when the backend can't be reached.
   Future<PriceHistory> fetchPriceHistory(List<String> symbols, HistoryRange range);
 
+  /// What the whole wallet was worth on every saved day, oldest first.
+  Future<List<PricePoint>> fetchWalletHistory();
+
   /// Hands an API key to the backend, which checks it with the exchange and
   /// stores it encrypted. Throws [ExchangeConnectException] when it's refused.
   Future<void> connectExchange(

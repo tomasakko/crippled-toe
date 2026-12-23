@@ -6,6 +6,7 @@ import 'package:crippled_toe/features/portfolio/data/sample_portfolios.dart';
 import 'package:crippled_toe/features/portfolio/domain/holding.dart';
 import 'package:crippled_toe/features/portfolio/domain/price_history.dart';
 import 'package:crippled_toe/features/portfolio/presentation/widgets/price_chart.dart';
+import 'package:crippled_toe/features/portfolio/presentation/widgets/wallet_history_panel.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -21,6 +22,10 @@ class _ChartRepository extends SamplePortfolioRepository {
 
   bool failing;
   final asked = <(String, HistoryRange)>[];
+  List<PricePoint> walletHistory = const [];
+
+  @override
+  Future<List<PricePoint>> fetchWalletHistory() async => walletHistory;
 
   @override
   Future<PriceHistory> fetchPriceHistory(List<String> symbols, HistoryRange range) {
@@ -110,6 +115,63 @@ void main() {
         HistoryRange.week,
         HistoryRange.year,
       ]);
+    });
+  });
+
+  group('wallet history', () {
+    final monday = DateTime(2026, 12, 14);
+    final points = [
+      PricePoint(monday, 100),
+      PricePoint(monday.add(const Duration(days: 1)), 110),
+      PricePoint(monday.add(const Duration(days: 4)), 90),
+    ];
+
+    test('reads the saved days', () {
+      expect(
+        parseWalletHistory({
+          'days': [
+            {'readAt': '2026-12-23T00:05:00Z', 'totalEur': 99.5},
+          ],
+        }),
+        [PricePoint(DateTime.utc(2026, 12, 23, 0, 5), 99.5)],
+      );
+    });
+
+    test('missing days leave a gap in the chart', () {
+      expect([for (var i = 0; i < 3; i++) timeShare(points, i)], [0, 0.25, 1]);
+      expect(
+        [
+          for (final x in [-0.1, 0.2, 0.6, 0.7, 1.5]) nearestPoint(points, x),
+        ],
+        [0, 1, 1, 2, 2],
+      );
+    });
+
+    testWidgets('shows on the portfolio screen, ending at the total now', (tester) async {
+      final repo = _ChartRepository()..walletHistory = SamplePortfolios.walletHistory(monday);
+      await pumpScreen(tester, repo, size: const Size(1440, 2400));
+
+      final panel = tester.widget<WalletHistoryPanel>(find.byType(WalletHistoryPanel));
+      expect(panel.points, hasLength(repo.walletHistory.length + 1));
+      expect(panel.points.last.priceEur, closeTo(SamplePortfolios.full.totalEur, 0.01));
+      expect(
+        find.descendant(of: find.byWidget(panel), matching: find.byType(PriceChart)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says the first day is saved instead of drawing a flat line', (tester) async {
+      final repo = _ChartRepository()..walletHistory = [PricePoint(monday, 100)];
+      await pumpScreen(tester, repo, size: const Size(1440, 2400));
+
+      expect(find.textContaining('Your first day is saved'), findsOneWidget);
+      expect(find.byType(PriceChart), findsNothing);
+    });
+
+    testWidgets('leaves the panel out when there is no history', (tester) async {
+      await pumpScreen(tester, _ChartRepository());
+
+      expect(find.byType(WalletHistoryPanel), findsNothing);
     });
   });
 

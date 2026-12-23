@@ -1,5 +1,6 @@
 import 'package:crippled_toe/core/format/money.dart';
 import 'package:crippled_toe/features/picks/data/api_picks_repository.dart';
+import 'package:crippled_toe/features/picks/presentation/picks_screen.dart';
 import 'package:crippled_toe/features/picks/data/sample_picks.dart';
 import 'package:crippled_toe/features/picks/domain/money_rules.dart';
 import 'package:crippled_toe/features/picks/domain/pick.dart';
@@ -73,10 +74,32 @@ void main() {
     expect(find.text('▲ Steady buy'), findsOneWidget);
     expect(find.text('● Not now'), findsOneWidget);
     expect(find.text('Counterpoint: The price already rose 9% this week.'), findsOneWidget);
-    expect(find.byKey(const Key('track-record')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('score-7'))).data,
+      'After 7 days, 7 of 12 picks were right. The buys moved ▲ +2.1% on average; the same '
+      'euros in Bitcoin and Ethereum moved ▲ +1.4%. Fees are not counted.',
+    );
+    expect(find.byKey(const Key('score-30')), findsNothing); // nothing to judge yet
     final btc = find.byKey(const Key('pick-BTC'));
     expect(find.descendant(of: btc, matching: find.text('▲ GOOD NEWS')), findsOneWidget);
     expect(find.descendant(of: btc, matching: find.text('▼ BAD NEWS')), findsOneWidget);
+  });
+
+  test('scores without buys only say how many picks were right', () {
+    final [week, month] = parsePickScores({
+      'scores': [
+        {
+          'days': 7,
+          'judged': 3,
+          'right': 2,
+          'buysChangePercent': null,
+          'basketChangePercent': null,
+        },
+        {'days': 30, 'judged': 1, 'right': 0, 'buysChangePercent': -4, 'basketChangePercent': 1.5},
+      ],
+    });
+    expect(describeScore(week), 'After 7 days, 2 of 3 picks were right.');
+    expect((month.days, month.buysChangePercent, month.basketChangePercent), (30, -4.0, 1.5));
   });
 
   testWidgets('skipping setup saves the Starter rules and goes back to Picks', (tester) async {

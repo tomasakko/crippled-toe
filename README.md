@@ -21,7 +21,7 @@ news per coin, suggests buy amounts that stay inside your own money rules, and w
   Claude Haiku 5.5 writes a short take, and every linked claim opens the article it came from. It also says where
   sources disagree.
 - **Picks inside your rules.** Plain, tested code sets every euro amount from your budget, limits and cool-downs. The
-  LLM only judges the news. Each pick shows its counterpoint and is checked against the price a week later.
+  LLM only judges the news. Each pick shows its counterpoint and is checked after 7 and 30 days, next to simply buying Bitcoin and Ethereum.
 - **Price alerts** by push notification and in every open app.
 - **Information-only mode** without buy amounts, meant for a public release, where concrete advice falls under the
   EU's MiCA rules.
