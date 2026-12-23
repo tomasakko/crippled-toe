@@ -15,7 +15,7 @@ import '../domain/price_history.dart';
 /// The backend in normal runs, sample data in demo mode. Tests and Widgetbook
 /// swap it with an override.
 final portfolioRepositoryProvider = Provider<PortfolioRepository>((ref) {
-  if (AppConfig.demoData) return SamplePortfolioRepository();
+  if (AppConfig.demoData) return DemoPortfolioRepository();
   return ApiPortfolioRepository(ref.watch(backendClientProvider));
 });
 

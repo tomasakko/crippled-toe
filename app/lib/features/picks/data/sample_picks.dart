@@ -1,3 +1,4 @@
+import '../../../core/format/money.dart';
 import '../../news/domain/coin_news.dart';
 import '../../portfolio/data/sample_portfolios.dart';
 import '../domain/money_rules.dart';
@@ -39,6 +40,7 @@ class SamplePicksRepository implements PicksRepository {
     maxPerPickPercent: 100,
   );
 
+  /// Fits [SamplePortfolios.full] and the Starter rules: Bitcoin is over its 30%, Solana uses the room for small coins.
   static final samplePicks = [
     Pick(
       symbol: 'SOL',
@@ -53,68 +55,81 @@ class SamplePicksRepository implements PicksRepository {
       ruleNote: 'Up to 20% of your €100 a month per pick, scaled by confidence.',
       counterpoint: 'The price already rose 9% this week.',
       sources: [
-        PickSource(
-          title: 'Solana network activity hits a yearly high',
-          source: 'Decrypt',
-          url: Uri.parse('https://decrypt.co/'),
-        ),
-        PickSource(
-          title: 'Payments firm picks Solana for settlements',
-          source: 'The Block',
-          url: Uri.parse('https://www.theblock.co/'),
-        ),
-        PickSource(
-          title: 'Why Solana is busy again',
-          source: 'YouTube · Coin Bureau',
-          url: Uri.parse('https://www.youtube.com/'),
-        ),
+        _source('Decrypt', 'Solana network activity climbs to a yearly high', 1),
+        _source('The Block', 'Big payment firm adds Solana support', 2),
+        _source('YouTube · Coin Bureau', 'Why Solana is busy again', 3),
       ],
     ),
-    const Pick(
-      symbol: 'ADA',
-      name: 'Cardano',
+    Pick(
+      symbol: 'BTC',
+      name: 'Bitcoin',
       isHeld: true,
       action: PickAction.hold,
       isSteadyBuy: false,
       suggestedEur: 0,
-      sentiment: Sentiment.negative,
-      confidence: PickConfidence.low,
-      reason: 'Coverage is mostly negative after a delayed upgrade.',
-      ruleNote: 'Your rules say not to add while the news is negative.',
-      counterpoint: 'One long-term analyst calls the dip a buying chance.',
-      sources: [],
+      sentiment: Sentiment.positive,
+      confidence: PickConfidence.medium,
+      reason: 'Most coverage is upbeat, but one analyst expects the rally to cool off.',
+      ruleNote:
+          'Up to 20% of your €100 a month per pick, scaled by confidence. '
+          'You already have about your max of 30% in BTC.',
+      counterpoint: 'The good news may already be in the price.',
+      sources: [
+        _source('CoinDesk', 'Big payment firm adds Bitcoin support', 1),
+        _source('Bloomberg.com', 'Analysts say the Bitcoin rally may cool off', 2),
+      ],
+      goodNews: const [NewsPoint(point: '[Sample] Bitcoin network use is at a yearly high.')],
+      badNews: const [NewsPoint(point: '[Sample] The rally may cool off.')],
     ),
-    const Pick(
-      symbol: 'BTC',
-      name: 'Bitcoin',
-      isHeld: false,
+    Pick(
+      symbol: 'ETH',
+      name: 'Ethereum',
+      isHeld: true,
       action: PickAction.buy,
       isSteadyBuy: true,
-      suggestedEur: 30,
-      sentiment: Sentiment.mixed,
-      confidence: PickConfidence.medium,
-      reason: 'ETF flows are mixed; analysts disagree on the next month.',
-      ruleNote: 'Steady buying: €10 every week (€40 this month), whatever the news. Kept under your max of 30% in one coin.',
-      counterpoint: 'No clear signal either way.',
-      sources: [],
-      goodNews: [NewsPoint(point: '[Sample] Big funds kept buying this week.')],
-      badNews: [NewsPoint(point: '[Sample] ETF outflows hit a two-month high.')],
-    ),
-    const Pick(
-      symbol: 'XRP',
-      name: 'XRP',
-      isHeld: false,
-      action: PickAction.buy,
-      isSteadyBuy: false,
-      suggestedEur: 10,
+      suggestedEur: 40,
       sentiment: Sentiment.positive,
-      confidence: PickConfidence.low,
-      reason: 'Mildly positive news, and it would spread your money over more coins.',
-      ruleNote: 'Up to 20% of your €100 a month per pick, scaled by confidence.',
-      counterpoint: 'The signal is weak, based on only 2 articles.',
-      sources: [],
+      confidence: PickConfidence.medium,
+      reason: 'Coverage is upbeat, with more use of the network.',
+      ruleNote: 'Steady buying: €10 every week (€40 this month), whatever the news.',
+      counterpoint: 'The good news may already be in the price.',
+      sources: [_source('Decrypt', 'Ethereum network activity climbs to a yearly high', 1)],
+    ),
+    _cardanoIdea(
+      action: PickAction.hold,
+      suggestedEur: 0,
+      limitNote: ' Limited by the 20% of your budget for small coins. That is below your smallest buy of €10.',
     ),
   ];
+
+  /// A coin to start with, for when the small-coin budget has room.
+  static final newIdea = _cardanoIdea(action: PickAction.buy, suggestedEur: 10);
+
+  static Pick _cardanoIdea({
+    required PickAction action,
+    required double suggestedEur,
+    String limitNote = '',
+  }) => Pick(
+    symbol: 'ADA',
+    name: 'Cardano',
+    isHeld: false,
+    action: action,
+    isSteadyBuy: false,
+    suggestedEur: suggestedEur,
+    sentiment: Sentiment.positive,
+    confidence: PickConfidence.low,
+    reason: 'Mildly positive news, and it would spread your money over more coins.',
+    ruleNote: 'Up to 20% of your €100 a month per pick, scaled by confidence.$limitNote',
+    counterpoint: 'The signal is weak, based on only 1 article.',
+    sources: [_source('Decrypt', 'Cardano upgrade goes live', 1)],
+  );
+
+  /// Marked as a sample and linked to example.com: these outlets never wrote this.
+  static PickSource _source(String outlet, String headline, int number) => PickSource(
+    title: '[Sample] $headline',
+    source: outlet,
+    url: Uri.https('example.com', '/news/$number'),
+  );
 
   MoneyRules? _rules;
   final List<Pick>? picks;
@@ -137,16 +152,22 @@ class SamplePicksRepository implements PicksRepository {
   Future<PicksResult> fetchPicks() async {
     final shown = picks ?? samplePicks;
     final rules = _rules ?? starter;
+    final suggestedEur = shown.fold(0.0, (sum, p) => sum + p.suggestedEur);
+    final cashEur = SamplePortfolios.full.cashEur;
     return PicksResult(
       madeAt: DateTime(2026, 12, 20, 9),
       rules: rules,
       isRulesSet: _rules != null,
-      suggestedTotalEur: shown.fold(0, (sum, p) => sum + p.suggestedEur),
+      suggestedTotalEur: suggestedEur,
       spentThisPeriodEur: sampleSpentEur,
       budgetLeftEur: rules.hasBudget ? rules.budgetEur - sampleSpentEur : null,
-      cashEur: SamplePortfolios.full.cashEur,
+      cashEur: cashEur,
       picks: shown,
-      warnings: const [],
+      warnings: [
+        if (suggestedEur > cashEur)
+          'These picks add up to ${formatEur(suggestedEur)} and you have ${formatEur(cashEur)} in cash: '
+              'deposit ${formatEur(suggestedEur - cashEur)} to follow them all.',
+      ],
     );
   }
 
