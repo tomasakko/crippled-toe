@@ -2,14 +2,18 @@
 
 ## Start it on your PC
 
-Double-click **`start.bat`** in the repo folder (Windows). It updates the code from `main` (skipped when you have local
-changes or are on another branch), starts the backend in its own window, waits until it answers on
+Double-click **`start.bat`** in the repo folder (Windows). It switches to `main` and updates the code (skipped when you have
+edited code files; new files such as built apps don't count), starts the backend in its own window, waits until it answers on
 `http://localhost:5080`, then runs the desktop app. Closing the app stops the backend too. Needs Git, the .NET 10 SDK and
 Flutter on your PATH.
 
 **With your phone:** double-click **`start-phone.bat`** instead. It does the same, but the backend also listens on your
 home network, and it prints the server address for the app's Settings › Backend. Set a backend password first
 (`Auth:Password`, see [backend/README.md](../backend/README.md)); without one the backend refuses other devices.
+
+**Desktop shortcut:** the first run of either script adds a **Crippled Toe** shortcut with the app icon to your desktop.
+It runs `start-phone.bat`, so one double-click updates everything and serves both this PC and your phone. Delete it and
+it comes back on the next run; the phone app itself updates through Obtainium.
 
 **Without your PC:** double-click **`deploy.bat`** to put the backend on your own small server or a Raspberry Pi at home,
 or to update it there. See "Your own server" and "On a Raspberry Pi" in [backend/README.md](../backend/README.md). After that, `start.bat` only starts the app.
