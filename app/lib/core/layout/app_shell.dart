@@ -52,6 +52,9 @@ class _AdaptiveNavigation extends ConsumerWidget {
         .indexWhere((d) => d.branch == navigationShell.currentIndex)
         .clamp(0, destinations.length - 1);
 
+    // Android's buttons sit at the side when a phone is turned; the side nav pads its own edge.
+    final content = SafeArea(top: false, left: !isDesktop, child: navigationShell);
+
     void openTab(int i) {
       final branch = destinations[i].branch;
       navigationShell.goBranch(branch, initialLocation: branch == navigationShell.currentIndex);
@@ -76,7 +79,7 @@ class _AdaptiveNavigation extends ConsumerWidget {
                   ),
               ],
             ),
-            Expanded(child: navigationShell),
+            Expanded(child: content),
           ],
         ),
       );
@@ -84,7 +87,7 @@ class _AdaptiveNavigation extends ConsumerWidget {
 
     return SuiteBackground(
       child: Scaffold(
-        body: navigationShell,
+        body: content,
         bottomNavigationBar: NavigationBar(
           key: const Key('bottom-nav'),
           selectedIndex: index,
