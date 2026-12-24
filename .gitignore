@@ -33,6 +33,9 @@ build/
 coverage/
 *.g.dart.bak
 
+# Android app files built locally
+*.apk
+
 # .NET
 bin/
 obj/
