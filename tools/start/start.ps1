@@ -45,19 +45,42 @@ function Test-Backend {
     }
 }
 
+# A desktop shortcut that starts everything for this PC and the phone, made once.
+function Add-DesktopShortcut {
+    $shortcutPath = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Crippled Toe.lnk'
+    if (Test-Path $shortcutPath) { return }
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = Join-Path $repo 'start-phone.bat'
+    $shortcut.WorkingDirectory = $repo
+    $shortcut.IconLocation = Join-Path $repo 'app\windows\runner\resources\app_icon.ico'
+    $shortcut.Description = 'Update and start Crippled Toe for this PC and your phone'
+    $shortcut.Save()
+    Write-Step 'Added a "Crippled Toe" shortcut to your desktop'
+}
+
 Assert-ToolsInstalled 'git', 'dotnet', 'flutter'
+Add-DesktopShortcut
 
 if (-not $NoPull) {
     Write-Step 'Updating the code'
-    $branch = git -C $repo rev-parse --abbrev-ref HEAD
-    $changes = git -C $repo status --porcelain
-    if ($branch -ne 'main') {
-        Write-Host "On branch '$branch', not main: skipping the update." -ForegroundColor Yellow
-    } elseif ($changes) {
+    # Untracked files (built apps, keys) don't block an update; edits to the code do.
+    $changes = git -C $repo status --porcelain --untracked-files=no
+    if ($changes) {
         Write-Host 'You have local changes: skipping the update.' -ForegroundColor Yellow
     } else {
+        $branch = git -C $repo rev-parse --abbrev-ref HEAD
+        if ($branch -ne 'main') {
+            Write-Host "Switching from branch '$branch' to main."
+            git -C $repo switch main
+        }
+        $scriptBefore = (Get-FileHash $PSCommandPath).Hash
         git -C $repo pull --ff-only
         if ($LASTEXITCODE -ne 0) { Write-Host 'Update failed; starting the version you have.' -ForegroundColor Yellow }
+        # This run still holds the old script in memory, so start the new one.
+        if ((Get-FileHash $PSCommandPath).Hash -ne $scriptBefore) {
+            & $PSCommandPath @PSBoundParameters -NoPull
+            exit $LASTEXITCODE
+        }
     }
 }
 
