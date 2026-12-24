@@ -1,11 +1,12 @@
 # Starts the whole app: updates the code, starts the backend in its own window, waits until it answers,
-# then runs the desktop app. Closing the app stops the backend again. Once deploy.bat has put the backend on your own
+# then runs the desktop app. Closing the app stops the backend again, except with -Phone. Once deploy.bat has put the backend on your own
 # server, only the app starts, so alerts and news takes aren't done twice. Started by start.bat in the repo root.
 # Works in Windows PowerShell 5.1 and PowerShell 7.
 param(
     [switch]$Demo,     # demo wallet with sample coins at real prices
     [switch]$NoPull,   # skip updating the code from GitHub
-    [switch]$Phone     # also listen on the home network, so the Android app can reach the backend
+    [switch]$Phone,    # also listen on the home network, so the Android app can reach the backend
+    [switch]$Updated   # set by the rerun after an update, so a running backend restarts with the new code
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,6 +35,14 @@ function Test-PasswordSet {
     } catch {
         return $false
     }
+}
+
+function Stop-RunningBackend {
+    Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue |
+        Select-Object -ExpandProperty OwningProcess -Unique |
+        ForEach-Object { taskkill /PID $_ /T /F | Out-Null }
+    $deadline = (Get-Date) + [TimeSpan]::FromSeconds(30)
+    while ((Test-Backend) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds $pollSeconds }
 }
 
 function Test-Backend {
@@ -74,11 +83,13 @@ if (-not $NoPull) {
             git -C $repo switch main
         }
         $scriptBefore = (Get-FileHash $PSCommandPath).Hash
+        $commitBefore = git -C $repo rev-parse HEAD
         git -C $repo pull --ff-only
         if ($LASTEXITCODE -ne 0) { Write-Host 'Update failed; starting the version you have.' -ForegroundColor Yellow }
+        $Updated = $Updated -or ((git -C $repo rev-parse HEAD) -ne $commitBefore)
         # This run still holds the old script in memory, so start the new one.
         if ((Get-FileHash $PSCommandPath).Hash -ne $scriptBefore) {
-            & $PSCommandPath @PSBoundParameters -NoPull
+            & $PSCommandPath @PSBoundParameters -NoPull -Updated:$Updated
             exit $LASTEXITCODE
         }
     }
@@ -94,6 +105,10 @@ if ($Phone) {
 $server = if ($Demo -or $Phone) { $null } else { Get-ServerAddress }
 $flutterArgs = @('run', '-d', 'windows')
 $backend = $null
+if (-not $server -and $Updated -and (Test-Backend)) {
+    Write-Step 'Restarting the backend with the new code'
+    Stop-RunningBackend
+}
 if ($server) {
     Write-Step "Using the backend on https://$server"
     $flutterArgs += "--dart-define=API_BASE_URL=https://$server"
@@ -136,13 +151,17 @@ if ($Phone) {
     }
 }
 
-Write-Step 'Starting the app (close its window to stop everything)'
+if ($Phone) {
+    Write-Step 'Starting the app (the backend keeps running for your phone; close its window to stop it)'
+} else {
+    Write-Step 'Starting the app (close its window to stop everything)'
+}
 Push-Location (Join-Path $repo 'app')
 try {
     flutter @flutterArgs
 } finally {
     Pop-Location
-    if ($backend -and -not $backend.HasExited) {
+    if ($backend -and -not $backend.HasExited -and -not $Phone) {
         Write-Step 'Stopping the backend'
         taskkill /PID $backend.Id /T /F | Out-Null
     }
