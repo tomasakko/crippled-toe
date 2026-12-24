@@ -124,66 +124,69 @@ class _RulesSetupFlowState extends ConsumerState<RulesSetupFlow> {
               )
             : null,
       ),
-      body: Column(
-        children: [
-          LinearProgressIndicator(value: _step / lastStep),
-          Expanded(
-            child: ListView(
-              key: ValueKey(_step), // each step starts at the top
-              padding: const EdgeInsets.all(Tokens.space55),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ..._stepContent(text),
-                        if (error != null) ...[
-                          const SizedBox(height: Tokens.space5),
-                          SuiteNotice(text: error),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(Tokens.space55),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            LinearProgressIndicator(value: _step / lastStep),
+            Expanded(
+              child: ListView(
+                key: ValueKey(_step), // each step starts at the top
+                padding: const EdgeInsets.all(Tokens.space55),
                 children: [
-                  FilledButton(
-                    key: const Key('setup-next'),
-                    onPressed: _isSaving
-                        ? null
-                        : _step == lastStep
-                        ? _save
-                        : () => _go(_step + 1),
-                    child: Text(switch (_step) {
-                      0 => 'Start',
-                      lastStep => 'Save and go',
-                      _ => 'Continue',
-                    }),
-                  ),
-                  if (_step < lastStep)
-                    TextButton(
-                      key: const Key('setup-skip'),
-                      onPressed: () => setState(() {
-                        _usePreset(widget.view.starter);
-                        _step = lastStep;
-                      }),
-                      child: const Text('Skip, use Starter rules'),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ..._stepContent(text),
+                          if (error != null) ...[
+                            const SizedBox(height: Tokens.space5),
+                            SuiteNotice(text: error),
+                          ],
+                        ],
+                      ),
                     ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(Tokens.space55),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: Tokens.sizePanelMax),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton(
+                      key: const Key('setup-next'),
+                      onPressed: _isSaving
+                          ? null
+                          : _step == lastStep
+                          ? _save
+                          : () => _go(_step + 1),
+                      child: Text(switch (_step) {
+                        0 => 'Start',
+                        lastStep => 'Save and go',
+                        _ => 'Continue',
+                      }),
+                    ),
+                    if (_step < lastStep)
+                      TextButton(
+                        key: const Key('setup-skip'),
+                        onPressed: () => setState(() {
+                          _usePreset(widget.view.starter);
+                          _step = lastStep;
+                        }),
+                        child: const Text('Skip, use Starter rules'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
