@@ -68,21 +68,50 @@ void main() {
     expect(find.text('Bought €40 of €100 this month · €42.50 cash ready'), findsOneWidget);
     expect(find.text('FOR YOUR COINS'), findsOneWidget);
     expect(find.text('START WITH'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('pick-amount-SOL'))).data, '€20');
     expect(find.text('▲ Add more'), findsOneWidget);
     expect(find.text('▼ Hold, don’t add'), findsOneWidget);
     expect(find.text('▲ Steady buy'), findsOneWidget);
     expect(find.text('● Not now'), findsOneWidget);
-    expect(find.text('Counterpoint: The price already rose 9% this week.'), findsOneWidget);
     expect(
       tester.widget<Text>(find.byKey(const Key('score-7'))).data,
       'After 7 days, 7 of 12 picks were right. The buys moved ▲ +2.1% on average; the same '
       'euros in Bitcoin and Ethereum moved ▲ +1.4%. Fees are not counted.',
     );
     expect(find.byKey(const Key('score-30')), findsNothing); // nothing to judge yet
+  });
+
+  testWidgets('a pick starts as a preview with the verdict; a tap opens and closes the news', (
+    tester,
+  ) async {
+    await pumpApp(tester, phone);
+    await openTab(tester, 'Picks');
+    final amount = find.byKey(const Key('pick-amount-BTC'));
     final btc = find.byKey(const Key('pick-BTC'));
+    final toggle = find.byKey(const Key('pick-toggle-BTC'));
+    expect(amount, findsNothing);
+    expect(find.textContaining('Counterpoint'), findsNothing);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(amount).data, '€0');
     expect(find.descendant(of: btc, matching: find.text('▲ GOOD NEWS')), findsOneWidget);
     expect(find.descendant(of: btc, matching: find.text('▼ BAD NEWS')), findsOneWidget);
+    expect(find.textContaining('Counterpoint'), findsOneWidget); // the other picks stay closed
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(amount, findsNothing);
+  });
+
+  testWidgets('the preview says when the news is mixed', (tester) async {
+    await pumpApp(
+      tester,
+      phone,
+      picks: SamplePicksRepository(picks: [SamplePicksRepository.mixedNews]),
+    );
+    await openTab(tester, 'Picks');
+    expect(find.text('▲ Add more'), findsOneWidget);
+    expect(find.text('● MIXED'), findsOneWidget);
   });
 
   test('scores without buys only say how many picks were right', () {
