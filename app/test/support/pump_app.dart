@@ -13,16 +13,20 @@ import 'fake_guide_store.dart';
 import 'fake_live_prices.dart';
 import 'pick_overrides.dart';
 
-/// The whole app on sample data at [size], without a backend.
+/// The whole app on sample data at [size], without a backend. [systemBars] is the room
+/// the phone's own bars take, e.g. Android's navigation buttons.
 Future<void> pumpApp(
   WidgetTester tester,
   Size size, {
   PicksRepository? picks,
   bool recommendations = true,
   Set<Guide> seenGuides = const {...Guide.values},
+  FakeViewPadding systemBars = FakeViewPadding.zero,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = systemBars;
+  tester.view.viewPadding = systemBars;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
