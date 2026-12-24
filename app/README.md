@@ -33,6 +33,7 @@ lib/
     news/                       per-coin news and AI take: domain (CoinNews), data (backend API + samples), the news sheet
     alerts/                     price alerts: domain (PriceAlert), data (backend API, samples, fired alerts from the hub,
                                 push registration), the Alerts screen and AlertListener (in-app notice when one fires)
+    guide/                      the step-by-step guides on a first visit (app tour, alerts guide) and which were seen
     core/config/app_config.dart API_BASE_URL, DEMO_DATA and RECOMMENDATIONS (--dart-define)
     picks/ settings/            placeholder screens until their phase
 ```

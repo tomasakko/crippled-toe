@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suite_ui/suite_ui.dart';
 
+import '../../features/guide/presentation/first_visit_guides.dart';
 import '../../features/picks/presentation/picks_providers.dart';
 
 /// The four top-level tabs, in nav order; the position is the router's shell branch.
@@ -13,13 +14,29 @@ const appDestinations = [
   (label: 'Settings', icon: Icons.tune_outlined, selected: Icons.tune),
 ];
 
-/// Picks' position in [appDestinations], hidden when recommendations are off.
+/// Positions in [appDestinations]; Picks is hidden when recommendations are off.
 const _picksBranch = 1;
+const _alertsBranch = 2;
 
-/// Wraps every tab: cyber background plus adaptive navigation. Picks is left
-/// out when recommendations are off.
-class AppShell extends ConsumerWidget {
+/// Wraps every tab: adaptive navigation plus the first-visit guides.
+class AppShell extends StatelessWidget {
   const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  @override
+  Widget build(BuildContext context) {
+    return FirstVisitGuides(
+      isAlertsOpen: navigationShell.currentIndex == _alertsBranch,
+      child: _AdaptiveNavigation(navigationShell: navigationShell),
+    );
+  }
+}
+
+/// Bottom nav on phones, side nav on desktop, on the cyber background. Picks is
+/// left out when recommendations are off.
+class _AdaptiveNavigation extends ConsumerWidget {
+  const _AdaptiveNavigation({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 

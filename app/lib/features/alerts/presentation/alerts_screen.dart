@@ -7,9 +7,10 @@ import '../../../core/config/app_config.dart';
 import '../../../core/layout/page_list_view.dart';
 import '../../../core/widgets/load_error_panel.dart';
 import '../domain/price_alert.dart';
+import 'alerts_guide.dart';
 import 'alerts_providers.dart';
 import 'widgets/alert_tile.dart';
-import 'widgets/new_alert_form.dart';
+import 'widgets/create_alert_form.dart';
 import 'widgets/push_notice.dart';
 
 enum _AlertsTab { active, triggered }
@@ -44,25 +45,18 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
     final isDesktop = MediaQuery.sizeOf(context).width >= Tokens.breakpointDesktop;
     final form = KeyedSubtree(
       key: _formKey,
-      child: NewAlertForm(
-        coins: ref.watch(alertCoinChoicesProvider),
-        prices: {
-          for (final tick in (ref.watch(alertPricesProvider).value ?? const {}).values)
-            tick.symbol: tick.priceEur,
-        },
-        onSave: (symbol, direction, target) => ref
-            .read(alertsProvider.notifier)
-            .create(symbol: symbol, direction: direction, targetEur: target)
-            .then((_) {
-              if (mounted) setState(() => _tab = _AlertsTab.active);
-            }),
-      ),
+      child: CreateAlertForm(onCreated: () => setState(() => _tab = _AlertsTab.active)),
     );
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('ALERTS'),
         actions: [
+          SuiteIconButton(
+            icon: Icons.help_outline,
+            label: 'How alerts work',
+            onPressed: () => showAlertsGuide(context),
+          ),
           if (!isDesktop)
             SuiteIconButton(
               icon: Icons.add,

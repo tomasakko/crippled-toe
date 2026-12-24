@@ -1,6 +1,7 @@
 import 'package:crippled_toe_widgetbook/main.dart';
 import 'package:crippled_toe_widgetbook/use_cases/alerts_use_cases.dart';
 import 'package:crippled_toe_widgetbook/use_cases/core_use_cases.dart';
+import 'package:crippled_toe_widgetbook/use_cases/guide_use_cases.dart';
 import 'package:crippled_toe_widgetbook/use_cases/news_use_cases.dart';
 import 'package:crippled_toe_widgetbook/use_cases/picks_use_cases.dart';
 import 'package:crippled_toe_widgetbook/use_cases/portfolio_use_cases.dart';
@@ -21,7 +22,14 @@ List<String> _paths(wb.WidgetbookNode node, [String prefix = '']) {
 
 void main() {
   final paths = [
-    for (final folder in [coreFolder, portfolioFolder, newsFolder, picksFolder, alertsFolder])
+    for (final folder in [
+      coreFolder,
+      portfolioFolder,
+      newsFolder,
+      picksFolder,
+      alertsFolder,
+      guideFolder,
+    ])
       ..._paths(folder),
   ];
 
