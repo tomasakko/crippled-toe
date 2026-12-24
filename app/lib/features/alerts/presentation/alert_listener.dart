@@ -26,16 +26,26 @@ class AlertListener extends ConsumerWidget {
           duration: _showFor,
           backgroundColor: Colors.transparent,
           elevation: 0,
-          content: SuiteNotice(
-            icon: Icons.notifications_active,
-            color: SuiteColors.of(context).accent,
-            text: firedAlertText(fired),
-          ),
+          content: FiredAlertNotice(alert: fired),
         ),
       );
     });
     return child;
   }
+}
+
+/// The line that tells the user an alert went off.
+class FiredAlertNotice extends StatelessWidget {
+  const FiredAlertNotice({super.key, required this.alert});
+
+  final PriceAlert alert;
+
+  @override
+  Widget build(BuildContext context) => SuiteNotice(
+    icon: Icons.notifications_active,
+    color: SuiteColors.of(context).accent,
+    text: firedAlertText(alert),
+  );
 }
 
 /// "SOL is above €160.00 (now €161.50)".
