@@ -105,6 +105,24 @@ class SamplePicksRepository implements PicksRepository {
   /// A coin to start with, for when the small-coin budget has room.
   static final newIdea = _cardanoIdea(action: PickAction.buy, suggestedEur: 10);
 
+  /// A small buy on mixed news, with the good and the bad side.
+  static final mixedNews = Pick(
+    symbol: 'SOL',
+    name: 'Solana',
+    isHeld: true,
+    action: PickAction.buy,
+    isSteadyBuy: false,
+    suggestedEur: 10,
+    sentiment: Sentiment.mixed,
+    confidence: PickConfidence.low,
+    reason: 'Network use is growing, but an outage worries some analysts.',
+    ruleNote: 'Mixed news: at most your smallest buy of €10.',
+    counterpoint: 'Another outage could undo the gains.',
+    sources: [_source('Decrypt', 'Solana recovers after a short outage', 1)],
+    goodNews: const [NewsPoint(point: '[Sample] Solana network use is growing.')],
+    badNews: const [NewsPoint(point: '[Sample] An outage stopped the network for an hour.')],
+  );
+
   static Pick _cardanoIdea({
     required PickAction action,
     required double suggestedEur,
