@@ -73,8 +73,14 @@ if (-not $NoPull) {
             Write-Host "Switching from branch '$branch' to main."
             git -C $repo switch main
         }
+        $scriptBefore = (Get-FileHash $PSCommandPath).Hash
         git -C $repo pull --ff-only
         if ($LASTEXITCODE -ne 0) { Write-Host 'Update failed; starting the version you have.' -ForegroundColor Yellow }
+        # This run still holds the old script in memory, so start the new one.
+        if ((Get-FileHash $PSCommandPath).Hash -ne $scriptBefore) {
+            & $PSCommandPath @PSBoundParameters -NoPull
+            exit $LASTEXITCODE
+        }
     }
 }
 
